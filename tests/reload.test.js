@@ -60,3 +60,23 @@ test('tải lại trang thật sau khi chốt, rồi sửa giá và tải lại'
   equal(plan.balance, 4_000_000);
   equal(plan.plannedItems.length, 3);
 }));
+
+test('tải lại trang thật: phục hồi lộ trình và thiết lập, bỏ nháp mục tiêu', () => withPage(async (page) => {
+  page.store.startGoalDraft();
+  await page.reload();
+  equal(page.store.getState().goalDraft, null);
+  equal(page.store.getState().goal, null);
+
+  page.store.startGoalDraft();
+  page.store.selectGoalOption('cut-all');
+  equal(page.store.commitGoal().persisted, true);
+  await page.reload();
+  equal(page.store.getState().goal.selected.periods, 8);
+  equal(page.store.getState().goal.result.saved, 6_000_000);
+  equal(page.store.getState().plan.balance, 4_000_000);
+
+  page.store.saveSettings({ balanceText: '5.000.000', reserveText: '500.000' });
+  await page.reload();
+  equal(page.store.getState().budget.perDay, 150_000);
+  equal(page.store.getState().goal.selected.periods, 8);
+}));

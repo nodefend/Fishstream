@@ -1,61 +1,6 @@
-import { createStore } from '../src/app/store.js';
-import { createStudentPlan } from '../src/data/sample-student.js';
-import { mountApp } from '../src/ui/app.js';
 import { createFakeStorage } from './fake-storage.js';
-import { deepEqual, equal, test } from './harness.js';
-
-// Sự kiện close của dialog đến sau, nên chờ một nhịp sau mỗi thao tác.
-const tick = () => new Promise((resolve) => { setTimeout(resolve, 20); });
-
-async function withApp(run, { storage = createFakeStorage() } = {}) {
-  const root = document.createElement('div');
-  document.body.append(root);
-  let nextId = 0;
-  const newStore = () => createStore({
-    basePlan: createStudentPlan(),
-    getStorage: () => storage,
-    createId: () => `item-${nextId += 1}`,
-  });
-  let store;
-  let unmount;
-  const open = () => {
-    unmount?.();
-    store = newStore();
-    unmount = mountApp(root, { store, sampleItemIds: ['rent', 'living'] });
-  };
-  open();
-
-  const $ = (selector) => root.querySelector(selector);
-  const main = (part) => $(`main [data-part="${part}"]`).textContent;
-  const app = {
-    storage, newStore, $, main,
-    state: () => store.getState(),
-    reopen: open,
-    dialog: (name) => $(`dialog[aria-labelledby="${name}-title"]`),
-    trialText: () => $('[data-plan="trial"]').textContent,
-    async click(action) { $(`[data-action="${action}"]`).click(); await tick(); },
-    async type(text) {
-      $('#trial-price').value = text;
-      $('#trial-price').dispatchEvent(new Event('input', { bubbles: true }));
-      await tick();
-    },
-    async edit(id) { $(`[data-edit="${id}"]`).click(); await tick(); },
-    async commit(text) {
-      await app.click('try');
-      await app.type(text);
-      await app.click('commit');
-      if (app.dialog('confirm').open) await app.click('accept');
-    },
-  };
-  try {
-    await run(app);
-  } finally {
-    unmount();
-    root.remove();
-  }
-}
-const has = (text, part) => equal(text.includes(part), true, `"${text}" chứa "${part}"`);
-const uiTest = (name, run, options) => test(`giao diện: ${name}`, () => withApp(run, options?.()));
+import { deepEqual, equal } from './harness.js';
+import { has, tick, uiTest } from './ui-helper.js';
 
 uiTest('Tổng quan hiện đúng số của kế hoạch gốc', async ({ main, $ }) => {
   equal(main('balance'), '4.000.000 đ');
@@ -273,7 +218,7 @@ uiTest('bộ lưu bị chặn từ đầu: báo trước khi chốt', async ({ c
 
 for (const [label, raw, part] of [
   ['dữ liệu hỏng', '{hỏng', 'Không đọc được kế hoạch đã lưu'],
-  ['dữ liệu bản mới hơn', '{"schemaVersion":2}', 'phiên bản Fishstream mới hơn'],
+  ['dữ liệu bản mới hơn', '{"schemaVersion":3}', 'phiên bản Fishstream mới hơn'],
 ]) {
   uiTest(`${label}: có thông báo, mở hồ sơ mẫu`, async ({ main }) => {
     has(main('notices'), part);

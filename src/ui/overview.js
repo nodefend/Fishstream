@@ -1,10 +1,8 @@
 import { formatVnd } from '../core/money.js';
 import { describeBudget, formatPerDay } from '../explain/templates.js';
-import { el, renderNotices, setText } from './dom.js';
+import { el, setText } from './dom.js';
 
-export function createOverview({ sampleItemIds, onTry, onEdit, onReload }) {
-  const notices = el('div', { role: 'status', 'data-part': 'notices' });
-  const message = el('p', { class: 'message', role: 'status', 'data-part': 'message' });
+export function createOverview({ sampleItemIds, onTry, onEdit, onGoal }) {
   const period = el('p', { class: 'muted' });
   const balance = el('dd', { 'data-part': 'balance' });
   const expected = el('dd', { 'data-part': 'expected' });
@@ -13,6 +11,9 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onReload }) {
   const tryButton = el('button', {
     type: 'button', class: 'button primary', 'data-action': 'try', onclick: onTry,
   }, 'Thử khoản chi');
+  const goalButton = el('button', {
+    type: 'button', class: 'button', 'data-action': 'overview-goal', onclick: onGoal,
+  });
   const perDay = el('p', { class: 'per-day', 'data-part': 'per-day' });
   const headline = el('p', { class: 'headline', 'data-part': 'headline' });
   const detail = el('p', { 'data-part': 'detail' });
@@ -24,20 +25,16 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onReload }) {
 
   const summaryCard = (label, value) => el('div', { class: 'card' }, el('dt', {}, label), value);
 
-  const node = el('div', { class: 'shell' },
-    el('header', { class: 'brand' }, 'Fishstream'),
-    el('nav', { class: 'menu', 'aria-label': 'Menu chính' },
-      el('span', { class: 'menu-item', 'aria-current': 'page' }, 'Tổng quan')),
-    el('main', {},
-      el('h1', {}, 'Kế hoạch tháng'), period, notices, message,
-      el('dl', { class: 'summary' },
-        summaryCard('Số dư thực tế', balance),
-        summaryCard('Dự kiến trong kỳ', expected),
-        summaryCard('Dự phòng muốn giữ', reserve)),
-      el('div', { class: 'columns' },
-        el('section', { class: 'card', 'aria-label': 'Khoản sắp chi' },
-          el('h2', {}, 'Khoản sắp chi'), items, tryButton),
-        result)));
+  const node = el('section', { class: 'page' },
+    el('h1', {}, 'Kế hoạch tháng'), period,
+    el('dl', { class: 'summary' },
+      summaryCard('Số dư thực tế', balance),
+      summaryCard('Dự kiến trong kỳ', expected),
+      summaryCard('Dự phòng muốn giữ', reserve)),
+    el('div', { class: 'columns' },
+      el('section', { class: 'card', 'aria-label': 'Khoản sắp chi' },
+        el('h2', {}, 'Khoản sắp chi'), items, el('div', { class: 'actions' }, tryButton, goalButton)),
+      result));
 
   function itemRow(item) {
     const isSample = sampleItemIds.includes(item.id);
@@ -57,7 +54,6 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onReload }) {
 
   return {
     node,
-    showMessage(text) { setText(message, text); },
     /** Danh sách được vẽ lại nên tiêu điểm phải đặt theo mã khoản. */
     focus(itemId) {
       const edit = [...items.querySelectorAll('[data-edit]')].find((b) => b.dataset.edit === itemId);
@@ -66,7 +62,7 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onReload }) {
     render(state) {
       const { plan, budget } = state;
       setText(period, `Dữ liệu minh họa · Còn ${budget.days} ngày trong kỳ`);
-      renderNotices(notices, state, onReload);
+      setText(goalButton, state.goal ? 'Xem mục tiêu' : 'Tạo mục tiêu');
       setText(balance, formatVnd(budget.balance));
       setText(expected, formatVnd(budget.expected));
       setText(reserve, formatVnd(budget.reserve));

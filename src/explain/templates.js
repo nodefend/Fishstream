@@ -49,11 +49,11 @@ export const PRICE_ERRORS = {
 };
 
 /** Thông báo cần hiện theo trạng thái store. action: 'reload' thì kèm nút tải bản mới. */
-export function describeNotices({ notice, source, trial }) {
+export function describeNotices({ notice, source, trial, goalDraft }) {
   const messages = [];
   if (notice === 'changed_elsewhere') {
     const lost = [
-      trial && 'bản nháp đang thử',
+      (trial || goalDraft) && 'bản nháp đang thử',
       source === 'session' && 'kế hoạch chỉ giữ trong phiên này',
     ].filter(Boolean).join(' và ');
     messages.push({

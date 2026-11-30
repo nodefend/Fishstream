@@ -6,9 +6,12 @@ try {
   await import('./money.test.js');
   await import('./budget.test.js');
   await import('./draft.test.js');
+  await import('./goal.test.js');
   await import('./store.test.js');
+  await import('./goal-store.test.js');
   await import('./reload.test.js');
   await import('./ui.test.js');
+  await import('./goal-ui.test.js');
   report.results = await runAll();
 
   // Kết quả thật của ba ca demo, in ra để đối chiếu.

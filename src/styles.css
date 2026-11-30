@@ -24,9 +24,13 @@ h3 { font-size: 1rem; }
 /* Khung: máy tính có menu trái, điện thoại một cột */
 .shell { display: grid; grid-template: auto 1fr / 220px minmax(0, 1fr); min-height: 100vh; }
 .brand { grid-column: 1 / -1; padding: 14px 24px; background: var(--plum-soft); color: var(--plum); font-weight: 700; }
-.menu { padding: 24px 16px; background: #fff; border-right: 1px solid var(--line); }
-.menu-item { display: block; padding: 10px 14px; border-radius: 10px; background: var(--plum-soft); color: var(--plum); font-weight: 700; }
+.menu { display: grid; gap: 6px; align-content: start; padding: 24px 16px; background: #fff; border-right: 1px solid var(--line); }
+.menu-item { padding: 10px 14px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+.menu-item[aria-current] { background: var(--plum-soft); color: var(--plum); font-weight: 700; }
 main { display: grid; gap: 20px; align-content: start; max-width: 1120px; padding: 28px 32px; }
+.page { display: grid; gap: 20px; }
+.strong { font-weight: 700; }
+.card ul:not(.items) { padding-left: 1.2em; }
 .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .summary dd { font-size: 1.5rem; font-weight: 700; }
 .columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -54,6 +58,7 @@ main { display: grid; gap: 20px; align-content: start; max-width: 1120px; paddin
 .button:disabled { border-color: var(--line); background: #ececf1; color: #6a6b7c; cursor: not-allowed; }
 summary.button { display: block; list-style: none; }
 summary.button::-webkit-details-marker { display: none; }
+h2[tabindex="-1"]:focus { outline: none; }
 :focus-visible { outline: 3px solid #2a5db0; outline-offset: 2px; }
 
 .notice { display: grid; gap: 8px; justify-items: start; padding: 12px 16px; margin-bottom: 8px; border: 1px solid #8b8ca0; border-left-width: 5px; border-radius: 10px; background: #fff; }
@@ -65,9 +70,10 @@ dialog.narrow { width: min(460px, calc(100vw - 24px)); }
 dialog::backdrop { background: rgb(33 33 48 / 45%); }
 .panel-head { padding: 16px 20px; margin: 0 -20px 16px; background: var(--plum-soft); }
 .panel-head h2 { color: var(--plum); }
-dialog label { display: block; margin-bottom: 8px; color: var(--muted); }
-dialog input { width: 100%; padding: 10px 12px; border: 1px solid #8b8ca0; border-radius: 10px; font: inherit; font-weight: 700; }
-dialog input[aria-invalid="true"] { border-color: var(--bad); }
+label { display: block; margin-bottom: 8px; color: var(--muted); }
+input { width: 100%; padding: 10px 12px; border: 1px solid #8b8ca0; border-radius: 10px; font: inherit; font-weight: 700; }
+input[aria-invalid="true"] { border-color: var(--bad); }
+input + .muted { margin-top: 6px; }
 .error { min-height: 1.5em; color: var(--bad); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; }
 .stack { display: grid; gap: 12px; margin-bottom: 12px; }
@@ -75,15 +81,16 @@ dialog input[aria-invalid="true"] { border-color: var(--bad); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 
 @media (max-width: 760px) {
-  .shell { grid-template: auto auto 1fr / minmax(0, 1fr); }
-  .menu { padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .menu-item { display: inline-block; padding: 6px 12px; }
-  main { padding: 20px 16px; gap: 14px; }
+  .shell { grid-template: auto 1fr / minmax(0, 1fr); }
+  .menu { position: fixed; inset: auto 0 0; z-index: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px; border-right: 0; border-top: 1px solid var(--line); }
+  .menu-item { padding: 10px 4px; text-align: center; }
+  main { padding: 20px 16px 88px; gap: 14px; }
+  .page { gap: 14px; }
   .summary, .columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .summary .card { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; padding: 12px 16px; }
   .summary dd { font-size: 1.2rem; }
   .columns .result { order: -1; }
-  .actions .button, main > .columns > .card > .button { width: 100%; }
+  .actions .button { width: 100%; }
 }
 
 @media (max-width: 520px) {

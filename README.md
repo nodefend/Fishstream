@@ -1,8 +1,14 @@
 # Fishstream
 
-Fishstream cho người dùng thấy hậu quả của một khoản chi trước khi chi.
+Fishstream cho người dùng thấy hậu quả của một khoản chi trước khi chi, và tìm lộ trình đạt mục tiêu tiết kiệm.
 
-Hiện có Chặng 1, chạy với dữ liệu minh họa: xem kế hoạch, thử giá, so sánh, chốt hoặc hủy, sửa khoản đã chốt. Chốt chỉ lưu vào kế hoạch dự kiến, không trừ số dư. App không gọi API bên ngoài.
+Hiện có, chạy với dữ liệu minh họa:
+
+- **Thử khoản chi:** xem kế hoạch, thử giá, so sánh, chốt hoặc hủy, sửa khoản đã chốt.
+- **Mục tiêu:** tạo mục tiêu, so sánh các lộ trình, xem trước, chốt.
+- **Thiết lập:** số dư khai báo và quỹ dự phòng muốn giữ.
+
+Chốt chỉ lưu kế hoạch dự kiến: không trừ số dư, không ghi giao dịch, không tăng số đã dành. App không gọi API bên ngoài.
 
 ## Chạy
 
@@ -23,18 +29,19 @@ python tools/serve.py
 python tools/run_tests.py
 ```
 
-Lệnh này tự mở Edge hoặc Chrome ẩn. Mã thoát: 0 là đạt hết, 1 là có test sai, 2 là không chạy được.
+Lệnh này tự mở Edge hoặc Chrome ẩn và chạy 221 test. Mã thoát: 0 là đạt hết, 1 là có test sai, 2 là không chạy được.
 
 ## Dữ liệu
 
-Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
+Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Bản lưu của Chặng 1 mở được; lần chốt hoặc lưu thiết lập tiếp theo chuyển sang cấu trúc mới (`schemaVersion: 2`). Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
 
 ## Thư mục
 
 | Thư mục | Vai trò |
 |---|---|
-| `src/core` | Bộ tính VND nguyên |
-| `src/simulation` | Bản nháp thử giá |
+| `src/core` | Bộ tính VND nguyên: ngân sách và lộ trình |
+| `src/simulation` | Bản nháp thử giá và mục tiêu |
+| `src/data` | Hồ sơ demo và ví dụ mua xe |
 | `src/app` | Store: trạng thái và thao tác |
 | `src/storage` | Lưu và kiểm tra dữ liệu |
 | `src/explain` | Mẫu câu theo kết quả bộ tính |

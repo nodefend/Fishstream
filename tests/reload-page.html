@@ -5,11 +5,14 @@
   <script type="module">
     // Trang phụ cho reload.test.js: dùng localStorage thật, hồ sơ test riêng.
     import { createStore } from '../src/app/store.js';
+    import { createCarGoalTemplate } from '../src/data/sample-car-goal.js';
     import { createStudentPlan } from '../src/data/sample-student.js';
 
     const profileId = new URLSearchParams(location.search).get('profile');
     if (profileId?.startsWith('test-')) {
-      window.store = createStore({ basePlan: { ...createStudentPlan(), profileId } });
+      window.store = createStore({
+        basePlan: { ...createStudentPlan(), profileId }, goalTemplate: createCarGoalTemplate(),
+      });
     }
   </script>
 </body>

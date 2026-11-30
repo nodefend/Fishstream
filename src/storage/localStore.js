@@ -1,7 +1,30 @@
 /** @import { Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
+import { toUtcDay } from '../core/dates.js';
+import { canCommit, evaluateGoal } from '../simulation/goal-draft.js';
 
-const SCHEMA_VERSION = 1;
+// 1: Chặng 1, chưa có lộ trình. 2: thêm plan.goal.
+const SCHEMA_VERSION = 2;
+
+function pickGoal({ name, target, saved, deadline, optionId, startDate, cashflow }) {
+  return {
+    name,
+    target,
+    saved,
+    deadline,
+    optionId,
+    startDate,
+    cashflow: {
+      income: cashflow.income,
+      essentials: cashflow.essentials,
+      monthlyReserve: cashflow.monthlyReserve,
+      optional: cashflow.optional.map((item) => ({ id: item.id, name: item.name, amount: item.amount })),
+      options: cashflow.options.map(({ id, cuts }) => (
+        { id, cuts: cuts.map(({ itemId, amount }) => ({ itemId, amount })) }
+      )),
+    },
+  };
+}
 
 /** Chỉ giữ dữ liệu đầu vào của kế hoạch. Số dẫn xuất luôn được tính lại. */
 function pickPlan(plan) {
@@ -15,13 +38,24 @@ function pickPlan(plan) {
     plannedItems: plan.plannedItems.map(({ id, name, amount, dueDate, status }) => (
       { id, name, amount, dueDate, status }
     )),
+    goal: plan.goal ? pickGoal(plan.goal) : null,
   };
+}
+
+function assertGoal(goal) {
+  if (typeof goal.name !== 'string' || goal.name === '') throw new Error('Sai tên mục tiêu');
+  if (goal.cashflow.optional.some(({ name }) => typeof name !== 'string')) throw new Error('Sai tên khoản tùy chọn');
+  toUtcDay(goal.startDate);
+  const { selected } = evaluateGoal(goal);
+  if (!selected || !canCommit(selected)) throw new Error('Sai phương án');
 }
 
 /** Kế hoạch hợp lệ, hoặc báo lỗi. */
 function readPlan(data, profileId, stageId) {
   if (data.profileId !== profileId || data.stageId !== stageId) throw new Error('Sai hồ sơ');
-  const plan = pickPlan(data.plan);
+  if (data.schemaVersion !== 1 && data.plan.goal === undefined) throw new Error('Thiếu lộ trình');
+  // Bản lưu Chặng 1 chưa có lộ trình.
+  const plan = pickPlan(data.schemaVersion === 1 ? { ...data.plan, goal: null } : data.plan);
   if (plan.profileId !== profileId || plan.asOf !== stageId) throw new Error('Sai kế hoạch');
   if (!Number.isSafeInteger(plan.revision) || plan.revision < 1) throw new Error('Sai phiên bản');
   if (plan.plannedItems.some(({ name }) => typeof name !== 'string')) throw new Error('Sai tên khoản');
@@ -29,6 +63,7 @@ function readPlan(data, profileId, stageId) {
     throw new Error('Trùng khoản');
   }
   calculateBudget(plan);
+  if (plan.goal) assertGoal(plan.goal);
   return plan;
 }
 
@@ -76,7 +111,7 @@ export function createPlanStorage({ profileId, stageId, getStorage = () => globa
           writable = false;
           return { status: 'unsupported' };
         }
-        if (data.schemaVersion !== SCHEMA_VERSION) throw new Error('Sai schemaVersion');
+        if (data.schemaVersion !== 1 && data.schemaVersion !== SCHEMA_VERSION) throw new Error('Sai schemaVersion');
         return { status: 'loaded', plan: readPlan(data, profileId, stageId) };
       } catch {
         try {
