@@ -1,0 +1,40 @@
+const report = { results: [], cases: [] };
+
+try {
+  // Nạp động để lỗi import cũng được báo là test sai.
+  const { runAll } = await import('./harness.js');
+  await import('./money.test.js');
+  await import('./budget.test.js');
+  await import('./draft.test.js');
+  report.results = await runAll();
+
+  // Kết quả thật của ba ca demo, in ra để đối chiếu.
+  const { calculateBudget } = await import('../src/core/budget.js');
+  const { createStudentPlan } = await import('../src/data/sample-student.js');
+  const { evaluateDraft, startNewItem } = await import('../src/simulation/draft.js');
+  const plan = createStudentPlan();
+  report.cases.push({ name: 'Kế hoạch gốc', result: calculateBudget(plan) });
+  for (const amount of [800_000, 1_200_000]) {
+    const draft = startNewItem(plan, { id: 'demo', name: 'Món thử', amount });
+    report.cases.push({ name: `Thử ${amount}`, result: evaluateDraft(plan, draft).trial });
+  }
+} catch (error) {
+  report.results.push({ name: 'Nạp và chạy bộ test', ok: false, error: String(error) });
+}
+
+const failed = report.results.filter(({ ok }) => !ok).length;
+document.querySelector('#summary').textContent =
+  `${report.results.length - failed} đạt, ${failed} sai`;
+document.querySelector('#summary').className = failed ? 'fail' : '';
+document.querySelector('#cases').textContent =
+  report.cases.map(({ name, result }) => `${name}: ${JSON.stringify(result)}`).join('\n');
+for (const { name, ok, error } of report.results) {
+  const row = document.createElement('li');
+  row.className = ok ? '' : 'fail';
+  row.textContent = ok ? `Đạt: ${name}` : `Sai: ${name} (${error})`;
+  document.querySelector('#results').append(row);
+}
+
+if (new URLSearchParams(location.search).has('report')) {
+  await fetch('/__report', { method: 'POST', body: JSON.stringify(report) });
+}
