@@ -9,10 +9,9 @@ import subprocess
 import sys
 import tempfile
 import threading
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from serve import Handler
+from serve import Handler, Server
 
 TIMEOUT_SECONDS = 60
 done = threading.Event()
@@ -51,7 +50,7 @@ def main():
         print("Không tìm thấy Edge hoặc Chrome. Chạy tools/serve.py rồi mở /tests/ bằng tay.")
         return 2
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), ReportHandler)
+    server = Server(("127.0.0.1", 0), ReportHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/tests/?report=1"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:

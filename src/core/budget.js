@@ -37,8 +37,8 @@ function sumExpected(items, asOf, periodEnd) {
 
     if (item.status === 'dismissed') continue;
     const dueDay = toUtcDay(item.dueDate);
-    // Quy tắc cho khoản quá hạn (G7) chưa chốt: báo lỗi thay vì đoán.
-    if (dueDay < firstDay) throw new Error(`Khoản ${item.id} đã quá hạn, chưa có quy tắc tính`);
+    // Chặng 3 sẽ tính phần còn phải trả của khoản quá hạn (docs/roadmap.md). Trước đó báo lỗi.
+    if (dueDay < firstDay) throw new Error(`Khoản ${item.id} đã quá hạn, chưa được hỗ trợ`);
     if (dueDay <= lastDay) total += item.amount;
   }
 

@@ -1,0 +1,106 @@
+import { formatVnd } from '../core/money.js';
+import {
+  describeBudget, formatChange, formatPerDay, PRICE_ERRORS,
+} from '../explain/templates.js';
+import { el, renderNotices, setText } from './dom.js';
+
+function planColumn(title, name) {
+  const perDay = el('p', { class: 'per-day' });
+  const headline = el('p', { class: 'headline' });
+  const detail = el('p');
+  const expected = el('dd');
+  const left = el('dd');
+  const node = el('section', { class: 'card result', 'data-plan': name, 'aria-label': title },
+    el('h3', {}, title), perDay, headline, detail,
+    el('dl', { class: 'steps' },
+      el('dt', {}, 'Tổng dự kiến'), expected,
+      el('dt', {}, 'Còn trước dự phòng'), left));
+  return {
+    node,
+    render(result) {
+      const text = describeBudget(result);
+      node.dataset.status = result.status;
+      setText(perDay, formatPerDay(result.perDay));
+      setText(headline, text.headline);
+      setText(detail, text.detail);
+      setText(expected, formatVnd(result.expected));
+      setText(left, formatVnd(result.beforeReserve));
+    },
+  };
+}
+
+export function createSimulator({ onPrice, onCompare, onCommit, onClose, onReload }) {
+  const title = el('h2', { id: 'trial-title' }, 'Thử phương án');
+  const subtitle = el('p', { class: 'muted' });
+  const notices = el('div', { role: 'status', 'data-part': 'notices' });
+  const input = el('input', {
+    id: 'trial-price', type: 'text', inputmode: 'numeric', autocomplete: 'off', autofocus: true,
+    'aria-describedby': 'trial-error', oninput: () => onPrice(input.value),
+  });
+  const error = el('p', { id: 'trial-error', class: 'error', role: 'status', 'data-part': 'price-error' });
+  const current = planColumn('Kế hoạch đang dùng', 'current');
+  const trial = planColumn('Phương án đang thử', 'trial');
+  const change = el('p', { 'data-part': 'change' });
+  const live = el('p', { class: 'sr-only', role: 'status', 'data-part': 'live' });
+  const compare = el('button', {
+    type: 'button', class: 'button', 'data-action': 'compare', onclick: onCompare,
+  }, 'So sánh phương án');
+  const commit = el('button', {
+    type: 'submit', class: 'button primary', 'data-action': 'commit',
+  }, 'Chốt kế hoạch');
+
+  const node = el('dialog', { class: 'panel', 'aria-labelledby': 'trial-title', onclose: onClose },
+    el('form', { onsubmit: (event) => { event.preventDefault(); onCommit(); } },
+      el('header', { class: 'panel-head' }, title, subtitle),
+      notices,
+      el('label', { for: 'trial-price' }, 'Giá đang thử (đ)'), input, error,
+      change,
+      el('div', { class: 'pair' }, current.node, trial.node),
+      live,
+      el('p', { class: 'muted' }, 'Chốt chỉ lưu vào kế hoạch dự kiến, chưa trừ số dư.'),
+      el('div', { class: 'actions' },
+        commit, compare,
+        el('button', {
+          type: 'button', class: 'button', 'data-action': 'cancel', onclick: () => node.close(),
+        }, 'Hủy, giữ kế hoạch hiện tại'))));
+
+  return {
+    node,
+    open(state) {
+      const { draft, priceError } = state.trial;
+      // Ô giá chỉ được điền khi mở; sau đó luôn là chuỗi người dùng đang gõ.
+      input.value = priceError ? '' : formatVnd(draft.item.amount).replace(' đ', '');
+      node.showModal();
+      input.focus();
+      input.select();
+    },
+    close() { if (node.open) node.close(); },
+    focusPrice() { input.focus(); },
+    render(state) {
+      const { draft, priceError, evaluation } = state.trial;
+      setText(title, draft.mode === 'edit' ? 'Sửa giá khoản đã chốt' : 'Thử phương án');
+      setText(subtitle, draft.item.name);
+      renderNotices(notices, state, onReload);
+
+      setText(error, priceError ? PRICE_ERRORS[priceError] : '');
+      input.setAttribute('aria-invalid', String(Boolean(priceError)));
+      commit.disabled = !evaluation;
+      compare.disabled = !evaluation;
+
+      current.render(state.budget);
+      trial.node.hidden = !evaluation;
+      change.hidden = !evaluation;
+      if (!evaluation) {
+        setText(live, '');
+        return;
+      }
+      trial.render(evaluation.trial);
+      setText(change, `So với kế hoạch đang dùng: dự kiến ${formatChange(evaluation.change.expected)}`
+        + (evaluation.change.perDay === null
+          ? '.' : `, mức mỗi ngày ${formatChange(evaluation.change.perDay)}.`));
+      const text = describeBudget(evaluation.trial);
+      setText(live, `Giá ${formatVnd(draft.item.amount)}: ${formatPerDay(evaluation.trial.perDay)}. `
+        + `${text.headline}. ${text.detail}`);
+    },
+  };
+}

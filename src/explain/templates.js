@@ -1,0 +1,91 @@
+import { formatVnd } from '../core/money.js';
+
+// Mẫu câu điền số do bộ tính và store trả về. Không tính thêm số tiền nào ở đây.
+
+/** Dùng được cho kết quả bộ tính và cho cảnh báo của store. */
+function describeShortage(status, shortCost, shortTotal) {
+  if (status === 'short_reserve') {
+    return {
+      headline: `Thiếu ${formatVnd(shortTotal)} dự phòng`,
+      detail: 'Các chi phí trong kỳ vẫn được đáp ứng.',
+    };
+  }
+  return {
+    headline: `Thiếu ${formatVnd(shortCost)} chi phí`,
+    detail: `Cần thêm tổng cộng ${formatVnd(shortTotal)} để vừa trả chi phí vừa giữ đủ dự phòng `
+      + `(đã gồm ${formatVnd(shortCost)} thiếu chi phí).`,
+  };
+}
+
+/** @param {import('../core/types.js').BudgetResult} result */
+export function describeBudget(result) {
+  if (result.status !== 'ok') {
+    return describeShortage(result.status, result.shortCost, result.shortTotal);
+  }
+  return {
+    headline: 'Đủ giữ dự phòng',
+    detail: `Sau khi dành tiền cho chi phí dự kiến và dự phòng, còn ${formatVnd(result.available)} `
+      + `trong ${result.days} ngày.`,
+  };
+}
+
+/** Cảnh báo trước khi chốt, lấy đúng số trong confirmation của store. */
+export function describeConfirmation({ reason, shortCost, shortTotal }) {
+  return describeShortage(reason, shortCost, shortTotal);
+}
+
+export function formatPerDay(perDay) {
+  return perDay === null ? 'Kỳ đã kết thúc' : `${formatVnd(perDay)}/ngày`;
+}
+
+export function formatChange(value) {
+  return value > 0 ? `+${formatVnd(value)}` : formatVnd(value);
+}
+
+export const PRICE_ERRORS = {
+  empty: 'Giá đang trống. Nhập giá để xem kết quả.',
+  format: 'Giá chưa đúng. Nhập số nguyên, ví dụ 800000 hoặc 800.000.',
+  too_large: 'Giá quá lớn. Mức cao nhất là 1.000.000.000 đ.',
+};
+
+/** Thông báo cần hiện theo trạng thái store. action: 'reload' thì kèm nút tải bản mới. */
+export function describeNotices({ notice, source, trial }) {
+  const messages = [];
+  if (notice === 'changed_elsewhere') {
+    const lost = [
+      trial && 'bản nháp đang thử',
+      source === 'session' && 'kế hoạch chỉ giữ trong phiên này',
+    ].filter(Boolean).join(' và ');
+    messages.push({
+      text: 'Kế hoạch đã thay đổi ở nơi khác nên chưa thể chốt.'
+        + (lost ? ` Tải bản mới sẽ bỏ ${lost}.` : ''),
+      action: 'reload',
+    });
+  }
+  if (notice === 'corrupt_data') {
+    messages.push({
+      text: 'Không đọc được kế hoạch đã lưu nên đang mở hồ sơ mẫu. Bản cũ được giữ lại nếu trình duyệt cho phép.',
+    });
+  }
+  if (notice === 'newer_data') {
+    messages.push({
+      text: 'Kế hoạch đã lưu thuộc phiên bản Fishstream mới hơn. Bản đó không bị ghi đè.',
+    });
+  }
+  if (source === 'session') {
+    messages.push({
+      text: 'Kế hoạch đã chốt chỉ giữ trong phiên này và chưa được lưu để mở lại. Tải lại hoặc đóng trang sẽ mất.',
+    });
+  } else if (notice === 'session_only' || notice === 'newer_data') {
+    messages.push({
+      text: 'Trình duyệt này hiện không lưu được. Kế hoạch bạn chốt sẽ không mở lại được sau khi tải lại trang.',
+    });
+  }
+  return messages;
+}
+
+export function describeCommitted(persisted) {
+  return persisted
+    ? 'Đã chốt và lưu kế hoạch. Số dư thực tế không đổi.'
+    : 'Đã chốt trong phiên này nhưng chưa lưu được để mở lại. Số dư thực tế không đổi.';
+}

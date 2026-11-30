@@ -6,6 +6,9 @@ try {
   await import('./money.test.js');
   await import('./budget.test.js');
   await import('./draft.test.js');
+  await import('./store.test.js');
+  await import('./reload.test.js');
+  await import('./ui.test.js');
   report.results = await runAll();
 
   // Kết quả thật của ba ca demo, in ra để đối chiếu.
@@ -18,6 +21,8 @@ try {
     const draft = startNewItem(plan, { id: 'demo', name: 'Món thử', amount });
     report.cases.push({ name: `Thử ${amount}`, result: evaluateDraft(plan, draft).trial });
   }
+  const { runAcceptanceCases } = await import('./acceptance-cases.js');
+  report.cases.push(...runAcceptanceCases());
 } catch (error) {
   report.results.push({ name: 'Nạp và chạy bộ test', ok: false, error: String(error) });
 }

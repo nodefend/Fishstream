@@ -1,0 +1,62 @@
+import { equal, test } from './harness.js';
+
+/** Mở một trang thật trong iframe, dùng localStorage thật rồi dọn đúng khóa đã tạo. */
+async function withPage(run) {
+  const profileId = `test-${crypto.randomUUID()}`;
+  const frame = document.createElement('iframe');
+  frame.hidden = true;
+  const loaded = () => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Trang thử không tải được')), 10_000);
+    frame.addEventListener('load', () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+  const page = {
+    get store() { return frame.contentWindow.store; },
+    async reload() {
+      const before = frame.contentWindow.store;
+      const ready = loaded();
+      frame.contentWindow.location.reload();
+      await ready;
+      equal(frame.contentWindow.store !== before, true, 'trang đã tải lại');
+    },
+  };
+  try {
+    const ready = loaded();
+    frame.src = `reload-page.html?profile=${profileId}`;
+    document.body.append(frame);
+    await ready;
+    await run(page);
+  } finally {
+    frame.remove();
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(`fishstream:v1:${profileId}:`)) localStorage.removeItem(key);
+    }
+  }
+}
+
+test('tải lại trang thật khi đang thử: bỏ nháp', () => withPage(async (page) => {
+  page.store.startNewTrial({ priceText: '800.000' });
+  await page.reload();
+  equal(page.store.getState().trial, null);
+  equal(page.store.getState().source, 'sample');
+  equal(page.store.getState().budget.perDay, 70_000);
+}));
+
+test('tải lại trang thật sau khi chốt, rồi sửa giá và tải lại', () => withPage(async (page) => {
+  page.store.startNewTrial({ priceText: '800.000' });
+  const first = page.store.confirmCommit(page.store.requestCommit().confirmation);
+  equal(first.persisted, true);
+
+  await page.reload();
+  equal(page.store.getState().source, 'saved');
+  equal(page.store.getState().budget.expected, 3_800_000);
+
+  page.store.startEditTrial(first.itemId);
+  page.store.changePrice('1.200.000');
+  page.store.confirmCommit(page.store.requestCommit().confirmation);
+
+  await page.reload();
+  const { plan, budget } = page.store.getState();
+  equal(budget.expected, 4_200_000);
+  equal(plan.balance, 4_000_000);
+  equal(plan.plannedItems.length, 3);
+}));
