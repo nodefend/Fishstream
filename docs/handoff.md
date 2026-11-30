@@ -1,90 +1,128 @@
 # Bàn giao Fishstream
 
-Đối chiếu với code và test ngày 30/11/2026. Nếu code đã đổi sau mốc ở mục 1, tin code và test, rồi cập nhật tệp này.
+Đối chiếu ngày 30/11/2026 với mã ở commit `a942348`. Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md).
 
 ## 1. Mốc bàn giao
 
-> **Đọc trước:** store, lưu trữ và test của chúng **chưa được commit**. Clone từ remote lúc này chỉ có bộ tính, chạy ra 54 test thay vì 98. Người đang giữ bản làm việc cần commit và push các tệp dưới đây trước khi người khác tiếp tục.
-
 | | |
 |---|---|
 | Remote | `https://github.com/nodefend/Fishstream.git` |
-| Nhánh | `feature/spending-simulation`, trùng với remote |
-| Commit đang kiểm tra | `0f25908` Implement spending simulation engine and tests |
+| Nhánh | `feature/spending-simulation` |
+| Mã đã kiểm chứng | `a942348` Complete Fishstream stage 1 simulation flow (đã có trên remote) |
 | `main` | `f6dd076`, chỉ có tài liệu |
-| Bản đã kiểm chứng | `0f25908` **cộng** các thay đổi chưa commit dưới đây |
+| Sau `a942348` | Cập nhật `docs/handoff.md` và thêm `.gitignore`; cần commit và push để người khác thấy |
 
-**Thay đổi chưa commit**
-
-- Sửa: `src/core/budget.js` (một chú thích và câu báo lỗi, không đổi công thức), `tests/run.js`
-- Mới: `src/app/store.js`, `src/storage/localStore.js`, `tests/store.test.js`, `tests/reload.test.js`, `tests/reload-page.html`, `tests/fake-storage.js`, `tests/acceptance-cases.js`, `docs/roadmap.md`, `docs/handoff.md`
-- **Không commit:** `tools/__pycache__/` (tệp sinh tự động; kho chưa có `.gitignore`)
-
-**Đang ở:** Chặng 1 (thử giá). Bộ tính, store và lưu trữ đã xong; còn giao diện.
+**Đang ở:** Chặng 1 (thử giá). Bộ tính, store, lưu `localStorage` và giao diện đã triển khai. **Còn thiếu kiểm tra tay do người thật làm** (mục 5).
 
 | Phần | Tệp | Trạng thái |
 |---|---|---|
-| Bộ tính | `src/core/` | **Đã kiểm chứng** bằng test trong Edge |
-| Mô phỏng (nháp) | `src/simulation/draft.js` | **Đã kiểm chứng** bằng test trong Edge |
-| Store: thử, hủy, xác nhận, chốt | `src/app/store.js` | **Đã kiểm chứng** bằng test, trừ các điểm bên dưới |
-| Lưu trữ | `src/storage/localStore.js` | **Đã kiểm chứng:** bộ lưu giả, và `localStorage` thật khi tải lại trang |
-| Giao diện | – | **Chưa làm.** Chưa có `index.html`, `src/main.js`, `src/styles.css`, `src/ui/` |
-| Mẫu câu giải thích | – | **Chưa làm.** Chưa có `src/explain/` |
+| Bộ tính | `src/core/` | Đã triển khai; có test tự động |
+| Mô phỏng (nháp) | `src/simulation/draft.js` | Đã triển khai; có test tự động |
+| Store: thử, hủy, xác nhận, chốt | `src/app/store.js` | Đã triển khai; có test tự động |
+| Lưu `localStorage` | `src/storage/localStore.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động |
+| Giao diện: Tổng quan, Thử khoản chi, So sánh, xác nhận Chốt | `index.html`, `src/main.js`, `src/styles.css`, `src/ui/` | Đã triển khai; test tự động và thao tác trình duyệt tự động. Chưa có người kiểm tra tay |
+| Mẫu câu giải thích | `src/explain/templates.js` | Đã triển khai; kiểm qua test giao diện |
 | Mục tiêu, giao dịch, thực đơn, kho, nhóm, ML | – | **Chưa làm** |
 
 **Chỉ thấy trong code, chưa có test riêng**
 
-- `startEditTrial` mở được cả khoản có sẵn (tiền trọ, tiền ăn), không chỉ khoản đã chốt từ thử giá.
-- `startNewTrial` không kiểm tra tên rỗng; store chưa có hàm đổi tên khoản đang thử.
-- `reload()` khi kế hoạch chỉ ở trong phiên sẽ bỏ kế hoạch đó và đọc lại bản đã lưu.
-- Mã khoản dùng `crypto.randomUUID()`: có trên `127.0.0.1` và HTTPS, không có khi mở bằng địa chỉ LAN qua HTTP.
+- `startEditTrial` mở được cả khoản có sẵn (tiền trọ, tiền ăn). Giao diện chỉ hiện nút "Sửa giá" ở khoản thêm từ thử giá.
+- `startNewTrial` không kiểm tra tên rỗng; store chưa có hàm đổi tên. Giao diện tự đặt "Khoản muốn mua", "Khoản muốn mua 2"…
+- Mã khoản dùng `crypto.randomUUID()`: có trên `127.0.0.1` và HTTPS, không có khi mở bằng địa chỉ LAN qua HTTP (ví dụ thử bằng điện thoại cùng mạng).
 - Kiểm tra xung đột giữa hai tab là đọc rồi ghi liền nhau, không có khóa.
+
+**Lỗi hiển thị đã thấy, chưa sửa:** ở màn hẹp, chữ "đ" đôi khi rớt xuống dòng sau số.
+
+**Tệp cache đã lỡ commit:** `tools/__pycache__/serve.cpython-311.pyc` đang được Git theo dõi. `.gitignore` không bỏ theo dõi tệp đã commit; muốn bỏ thì chạy `git rm -r --cached tools/__pycache__` rồi commit (chưa thực hiện).
 
 ## 2. Cách chạy và kiểm tra
 
-Cần Python 3 và Edge hoặc Chrome. Không cần Node hay cài thư viện. Chạy ở thư mục gốc của kho.
+Cần Python 3 và Edge hoặc Chrome. Không cần Node hay cài thư viện. Chạy ở thư mục gốc của kho. Xem thêm [README.md](../README.md).
 
 ```powershell
-python tools/run_tests.py    # chạy toàn bộ test; mã thoát 0 đạt, 1 có test sai, 2 không chạy được
-python tools/serve.py        # máy chủ cục bộ, cổng 8000; thêm số để đổi cổng
+python tools/serve.py        # chạy app, cổng 8000; thêm số để đổi cổng
+python tools/run_tests.py    # test tự động; mã thoát 0 đạt, 1 có test sai, 2 không chạy được
 ```
 
+- **App:** `http://127.0.0.1:8000/`
 - **Trang test:** `http://127.0.0.1:8000/tests/`
-- **Trang app:** chưa có. `/` hiện chỉ liệt kê thư mục; `/index.html` và `/src/main.js` trả 404.
-- Không mở bằng `file://`, vì ES module không chạy ở đó.
+- Không mở `index.html` bằng `file://`, vì ES module không chạy ở đó.
+- Về hồ sơ mẫu: xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
 
 | Tệp chính | Vai trò |
 |---|---|
 | `src/core/budget.js`, `money.js`, `dates.js`, `types.js` | Công thức, đọc/ghi VND, ngày UTC, kiểu dữ liệu |
-| `src/simulation/draft.js` | Tạo/sửa nháp, kế hoạch ứng viên, so mức chênh. Không sửa kế hoạch |
+| `src/simulation/draft.js` | Tạo/sửa nháp, kế hoạch ứng viên, so mức chênh |
 | `src/app/store.js` | Cửa duy nhất để giao diện đọc trạng thái và gọi hành động |
 | `src/storage/localStore.js` | Khóa `fishstream:v1:<hồ sơ>:<ngày mốc>`, `schemaVersion: 1` |
 | `src/data/sample-student.js` | Hồ sơ demo |
-| `tests/run.js` | Danh sách tệp test; tệp test mới phải thêm vào đây |
+| `index.html`, `src/main.js`, `src/styles.css` | Trang app |
+| `src/ui/app.js` | Nối các màn hình với store |
+| `src/ui/overview.js`, `simulator.js`, `compare.js`, `confirm.js`, `dom.js` | Màn hình và hàm dựng DOM |
+| `src/explain/templates.js` | Câu chữ điền số từ bộ tính và store |
+| `tests/run.js`, `tests/*.test.js` | Bộ test; tệp test mới phải thêm vào `run.js` |
+| `tools/serve.py`, `tools/run_tests.py` | Máy chủ cục bộ, chạy test |
 
-### Kết quả thực tế, 30/11/2026, Python 3.11.3, Windows, Edge ẩn
+### Kết quả đã kiểm chứng
 
-| Kiểm tra | Kết quả |
+Môi trường: Windows, Python 3.11.3, Edge 157, Chrome 158, đều chạy ẩn.
+
+**A. Test tự động** (`python tools/run_tests.py`, trong kho): **122 đạt, 0 sai**, mã thoát 0.
+
+- 54 test tiền, ngày, bộ tính, nháp.
+- 42 test store với bộ lưu giả.
+- 2 test tải lại trang thật (iframe, `localStorage` thật, gọi thẳng hàm store).
+- 24 test giao diện: DOM thật với bộ lưu giả, thao tác bằng `click()`, sự kiện `input` và `close()` từ mã. Không phải chuột và phím thật.
+
+**B. Thao tác trình duyệt tự động** (app thật, chuột và phím do trình duyệt phát ra qua DevTools Protocol): **45/45 bước đạt trên Edge và 45/45 trên Chrome**, chạy lại trên `a942348`. Edge chạy với tiện ích tắt. Script nằm ngoài kho (thư mục tạm của phiên làm việc), nên thành viên khác **không chạy lại được**.
+
+Các bước gồm: Tổng quan; giá sai khóa Chốt; thử 800.000 và 1.200.000; So sánh; cảnh báo, từ chối, đồng ý; Hủy và Escape; chốt chỉ bằng bàn phím; tải lại; đóng hẳn trình duyệt rồi mở lại; sửa khoản đã chốt; hai tab thật gây conflict; rộng 1280, 768, 360, 320 px không cuộn ngang; không gọi ra ngoài máy chủ cục bộ; Console không có lỗi.
+
+**C. Ca giả lập** (nằm trong B, nhưng lỗi được tạo bằng cách sửa hành vi trình duyệt)
+
+| Ca | Cách giả lập |
 |---|---|
-| `python tools/run_tests.py` trên bản làm việc | **98 đạt, 0 sai**, mã thoát 0 |
-| Cùng lệnh trên bản xuất từ commit `0f25908` | 54 đạt, 0 sai |
-| Máy chủ trả `/tests/` và `store.js` đúng kiểu nội dung | Đạt |
-| Chèn lỗi vào bản sao để thử bộ test (phiên trước, không chạy lại) | 12 lỗi ở bộ tính/nháp/tiền và 17 lỗi ở store/lưu đều bị bắt. Script không nằm trong kho |
+| Ghi lỗi giữa chừng (`persisted: false`) | Cho `Storage.prototype.setItem` ném lỗi |
+| `localStorage` bị chặn từ đầu | Cho thuộc tính `window.localStorage` ném lỗi |
 
-**Test bộ tính và store:** 54 test tiền/ngày/bộ tính/nháp, 42 test store với bộ lưu giả, 2 test tải lại trang thật (iframe, `localStorage` thật, gọi thẳng hàm store).
+Dữ liệu lưu bị hỏng và dữ liệu của bản mới hơn chỉ được kiểm ở A, bằng bộ lưu giả.
 
-**Thao tác trên giao diện thật: chưa có, vì chưa có giao diện.** Hai test tải lại không thay cho việc này.
+**D. Người thật kiểm tra:** **chưa có ghi nhận nào.** Chưa có thành viên nào được ghi nhận là đã chạy lại theo README.
 
-**Chưa kiểm tra:** đóng hẳn rồi mở lại trình duyệt; Chrome, Firefox, Safari, điện thoại; hai tab thật (mới giả lập bằng hai store chung bộ lưu); bàn phím và trình đọc màn hình.
+**Chưa kiểm tra:** Firefox, Safari, điện thoại thật, trình đọc màn hình; `localStorage` bị chặn bằng cài đặt thật của trình duyệt.
+
+**Thử chèn lỗi** (phiên trước, không chạy lại, script ngoài kho): 12 lỗi ở bộ tính/nháp và 17 lỗi ở store/lưu đều bị bắt. Với giao diện, 13 lỗi: lần đầu lọt 1 lỗi ở nút "Tải bản mới", sau khi thêm test thì lỗi đó bị bắt.
+
+### Sự cố: trang trống trên Edge (quan sát một lần, chưa rõ nguyên nhân)
+
+- **Đã thấy:** trong một lượt thao tác tự động trên Edge (tiện ích tắt), HTML đã tới nhưng `#app` rỗng. Chỉ quan sát **một lần**.
+- **Đã thử:** 280 lần tải (bốn lượt 40 lần và hai lượt 60 lần) không gặp lại.
+- **Một thay đổi chưa được chứng minh là liên quan:** máy chủ cục bộ để hàng chờ kết nối bằng 5; thử 600 kết nối dồn dập thì 58 bị chậm, nâng lên 128 thì còn 0. `serve.py` và `run_tests.py` đã dùng 128. **Không kết luận đây là nguyên nhân hay lỗi đã được sửa.**
+
+**Nếu tái hiện, thu thập trước khi tải lại:**
+
+1. Mở DevTools bằng F12. Ở tab **Console**, sao chép toàn bộ lỗi đang có.
+2. Chạy hai lệnh này trong Console và lưu kết quả (tab Network không ghi lại yêu cầu xảy ra trước khi mở DevTools):
+
+   ```js
+   document.querySelector('#app').innerHTML.length
+   JSON.stringify(performance.getEntriesByType('resource').map(r => [r.name, r.responseStatus, Math.round(r.duration)]))
+   ```
+
+3. Sao chép phần log của cửa sổ đang chạy `python tools/serve.py`.
+4. Bật **Preserve log** ở Console và Network, bật **Disable cache** ở Network, rồi mới tải lại. Nếu lại trống, chụp tab Network (cột Status, Type, Time) và xuất tệp HAR.
+5. Ghi phiên bản trình duyệt (`edge://version`), tiện ích đang bật, cổng và thao tác ngay trước đó.
+
+Xem lại tệp HAR và ảnh chụp trước khi chia sẻ, để không lộ thông tin của tiện ích hay trang khác.
 
 ## 3. Quy tắc nghiệp vụ đã chốt
 
 1. **Thử** chỉ đổi bản nháp trong bộ nhớ. **Hủy** quay về kế hoạch đang dùng: bản đã lưu, hoặc bản chỉ có trong phiên, hoặc hồ sơ mẫu. Nếu tab khác đã lưu bản mới thì hủy sẽ mở bản đó, trừ khi kế hoạch đang dùng chỉ ở trong phiên.
 2. **Chốt** cập nhật khoản dự kiến, **giữ nguyên số dư thực tế**. Chỉ ghi giao dịch mới đổi số dư (Chặng 3).
 3. **Thiếu dự phòng hoặc thiếu chi phí** phải cảnh báo và được xác nhận. **Từ chối thì giữ nháp.** Đổi giá sau khi cảnh báo hiện thì phải xác nhận cảnh báo mới. Đủ dự phòng thì chốt ngay.
-4. **Tải lại** bỏ nháp và mở kế hoạch đã lưu nếu có. Nếu chỉ lưu được trong phiên (`persisted: false`, `source: 'session'`, thường kèm `notice: 'session_only'`, riêng dữ liệu bản mới hơn là `newer_data`), **giao diện phải báo rõ**.
+4. **Tải lại** bỏ nháp và mở kế hoạch đã lưu nếu có. Nếu chỉ lưu được trong phiên (`persisted: false`, `source: 'session'`), **giao diện phải báo rõ**.
 5. **"Thử khoản chi" tạo khoản mới.** Sửa khoản đã chốt thì cập nhật chính khoản đó, tránh tính hai lần.
 6. **Khoản quá hạn chưa trả (G7):**
    - Đã chốt: Chặng 3 sẽ tính **phần còn phải trả** vào dự kiến. Chi tiết ở [roadmap.md](roadmap.md).
@@ -110,61 +148,67 @@ ok: B−E ≥ R   |   short_reserve: 0 ≤ B−E < R   |   short_cost: B−E < 0
 
 Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.000.000, ăn và sinh hoạt 1.000.000), dự phòng 300.000 đ, còn 10 ngày. **Số dư thực tế là 4.000.000 đ ở mọi ca.**
 
-| Ca | Tổng dự kiến | Mỗi ngày | Kết quả phải giữ | Test |
-|---|---:|---:|---|---|
-| Kế hoạch gốc | 3.000.000 đ | **70.000 đ** | Đủ dự phòng, 2 khoản | Đạt |
-| Thử 800.000 đ | 3.800.000 đ (nháp) | 0 đ | **Thiếu 100.000 đ** để giữ đủ dự phòng; chi phí vẫn đủ | Đạt |
-| Thử 1.200.000 đ | 4.200.000 đ (nháp) | 0 đ | **Thiếu 200.000 đ** để trả chi phí; cần **tổng cộng 500.000 đ** để vừa trả chi phí vừa giữ dự phòng | Đạt |
-| Hủy khi đang thử | Như trước khi thử | Như trước | Không ghi gì vào bộ lưu | Đạt |
-| Từ chối cảnh báo | Như trước khi thử | Như trước | Còn nháp, chưa lưu | Đạt |
-| Chốt 800.000 đ rồi tải lại | **3.800.000 đ** | 0 đ | 3 khoản, `source: 'saved'` | Đạt |
-| Sửa khoản đã chốt 800.000 → 1.200.000 đ | **4.200.000 đ** | 0 đ | **Vẫn 3 khoản**, không phải 5.000.000 đ | Đạt |
-
-"Đạt" là ở test bộ tính/store. Chưa ca nào được xác nhận trên giao diện.
+| Ca | Tổng dự kiến | Mỗi ngày | Kết quả phải giữ | Tự động (A, B) | Người thật |
+|---|---:|---:|---|---|---|
+| Kế hoạch gốc | 3.000.000 đ | **70.000 đ** | Đủ dự phòng, 2 khoản | Đạt | Chưa chạy |
+| Thử 800.000 đ | 3.800.000 đ (nháp) | 0 đ | **Thiếu 100.000 đ** để giữ đủ dự phòng; chi phí vẫn đủ | Đạt | Chưa chạy |
+| Thử 1.200.000 đ | 4.200.000 đ (nháp) | 0 đ | **Thiếu 200.000 đ** để trả chi phí; cần **tổng cộng 500.000 đ** để vừa trả chi phí vừa giữ dự phòng | Đạt | Chưa chạy |
+| Hủy khi đang thử | Như trước khi thử | Như trước | Không ghi gì vào bộ lưu | Đạt | Chưa chạy |
+| Từ chối cảnh báo | Như trước khi thử | Như trước | Còn nháp, chưa lưu | Đạt | Chưa chạy |
+| Chốt 800.000 đ rồi tải lại | **3.800.000 đ** | 0 đ | 3 khoản, `source: 'saved'` | Đạt | Chưa chạy |
+| Sửa khoản đã chốt 800.000 → 1.200.000 đ | **4.200.000 đ** | 0 đ | **Vẫn 3 khoản**, không phải 5.000.000 đ | Đạt | Chưa chạy |
 
 ## 5. Việc tiếp theo
 
-### Hạng mục duy nhất làm ngay: dựng giao diện thử giá và nối với store
+### Hạng mục duy nhất làm ngay: kiểm tra tay Chặng 1 và ghi kết quả
 
-**Điều kiện bắt đầu:** có đủ thay đổi ở mục 1 và `python tools/run_tests.py` báo 98 đạt.
+**Người làm:** một thành viên không viết phần giao diện.
 
-**Đọc:** `src/app/store.js`, `src/core/types.js`, `src/core/money.js` (`formatVnd`), `tests/store.test.js`, `tests/acceptance-cases.js`, ảnh `docs/design/04-tong-quan-desktop.png` và `05-thiet-lap-va-thu-gia.png`.
+**Đọc:** [README.md](../README.md), mục 3 và 4 của tệp này, ảnh [04](design/04-tong-quan-desktop.png) và [05](design/05-thiet-lap-va-thu-gia.png).
 
-**Tạo:** `index.html`, `src/main.js`, `src/styles.css`, `src/ui/` (overview, simulator, compare, dialog), `src/explain/templates.js`, `tests/ui.test.js` (thêm vào `tests/run.js`), `README.md`.
+**Chuẩn bị**
 
-**Màn hình và hành vi cần nối**
+1. Kéo nhánh: `git fetch`, `git switch feature/spending-simulation`, `git pull`.
+2. Làm theo README: `python tools/run_tests.py` (cần 122 đạt, 0 sai).
+3. `python tools/serve.py`, mở `http://127.0.0.1:8000/` bằng Edge hoặc Chrome, mở DevTools. Nếu trang có dữ liệu cũ thì xóa dữ liệu trang.
 
-| Màn hình | Nối với store | Cần có |
-|---|---|---|
-| Tổng quan (ảnh 04) | `getState()`, `subscribe()` | Số dư, dự kiến, dự phòng, mức mỗi ngày, danh sách khoản, "Xem cách tính", nhãn "Dữ liệu minh họa" |
-| Nút "Thử khoản chi" | `startNewTrial({name})` | Mở màn thử |
-| Nút sửa ở khoản đã chốt | `startEditTrial(itemId)` | Mở đúng khoản đó; xử lý `draft_in_progress`, `item_unavailable` |
-| Thử phương án (ảnh 05 giữa) | `changePrice(chuỗi)` | Kết quả `trial.evaluation`, mức chênh, câu giải thích. Khi có `trial.priceError` (`empty`, `format`, `too_large`): ẩn kết quả cũ, khóa nút chốt |
-| Chốt | `requestCommit()` | `committed` thì về Tổng quan; `needs_confirmation` thì mở hộp xác nhận. Ghi rõ "chưa trừ số dư" |
-| Hộp xác nhận | `confirmCommit(cảnh báo)`, `rejectCommit()` | Truyền lại đúng đối tượng cảnh báo đã hiện. Nói rõ 500.000 là tổng, đã gồm 200.000 |
-| Hủy, Escape, đóng bảng | `cancelTrial()` | Ở hộp xác nhận, Escape là từ chối và giữ nháp |
-| So sánh (ảnh 05 phải) | **Store chưa có hàm** | Cần thêm hàm chỉ đọc, dùng `setPrice` + `evaluateDraft`, không đổi nháp |
-| Thông báo | `notice`, `persisted` | `session_only`, `corrupt_data`, `newer_data`, `changed_elsewhere` |
-| Xung đột | `conflict` → `reload()` | Báo rằng tải lại sẽ bỏ nháp |
+Vướng bước nào trong README thì ghi lại bước đó.
 
-**Điều kiện nghiệm thu**
+**Các bước kiểm tra** (ghi Đạt / Sai / Chưa chạy)
 
-1. 98 test cũ vẫn đạt, và `ui.test.js` đi qua đủ các ca ở mục 4 bằng thao tác trên màn hình.
-2. Mọi số và câu chữ lấy từ kết quả bộ tính. Giá sai không để lại kết quả cũ.
-3. Chỉ dùng bàn phím vẫn đi hết luồng; hộp thoại giữ tiêu điểm và trả lại khi đóng; kết quả có `aria-live`.
-4. Rộng 360 px và 1280 px không cuộn ngang; mỗi màu trạng thái có chữ đi kèm. Đối chiếu ảnh 04, 05.
-5. Không có yêu cầu mạng ra ngoài máy chủ cục bộ.
+| # | Thao tác | Cần thấy | Kết quả | Ghi chú |
+|---|---|---|---|---|
+| 1 | Mở app | 4.000.000 đ, 3.000.000 đ, dự phòng 300.000 đ, 70.000 đ/ngày | Chưa chạy | |
+| 2 | Thử khoản chi: để trống, rồi nhập `abc` | Có lỗi, nút Chốt bị khóa, không còn kết quả cũ | Chưa chạy | |
+| 3 | Nhập 800.000 | Hai kế hoạch cạnh nhau; thiếu 100.000 đ dự phòng | Chưa chạy | |
+| 4 | So sánh, quay lại, nhập 1.200.000, So sánh lần nữa | Thiếu 200.000 đ chi phí, tổng cộng 500.000 đ | Chưa chạy | |
+| 5 | Hủy; thử lại 800.000 rồi nhấn Escape | Cả hai lần về 3.000.000 đ, 70.000 đ/ngày | Chưa chạy | |
+| 6 | Thử 800.000, Chốt, từ chối cảnh báo | Còn nháp, chưa lưu | Chưa chạy | |
+| 7 | Đổi 1.200.000, Chốt; từ chối; đổi lại 800.000, Chốt, đồng ý | Mỗi giá có cảnh báo đúng; chốt 800.000 | Chưa chạy | |
+| 8 | Tải lại, rồi đóng hẳn trình duyệt và mở lại | Dự kiến 3.800.000 đ, số dư 4.000.000 đ | Chưa chạy | |
+| 9 | Đang thử một giá thì tải lại | Mất nháp, giữ kế hoạch đã lưu | Chưa chạy | |
+| 10 | Sửa giá khoản đã chốt thành 1.200.000, đồng ý | 4.200.000 đ, vẫn 3 khoản | Chưa chạy | |
+| 11 | Mở hai tab; chốt ở một tab rồi chốt ở tab kia | Tab sau báo kế hoạch đã thay đổi, tải được bản mới | Chưa chạy | |
+| 12 | Làm lại luồng chỉ bằng bàn phím | Thấy rõ tiêu điểm, không lọt khỏi hộp thoại | Chưa chạy | |
+| 13 | Thu màn hình còn khoảng 360 px (chế độ thiết bị) | Không cuộn ngang; màu trạng thái có chữ đi kèm | Chưa chạy | |
+| 14 | So bố cục với ảnh 04 và 05 | Ghi các chỗ lệch cần sửa | Chưa chạy | |
 
-**Điều kiện sang Chặng 2:** đạt đủ 5 điểm trên; một người thao tác tay trọn luồng thử → so sánh → hủy, rồi thử → cảnh báo → từ chối → đồng ý → tải lại → sửa khoản trên Edge hoặc Chrome, gồm cả đóng hẳn và mở lại trình duyệt; người không viết phần này chạy lại được theo README.
+**Ghi kết quả:** điền bảng trên và cột "Người thật" ở mục 4, rồi commit tệp này. Với mỗi lỗi, ghi bước tái hiện.
+
+| Ngày kiểm | Hệ điều hành | Trình duyệt, phiên bản | Commit | Người kiểm |
+|---|---|---|---|---|
+| | | | | |
+
+**Điều kiện sang Chặng 2:** bước 1–13 đạt (lỗi tìm được đã sửa và chạy lại), người kiểm chạy được theo README, và nhóm đã xem các chỗ lệch ở bước 14.
 
 ### Cách xử lý chỗ ảnh và đặc tả lệch nhau
 
-Đây là đề xuất đã dùng khi lập kế hoạch; nhóm đổi được.
+Đã áp dụng ở giao diện Chặng 1; nhóm đổi được.
 
-- Vào mô phỏng từ nút "Thử khoản chi", không thêm mục menu. Menu chỉ hiện mục đã chạy; ẩn "Tạo mục tiêu" đến Chặng 2.
+- Vào mô phỏng từ nút "Thử khoản chi", không thêm mục menu. Menu chỉ hiện mục đã chạy; chưa có "Tạo mục tiêu".
 - Một nhãn "Chốt kế hoạch" thay cho "Áp dụng vào kế hoạch". Thêm nút "Hủy, giữ kế hoạch hiện tại" mà ảnh 05 không có.
 - Màn So sánh quay về màn thử để chốt. Thanh kéo giá và bằng chứng để Chặng 4.
-- Điện thoại: thanh dưới cho mục chính, đầu màn hình cho tác vụ con.
+- Điện thoại: nội dung một cột, menu ở đầu màn hình. Thanh dưới cho mục chính làm khi có từ hai mục trở lên.
 
 ### Việc sau đó, theo thứ tự
 
@@ -179,11 +223,11 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 
 ### Quyết định còn mở
 
-| ☐ | Quyết định | Mặc định tạm | Cần trước |
+| ☐ | Quyết định | Hiện trạng hoặc mặc định tạm | Cần trước |
 |---|---|---|---|
-| ☐ | Màn So sánh hiện những giá nào | Kế hoạch hiện tại, giá đang thử, 800.000 và 1.200.000 | Giao diện Chặng 1 |
-| ☐ | Có cho nhập tên khoản muốn mua không (ảnh 05 không có ô này) | Nhập khi mở, mặc định "Khoản muốn mua" | Giao diện Chặng 1 |
-| ☐ | Có cho thử giá tiền trọ, tiền ăn không | Giao diện chỉ hiện nút sửa ở khoản thêm từ thử giá | Giao diện Chặng 1 |
+| ☐ | Màn So sánh hiện những giá nào | Đã làm: kế hoạch đang dùng và các giá đã bấm "So sánh phương án" trong lần thử đó | Kết thúc Chặng 1 |
+| ☐ | Có cho nhập tên khoản muốn mua không (ảnh 05 không có ô này) | Đã làm: không nhập, tự đặt "Khoản muốn mua" kèm số | Kết thúc Chặng 1 |
+| ☐ | Có cho thử giá tiền trọ, tiền ăn không | Đã làm: không có nút sửa ở hai khoản này | Kết thúc Chặng 1 |
 | ☐ | G5: tiền đã dành nằm ngoài số dư; khoản dành vào dự kiến sau khi nhận thu nhập | Đồng ý cả hai | Chặng 2–3 |
 | ☐ | G6: trả vượt dự kiến | Còn phải trả = 0, số dư giảm đủ số thật | Chặng 3 |
 | ☐ | G8: "tiền ăn" để dự báo gồm những gì | Ăn cơ bản và ăn ngoài | ML |
