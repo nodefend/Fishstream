@@ -1,10 +1,10 @@
 /** @import { Goal, GoalDraft, Plan } from '../core/types.js' */
 import { calculateGoal, listMilestones, MAX_PERIODS } from '../core/goal.js';
 import { formatVnd, parseVnd } from '../core/money.js';
+import { parseName } from '../core/name.js';
 
 // Các hàm ở đây không sửa kế hoạch và không lưu gì. Hủy là bỏ bản nháp.
 
-export const MAX_NAME_LENGTH = 60;
 const FIELDS = ['name', 'target', 'saved', 'deadline'];
 
 const asText = (amount) => formatVnd(amount).replace(' đ', '');
@@ -37,12 +37,6 @@ function parseDeadline(text) {
   if (!/^[1-9]\d*$/.test(trimmed)) return { ok: false, error: 'format' };
   const value = Number(trimmed);
   return value > MAX_PERIODS ? { ok: false, error: 'too_large' } : { ok: true, value };
-}
-
-function parseName(text) {
-  const value = text.trim();
-  if (value === '') return { ok: false, error: 'empty' };
-  return value.length > MAX_NAME_LENGTH ? { ok: false, error: 'too_large' } : { ok: true, value };
 }
 
 /** Đọc các ô nhập. values là null khi còn ô sai. */

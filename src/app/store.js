@@ -1,13 +1,17 @@
 /** @import { Draft, GoalDraft, Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
 import { parseVnd } from '../core/money.js';
+import { parseName } from '../core/name.js';
+import { compareSavings, parseRate } from '../core/savings.js';
 import {
-  applyDraft, evaluateDraft, setPrice, startEditItem, startNewItem,
+  applyDraft, dismissItem, evaluateDraft, restoreItem, setName, setPrice, startEditItem, startNewItem,
 } from '../simulation/draft.js';
 import {
   applyGoal, canCommit, evaluateGoal, evaluateGoalDraft, setGoalField, startGoal,
 } from '../simulation/goal-draft.js';
 import { createPlanStorage } from '../storage/localStore.js';
+
+const DEFAULT_NAME = 'Khoản muốn mua';
 
 const NOTICES = {
   corrupt: 'corrupt_data',
@@ -37,7 +41,12 @@ export function createStore({
   /** @type {Draft | null} */
   let draft = null;
   let priceError = null;
+  let nameError = null;
+  /** Tên dùng khi ô tên của khoản mới để trống. Null khi sửa khoản đã có. @type {string | null} */
+  let autoName = null;
   let confirmation = null;
+  /** Khoản vừa xóa, để hoàn tác trong phiên. @type {{itemId: string, name: string, status: string} | null} */
+  let removed = null;
   /** @type {GoalDraft | null} */
   let goalDraft = null;
 
@@ -51,6 +60,8 @@ export function createStore({
   function clearDraft() {
     draft = null;
     priceError = null;
+    nameError = null;
+    autoName = null;
     confirmation = null;
     goalDraft = null;
   }
@@ -63,9 +74,12 @@ export function createStore({
       budget: calculateBudget(plan),
       source,
       notice,
+      removed: removed && { itemId: removed.itemId, name: removed.name },
       trial: draft && {
         draft,
         priceError,
+        nameError,
+        autoName,
         // Giá sai thì không có kết quả, để số cũ không nằm cạnh giá mới.
         evaluation: priceError ? null : evaluateDraft(plan, draft),
         confirmation,
@@ -89,17 +103,30 @@ export function createStore({
     if (parsed.ok) draft = setPrice(draft, parsed.value);
   }
 
-  /** Lưu kế hoạch ứng viên thành phiên bản mới. Khi conflict, nháp được giữ lại. */
-  function persist(candidate, extra = {}) {
+  /** Khoản mới để tên trống thì lấy tên tự động; khoản đã có thì tên trống là lỗi. */
+  function applyNameText(text) {
+    const parsed = parseName(text);
+    const name = parsed.error === 'empty' && autoName ? autoName : parsed.value;
+    nameError = name ? null : parsed.error;
+    if (name) draft = setName(draft, name);
+  }
+
+  /**
+   * Lưu kế hoạch ứng viên thành phiên bản mới. Khi conflict, nháp được giữ lại.
+   * Mọi lần lưu đều bỏ lần hoàn tác cũ; chỉ thao tác xóa đặt lần hoàn tác mới.
+   */
+  function persist(candidate, extra = {}, nextRemoved = null) {
     const next = { ...candidate, revision: plan.revision + 1 };
     const result = planStorage.save(next);
     if (result === 'conflict') {
       confirmation = null;
+      removed = null;
       notice = 'changed_elsewhere';
       return done('conflict');
     }
     const persisted = result === 'saved';
     plan = next;
+    removed = nextRemoved;
     source = persisted ? 'saved' : 'session';
     if (persisted) notice = null;
     else if (notice !== 'newer_data') notice = 'session_only';
@@ -146,9 +173,13 @@ export function createStore({
     },
 
     /** Thử khoản mới. @returns {{status: 'started' | 'draft_in_progress'}} */
-    startNewTrial({ name = 'Khoản muốn mua', priceText = '' } = {}) {
+    startNewTrial({ name = DEFAULT_NAME, priceText = '' } = {}) {
       if (hasDraft()) return { status: 'draft_in_progress' };
-      draft = startNewItem(plan, { id: createId(), name, amount: 0 });
+      const parsed = parseName(name);
+      autoName = parsed.value ?? DEFAULT_NAME;
+      nameError = parsed.error === 'too_large' ? parsed.error : null;
+      draft = startNewItem(plan, { id: createId(), name: autoName, amount: 0 });
+      removed = null;
       applyPriceText(priceText);
       return done('started');
     },
@@ -160,7 +191,9 @@ export function createStore({
       if (!item || item.status === 'dismissed') return { status: 'item_unavailable' };
       draft = startEditItem(plan, itemId);
       priceError = null;
+      nameError = parseName(item.name).error ?? null;
       confirmation = null;
+      removed = null;
       return done('started');
     },
 
@@ -171,18 +204,49 @@ export function createStore({
       return done(priceError ? 'invalid_price' : 'changed');
     },
 
+    /** Nhận chuỗi trong ô tên. Khoản mới để trống thì dùng tên tự động. Tên sai thì khóa chốt, kết quả tính vẫn còn. */
+    changeName(text) {
+      if (!draft) return { status: 'no_draft' };
+      confirmation = null;
+      applyNameText(text);
+      return done(nameError ? 'invalid_name' : 'changed');
+    },
+
+    /** Bỏ khoản thêm từ thử giá và lưu. Giao diện chỉ gọi sau khi người dùng xác nhận. Khoản của hồ sơ không bỏ được. */
+    removeItem(itemId) {
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      if (base.plannedItems.some(({ id }) => id === itemId)) return { status: 'item_protected' };
+      const item = plan.plannedItems.find(({ id }) => id === itemId);
+      if (!item || item.status === 'dismissed') return { status: 'item_unavailable' };
+      const { name, status } = item;
+      return persist(dismissItem(plan, itemId), { itemId, name }, { itemId, name, status });
+    },
+
+    /** Trả lại khoản vừa xóa. Chỉ được khi chưa có thao tác khác. */
+    undoRemove() {
+      if (!removed) return { status: 'nothing_to_undo' };
+      const { itemId, name, status } = removed;
+      return persist(restoreItem(plan, itemId, status), { itemId, name });
+    },
+
     /** Bỏ nháp. Nếu nơi khác đã lưu bản mới hơn thì mở bản đã lưu. */
     cancelTrial() {
       if (!draft) return { status: 'no_draft' };
       return cancelDraft();
     },
 
-    /** Đủ dự phòng thì lưu ngay. Thiếu thì trả cảnh báo và chưa lưu. */
+    /**
+     * Đủ dự phòng thì lưu ngay. Thiếu thì trả cảnh báo và chưa lưu.
+     * Sửa khoản mà giá giữ nguyên (chỉ đổi tên) thì số tiền không đổi nên lưu ngay.
+     */
     requestCommit() {
       if (!draft) return { status: 'no_draft' };
       if (priceError) return { status: 'invalid_price' };
+      if (nameError) return { status: 'invalid_name' };
       const { trial } = evaluateDraft(plan, draft);
-      if (trial.status === 'ok') return save();
+      const samePrice = plan.plannedItems
+        .some(({ id, amount }) => id === draft.item.id && amount === draft.item.amount);
+      if (trial.status === 'ok' || samePrice) return save();
       confirmation = {
         planRevision: plan.revision,
         draftVersion: draft.version,
@@ -214,6 +278,7 @@ export function createStore({
       if (hasDraft()) return { status: 'draft_in_progress' };
       if (!plan.goal && !goalTemplate) return { status: 'no_template' };
       goalDraft = startGoal(plan, goalTemplate);
+      removed = null;
       return done('started');
     },
 
@@ -233,6 +298,24 @@ export function createStore({
       if (!option || !canCommit(option)) return { status: 'option_unavailable' };
       goalDraft = { ...goalDraft, optionId };
       return done('selected');
+    },
+
+    /** So sánh gửi tiết kiệm cho một phương án của nháp. Chỉ đọc, không báo listener. */
+    compareSavings(optionId, rateText) {
+      if (!goalDraft) return { status: 'no_draft' };
+      const { evaluation } = evaluateGoalDraft(goalDraft);
+      if (!evaluation) return { status: 'invalid_goal' };
+      const { target, saved, deadline, options } = evaluation.result;
+      const option = options.find(({ id }) => id === optionId);
+      if (!option) return { status: 'option_unavailable' };
+      const rate = parseRate(rateText);
+      if (!rate.ok) return { status: 'invalid_rate', error: rate.error };
+      return {
+        status: 'compared',
+        comparison: compareSavings({
+          target, saved, deadline, contribution: option.perPeriod, rateUnits: rate.value,
+        }),
+      };
     },
 
     /** Lưu lộ trình dự kiến. Không ghi giao dịch, không đổi số dư và số đã dành. */
@@ -264,6 +347,7 @@ export function createStore({
     /** Bỏ nháp và đọc lại bản đã lưu, dùng sau 'conflict'. */
     reload() {
       clearDraft();
+      removed = null;
       loadPlan();
       return done('reloaded');
     },

@@ -48,6 +48,25 @@ export const PRICE_ERRORS = {
   too_large: 'Giá quá lớn. Mức cao nhất là 1.000.000.000 đ.',
 };
 
+export const NAME_ERRORS = {
+  empty: 'Nhập tên khoản muốn mua.',
+  too_large: 'Tên dài quá 60 ký tự.',
+};
+
+export function describeAutoName(name) {
+  return `Để trống thì dùng tên "${name}".`;
+}
+
+const NOT_SAVED = 'Thay đổi này chưa lưu được để mở lại.';
+
+export function describeRemoved({ name, persisted }) {
+  return `Đã xóa ${name}. ${persisted ? 'Số dư thực tế không đổi.' : NOT_SAVED}`;
+}
+
+export function describeRestored({ name, persisted }) {
+  return `Đã khôi phục ${name}.${persisted ? '' : ` ${NOT_SAVED}`}`;
+}
+
 /** Thông báo cần hiện theo trạng thái store. action: 'reload' thì kèm nút tải bản mới. */
 export function describeNotices({ notice, source, trial, goalDraft }) {
   const messages = [];

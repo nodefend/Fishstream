@@ -1,22 +1,22 @@
 # Bàn giao Fishstream
 
-Đối chiếu ngày 30/11/2026 với bản làm việc trên nền commit `b430102`. Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
+Đối chiếu ngày 01/12/2026 với bản làm việc trên nền commit `5198752`. Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
 
-Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md).
+Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
 ## 1. Mốc bàn giao
 
-> **Đọc trước:** toàn bộ Chặng 2 **chưa được commit**. Clone từ remote lúc này chỉ có Chặng 1 (122 test). Bản làm việc có Chặng 2 chạy 221 test.
+> **Đọc trước:** phần gửi tiết kiệm, đặt tên khoản và xóa khoản **chưa được commit**. Clone từ remote lúc này có Chặng 1 và 2 (221 test). Bản làm việc chạy **371 test**.
 
 | | |
 |---|---|
 | Remote | `https://github.com/nodefend/Fishstream.git` |
 | Nhánh | `feature/spending-simulation` |
-| Commit nền | `b430102`, trùng remote; mã ứng dụng giống `a942348` (Chặng 1) |
-| `main` | `f6dd076`, chỉ có tài liệu |
-| Chưa commit | Các tệp Chặng 2 trong `src/`, `tests/`, cùng `README.md` và tệp này |
+| Commit nền | `5198752`, trùng remote (đối chiếu bằng `git ls-remote` ngày 01/12/2026); gồm Chặng 1 và 2 |
+| `main` trên remote | `f6dd076`, chỉ có tài liệu |
+| Chưa commit | Gửi tiết kiệm, đặt tên, xóa khoản trong `src/`, `tests/`; `README.md`, tệp này và `docs/project-plan.md` |
 
-**Đang ở:** Chặng 2 (mục tiêu và thiết lập), đã triển khai, **chưa có người kiểm tra tay**. Chặng 1 đã được một người tự kiểm đủ 14 bước (mục 5); thành viên khác chưa chạy lại, và trong kho không có ghi nhận nghiệm thu của cả nhóm.
+**Đang ở:** sau Chặng 2, có thêm ba phần nhóm yêu cầu ngoài kế hoạch gốc. Chặng 2 và ba phần này **chưa có ghi nhận người kiểm tra tay theo danh sách**. Chặng 1 đã được một người tự kiểm đủ 14 bước (mục 5); thành viên khác chưa chạy lại, và trong kho không có ghi nhận nghiệm thu của cả nhóm.
 
 | Phần | Tệp | Trạng thái |
 |---|---|---|
@@ -26,20 +26,24 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 | Store: mục tiêu, thiết lập | `src/app/store.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động |
 | Bản lưu phiên bản 2, đọc được bản lưu Chặng 1 | `src/storage/localStore.js` | Đã triển khai; kiểm bằng bản lưu thật của Chặng 1 |
 | Giao diện Mục tiêu và Thiết lập | `src/ui/goal-page.js`, `goal-dialogs.js`, `settings.js`, `shell.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
+| So sánh khi gửi tiết kiệm: không lãi, lãi đơn, lãi kép | `src/core/savings.js`, `src/ui/savings-dialog.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
+| Đặt tên, sửa, xóa khoản muốn mua | `src/core/name.js`, `src/simulation/draft.js`, `src/app/store.js`, `src/ui/simulator.js`, `overview.js`, `remove-confirm.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
 | Giao dịch, tiết kiệm thực tế, G7, thực đơn, kho, nhóm, ML | – | **Chưa làm** |
 
 **Chỉ thấy trong code, chưa có test riêng**
 
-- `startEditTrial` mở được cả khoản có sẵn (tiền trọ, tiền ăn). Giao diện chỉ hiện nút "Sửa giá" ở khoản thêm từ thử giá.
+- `startEditTrial` mở được cả khoản có sẵn (tiền trọ, tiền ăn). Giao diện chỉ hiện nút "Sửa" ở khoản thêm từ thử giá.
 - Thu chi mỗi tháng và mức giảm của từng phương án lấy từ `src/data/sample-car-goal.js`; giao diện chỉ cho xem, chưa cho sửa.
-- `startNewTrial` không kiểm tra tên rỗng; store chưa có hàm đổi tên. Giao diện tự đặt "Khoản muốn mua", "Khoản muốn mua 2"…
+- `store.removeItem` xóa và lưu ngay khi được gọi. Bước hỏi xác nhận nằm ở giao diện (`remove-confirm.js`), nên màn hình mới muốn xóa khoản phải đi qua hộp này.
+- Khoản đã xóa vẫn nằm trong bản lưu với trạng thái `dismissed`. Ngoài nút Hoàn tác, chưa có màn khôi phục.
+- Bảng gửi tiết kiệm từng tháng (`listSavingsMonths`) có trong bộ tính và có test, nhưng chưa có màn hình.
 - Mã khoản dùng `crypto.randomUUID()`: có trên `127.0.0.1` và HTTPS, không có khi mở bằng địa chỉ LAN qua HTTP (ví dụ thử bằng điện thoại cùng mạng).
 - Khi số chi đã khai báo vượt thu nhập, "cần dành thêm" vẫn so với mức hiện tại là 0 đ; phần vượt hiện riêng ở từng phương án.
 - Kiểm tra xung đột giữa hai tab là đọc rồi ghi liền nhau, không có khóa.
 
-**Lỗi hiển thị đã thấy, chưa sửa:** ở màn hẹp, chữ "đ" hoặc "đ/tháng" đôi khi rớt xuống dòng sau số.
+**Lỗi hiển thị đã thấy:** ở màn hẹp, chữ "đ" hoặc "đ/tháng" đôi khi rớt xuống dòng sau số. Đã sửa ở bảng gửi tiết kiệm; các màn khác chưa sửa.
 
-**Tệp cache đã lỡ commit:** `tools/__pycache__/serve.cpython-311.pyc` đang được Git theo dõi. `.gitignore` không bỏ theo dõi tệp đã commit; muốn bỏ thì chạy `git rm -r --cached tools/__pycache__` rồi commit (chưa thực hiện).
+**Tệp cache:** Git không còn theo dõi tệp nào trong `__pycache__` (kiểm bằng `git ls-files`).
 
 ## 2. Cách chạy và kiểm tra
 
@@ -58,8 +62,9 @@ python tools/run_tests.py    # test tự động; mã thoát 0 đạt, 1 có tes
 | Tệp chính | Vai trò |
 |---|---|
 | `src/core/budget.js`, `money.js`, `dates.js`, `types.js` | Công thức, đọc/ghi VND, ngày UTC, kiểu dữ liệu |
+| `src/core/savings.js`, `name.js` | Gửi tiết kiệm bằng phân số BigInt, chỉ làm tròn khi xuất; đọc tên |
 | `src/core/goal.js` | Lộ trình: còn thiếu, cần dành mỗi kỳ, số kỳ, phần thiếu theo hạn, mốc dự kiến |
-| `src/simulation/draft.js` | Tạo/sửa nháp, kế hoạch ứng viên, so mức chênh |
+| `src/simulation/draft.js` | Tạo/sửa nháp, đổi tên, bỏ và khôi phục khoản, so mức chênh |
 | `src/simulation/goal-draft.js` | Nháp mục tiêu: đọc ô nhập, chọn phương án, kế hoạch ứng viên |
 | `src/app/store.js` | Cửa duy nhất để giao diện đọc trạng thái và gọi hành động |
 | `src/storage/localStore.js` | Khóa `fishstream:v1:<hồ sơ>:<ngày mốc>`. Ghi `schemaVersion: 2` (thêm `plan.goal`), đọc được 1 và 2 |
@@ -69,15 +74,16 @@ python tools/run_tests.py    # test tự động; mã thoát 0 đạt, 1 có tes
 | `src/ui/shell.js` | Menu, thông báo chung, chuyển trang |
 | `src/ui/overview.js`, `simulator.js`, `compare.js`, `confirm.js`, `dom.js` | Màn hình Chặng 1 và hàm dựng DOM |
 | `src/ui/goal-page.js`, `goal-dialogs.js`, `settings.js` | Màn hình Chặng 2 |
-| `src/explain/templates.js`, `goal-templates.js` | Câu chữ điền số từ bộ tính và store |
+| `src/ui/savings-dialog.js`, `remove-confirm.js` | Hộp so sánh gửi tiết kiệm; hộp xác nhận xóa |
+| `src/explain/templates.js`, `goal-templates.js`, `savings-templates.js` | Câu chữ điền số từ bộ tính và store |
 | `tests/run.js`, `tests/*.test.js` | Bộ test; tệp test mới phải thêm vào `run.js` |
 | `tools/serve.py`, `tools/run_tests.py` | Máy chủ cục bộ, chạy test |
 
 ### Kết quả đã kiểm chứng
 
-Môi trường: Windows, Python 3.11.3, Edge 157, Chrome 158, chạy ẩn. Mốc trước khi làm Chặng 2: 122 đạt, 0 sai.
+Môi trường: Windows, Python 3.11.3, Edge 157, Chrome 158, chạy ẩn. Các mốc trước: Chặng 1 122, Chặng 2 221, gửi tiết kiệm 291, đặt tên và xóa 349.
 
-**A. Test tự động** (`python tools/run_tests.py`, trong kho): **221 đạt, 0 sai**, mã thoát 0.
+**A. Test tự động** (`python -B tools/run_tests.py`, trong kho): **371 đạt, 0 sai**, chạy ngày 01/12/2026.
 
 | Nhóm | Số test |
 |---|---:|
@@ -88,6 +94,8 @@ Môi trường: Windows, Python 3.11.3, Edge 157, Chrome 158, chạy ẩn. Mốc
 | Chặng 2: store mục tiêu và thiết lập, bản lưu, bản lưu Chặng 1 | 55 |
 | Chặng 2: giao diện | 21 |
 | Tải lại trang thật (2 của Chặng 1, 1 của Chặng 2) | 3 |
+| Gửi tiết kiệm: bộ tính, store, giao diện | 70 |
+| Đặt tên, sửa, xóa khoản: hàm thuần, store, giao diện | 80 |
 
 Test Chặng 1 được giữ. Ba chỗ phải đổi theo cấu trúc lưu mới: bản lưu mong đợi là phiên bản 2 có `goal: null`, và "dữ liệu bản mới hơn" trong hai test là phiên bản 3. Phần dựng app của `ui.test.js` chuyển sang `ui-helper.js` để dùng chung.
 
@@ -95,10 +103,14 @@ Test Chặng 1 được giữ. Ba chỗ phải đổi theo cấu trúc lưu mớ
 
 | Kịch bản | Edge | Chrome |
 |---|---|---|
-| Chặng 1, chạy lại sau khi có Chặng 2 | 45/45 | 45/45 |
-| Chặng 2 | 68/68, ba lượt liền | 68/68 |
+| Đặt tên, xác nhận xóa, tên trống | 53/53 | 53/53 |
+| Gửi tiết kiệm | 33/33 | 33/33 |
+| Chặng 2 | 68/68 | 68/68 |
+| Chặng 1 | 45/45 | 45/45 |
 
-Edge chạy với tiện ích tắt. Một lượt Edge Chặng 2 trước đó dừng giữa chừng vì tiến trình Edge không thoát trong 20 giây khi script đóng trình duyệt; không tính là đạt. Nới thời gian chờ lên 90 giây thì ba lượt sau chạy hết.
+Cả bốn kịch bản chạy trên bản code hiện tại, ngày 01/12/2026. Kịch bản đặt tên và xóa gồm: hộp xác nhận có tên và số tiền; Hủy, Escape, Enter ở nút Hủy và tải lại đều không xóa, không đổi bản lưu; xác nhận bằng chuột và bàn phím; Hoàn tác; tên trống hoặc chỉ khoảng trắng ở khoản mới và khoản đã chốt; hai tab; ghi lỗi; rộng 1280, 768, 360, 320 px.
+
+Edge chạy với tiện ích tắt. Ở đợt kiểm Chặng 2 ngày 30/11, một lượt Edge Chặng 2 trước đó dừng giữa chừng vì tiến trình Edge không thoát trong 20 giây khi script đóng trình duyệt; không tính là đạt. Nới thời gian chờ lên 90 giây thì ba lượt sau chạy hết.
 
 Kịch bản Chặng 2 gồm: mở bản lưu do **app Chặng 1 thật** ghi, trên cùng địa chỉ và hồ sơ trình duyệt; ba mốc 12, 10, 8 tháng; đổi mục tiêu và hạn; ô nhập sai; xem trước, chốt, tải lại, đóng hẳn rồi mở lại; chỉnh số dư và dự phòng; thử giá khi đã có lộ trình; hai tab; chỉ dùng bàn phím; rộng 1280, 768, 360, 320 px; không gọi ra ngoài; Console không lỗi.
 
@@ -106,7 +118,7 @@ Kịch bản Chặng 2 gồm: mở bản lưu do **app Chặng 1 thật** ghi, t
 
 | Ca | Cách giả lập |
 |---|---|
-| Ghi lỗi giữa chừng (thử giá, lộ trình, thiết lập) | Cho `Storage.prototype.setItem` ném lỗi |
+| Ghi lỗi giữa chừng (thử giá, lộ trình, thiết lập, xóa khoản) | Cho `Storage.prototype.setItem` ném lỗi |
 | `localStorage` bị chặn từ đầu (Chặng 1) | Cho thuộc tính `window.localStorage` ném lỗi |
 
 Bản lưu hỏng và bản lưu của phiên bản mới hơn chỉ được kiểm ở A, bằng bộ lưu giả.
@@ -114,10 +126,12 @@ Bản lưu hỏng và bản lưu của phiên bản mới hơn chỉ được ki
 **D. Người thật kiểm tra**
 
 - **Chặng 1:** một người tự kiểm, 14/14 bước Đạt (mục 5).
-- **Chặng 2:** **chưa có ghi nhận.**
+- **Chặng 2, gửi tiết kiệm, đặt tên và xóa khoản:** **chưa có ghi nhận.**
 - **Thành viên khác chạy lại theo README:** **chưa có kết quả.**
 
 **Chưa kiểm tra:** Firefox, Safari, điện thoại thật, trình đọc màn hình; `localStorage` bị chặn bằng cài đặt thật của trình duyệt; mở lại bản lưu phiên bản 2 bằng app Chặng 1 (theo code Chặng 1, app cũ báo "phiên bản mới hơn" và không ghi đè).
+
+**Thử chèn lỗi cho xác nhận xóa và tên trống** (script ngoài kho, ngày 01/12/2026): 26 lỗi, bắt được 22. Bốn lỗi lọt đều ở `remove-confirm.js` và là thay đổi tương đương, không đổi hành vi (hai lần xóa mã khoản khi đóng hộp và một lần gán khi mở trùng ý nhau; `autofocus` ở nút vốn đã nhận tiêu điểm đầu tiên). Đợt đặt tên và xóa trước đó: 32 lỗi, lọt 3; một đã thêm test, một là điều kiện thừa đã bỏ, một tương đương.
 
 **Thử chèn lỗi Chặng 2** (script ngoài kho): 47 lỗi khác nhau. Lần đầu lọt 1 lỗi (áp nháp cũ vào kế hoạch đã đổi), đã thêm test. Hai lỗi không bị bắt là thay đổi tương đương, không đổi hành vi (đặt tiêu điểm ban đầu).
 
@@ -152,7 +166,7 @@ Xem lại tệp HAR và ảnh chụp trước khi chia sẻ, để không lộ t
 2. **Chốt** cập nhật khoản dự kiến, **giữ nguyên số dư thực tế**. Chỉ ghi giao dịch mới đổi số dư (Chặng 3).
 3. **Thiếu dự phòng hoặc thiếu chi phí** phải cảnh báo và được xác nhận. **Từ chối thì giữ nháp.** Đổi giá sau khi cảnh báo hiện thì phải xác nhận cảnh báo mới. Đủ dự phòng thì chốt ngay.
 4. **Tải lại** bỏ nháp và mở kế hoạch đã lưu nếu có. Nếu chỉ lưu được trong phiên (`persisted: false`, `source: 'session'`), **giao diện phải báo rõ**.
-5. **"Thử khoản chi" tạo khoản mới.** Sửa khoản đã chốt thì cập nhật chính khoản đó, tránh tính hai lần.
+5. **"Thử khoản chi" tạo khoản mới.** Sửa khoản đã chốt thì cập nhật chính khoản đó, tránh tính hai lần. Chỉ đổi tên, giá giữ nguyên thì lưu ngay, không cảnh báo.
 6. **Khoản quá hạn chưa trả (G7):**
    - Đã chốt: Chặng 3 sẽ tính **phần còn phải trả** vào dự kiến. Chi tiết ở [roadmap.md](roadmap.md).
    - Hiện tại: `calculateBudget` **báo lỗi** khi gặp khoản chưa bỏ có ngày đến hạn trước `asOf`, và `budget.test.js` đang kiểm tra lỗi này. Bản lưu chứa khoản như vậy bị coi là hỏng và được sao lưu.
@@ -165,6 +179,10 @@ Xem lại tệp HAR và ảnh chụp trước khi chia sẻ, để không lộ t
 12. **Chốt lộ trình** chỉ lưu phương án dự kiến: không ghi giao dịch, không đổi số dư, không tăng số đã dành.
 13. **Dự phòng giữ lại (300.000 đ, so với số dư) và dự phòng mỗi tháng (1.000.000 đ, trừ vào thu nhập) là hai trường riêng.** Sửa quỹ dự phòng trong Thiết lập không đổi lộ trình.
 14. **Thiếu tiền ở kỳ hiện tại không trừ vào lộ trình** ở Chặng 2. Khoản mua làm lùi mốc thuộc Chặng 3.
+15. **Xóa khoản muốn mua phải xác nhận.** Hộp hỏi hiện tên và số tiền. Hủy hoặc Escape thì khoản còn nguyên và không lưu gì. Xác nhận mới xóa và lưu; số dư, dự phòng và lộ trình không đổi. Tiền trọ, tiền ăn không xóa được.
+16. **Hoàn tác** có sau khi xóa thành công, trả đúng khoản cũ. Mất khi bắt đầu thử, sửa, lưu hoặc mở mục tiêu, tải bản mới, chuyển trang hay tải lại trang. Mở hộp xóa khoản khác rồi Hủy thì Hoàn tác vẫn còn.
+17. **Tên khoản:** bỏ khoảng trắng hai đầu, tối đa 60 ký tự, được trùng. **Khoản mới** để trống thì dùng tên tự động (số nhỏ nhất chưa dùng) và chốt được. **Khoản đã chốt** để trống khi sửa thì báo lỗi, khóa Chốt.
+18. **Gửi tiết kiệm** chỉ để xem, không lưu. Lãi suất là giả định người dùng nhập; khoản dành vào cuối tháng nên chưa sinh lãi trong tháng đó.
 
 Công thức (B số dư, E dự kiến, R dự phòng, D số ngày):
 
@@ -202,6 +220,9 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 | Từ chối cảnh báo | Như trước khi thử | Như trước | Còn nháp, chưa lưu | Đạt | Đạt (tự kiểm) |
 | Chốt 800.000 đ rồi tải lại | **3.800.000 đ** | 0 đ | 3 khoản, `source: 'saved'` | Đạt | Đạt (tự kiểm) |
 | Sửa khoản đã chốt 800.000 → 1.200.000 đ | **4.200.000 đ** | 0 đ | **Vẫn 3 khoản**, không phải 5.000.000 đ | Đạt | Đạt (tự kiểm) |
+| Xóa khoản 400.000 trong 4.002.000 đ, chưa xác nhận hoặc Hủy | 4.002.000 đ | Như trước | 5 khoản, không ghi gì | Đạt | Chưa chạy |
+| Xác nhận xóa khoản đó | **3.602.000 đ** | 9.800 đ | 4 khoản, có Hoàn tác; Hoàn tác về 4.002.000 đ | Đạt | Chưa chạy |
+| Khoản mới, tên chỉ có khoảng trắng | Theo giá | Theo giá | Chốt được bằng tên tự động, còn sau khi tải lại | Đạt | Chưa chạy |
 
 **Ví dụ mua xe (Chặng 2):** mục tiêu 30.000.000 đ, đã dành 6.000.000 đ, còn thiếu 24.000.000 đ, hạn 8 tháng: cần 3.000.000 đ/tháng, hơn mức hiện tại 1.000.000 đ/tháng.
 
@@ -216,12 +237,12 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 
 ## 5. Việc tiếp theo
 
-### Hạng mục duy nhất làm ngay: kiểm tra tay Chặng 2
+### Hạng mục duy nhất làm ngay: kiểm tra tay Chặng 2 và các phần thêm
 
 **Chuẩn bị**
 
-1. Người giữ bản làm việc commit và push Chặng 2. Người khác kéo nhánh: `git fetch`, `git switch feature/spending-simulation`, `git pull`.
-2. Làm theo [README.md](../README.md): `python tools/run_tests.py` (cần 221 đạt, 0 sai), rồi `python tools/serve.py`.
+1. Người giữ bản làm việc commit và push phần chưa commit. Người khác kéo nhánh: `git fetch`, `git switch feature/spending-simulation`, `git pull`.
+2. Làm theo [README.md](../README.md): `python tools/run_tests.py` (cần 371 đạt, 0 sai), rồi `python tools/serve.py`.
 3. Mở `http://127.0.0.1:8000/`, mở DevTools. Xóa dữ liệu trang, **trừ bước 1** nếu trình duyệt đang có bản lưu Chặng 1.
 
 | # | Thao tác | Cần thấy | Kết quả | Ghi chú |
@@ -238,12 +259,17 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 | 10 | Hai tab: chốt lộ trình khác nhau | Tab sau báo kế hoạch đã thay đổi, tải được bản mới | Chưa chạy | |
 | 11 | Chỉ dùng bàn phím; rộng khoảng 360 px | Đi hết luồng; không cuộn ngang; menu dưới không che nút | Chưa chạy | |
 | 12 | So với ảnh [07](design/07-muc-tieu-va-lo-trinh.png) | Ghi chỗ lệch cần sửa | Chưa chạy | |
+| 13 | Thử khoản mới, xóa trắng ô tên rồi nhập vài dấu cách, chốt, tải lại | Không báo lỗi tên; khoản mang tên tự động, còn sau khi tải lại | Chưa chạy | |
+| 14 | Sửa khoản đã chốt, xóa trắng tên; rồi nhập tên mới và chốt | Tên trống báo lỗi, khóa Chốt; tên mới lưu, không cảnh báo | Chưa chạy | |
+| 15 | Bấm Xóa, bấm Hủy; bấm Xóa, nhấn Escape; tải lại | Hộp hiện đúng tên và số tiền; khoản còn | Chưa chạy | |
+| 16 | Bấm Xóa, xác nhận, Hoàn tác; xóa lại rồi tải lại | Hoàn tác trả đúng khoản; sau khi tải lại khoản mất và không còn Hoàn tác | Chưa chạy | |
+| 17 | So sánh khi gửi tiết kiệm ở một lộ trình | Ba cách tính hiện cạnh nhau; đóng lại không lưu gì | Chưa chạy | |
 
 | Ngày kiểm | Hệ điều hành | Trình duyệt, phiên bản | Commit | Người kiểm |
 |---|---|---|---|---|
 | | | | | |
 
-**Điều kiện sang Chặng 3:** bước 1–11 đạt, có thành viên khác chạy được theo README, nhóm đã xem bước 12 và các quyết định cần trước Chặng 3.
+**Điều kiện sang Chặng 3:** bước 1–11 và 13–17 đạt, có thành viên khác chạy được theo README, nhóm đã xem bước 12 và các quyết định cần trước Chặng 3.
 
 ### Kết quả kiểm tra tay Chặng 1
 
@@ -286,6 +312,8 @@ Các bước này chạy **trước** khi có Chặng 2. Không gặp trang tr�
 
 ### Việc sau đó, theo thứ tự
 
+Bảng từng việc kèm tệp, phụ thuộc và nghiệm thu: [project-plan.md](project-plan.md) (bản lịch sử, có ghi phần chưa khôi phục được).
+
 1. **Chặng 3 · Giao dịch:** sổ giao dịch, trả một phần, khoản quá hạn (G7), xác nhận tiết kiệm, khoản mua làm lùi mốc mục tiêu. FS-04, FS-06. Xong chặng này là đủ hai luồng lõi.
 2. **Chặng 4 · Mô phỏng đầy đủ:** dòng tiền theo ngày, hoãn mua, giảm chi, thu nhập trễ, khoản lặp và bằng chứng, Minh/Lan, làm quen. FS-01, FS-02, FS-03, FS-05, FS-12.
 3. **Chặng 5 · Cá nhân:** thực đơn, thử ngân sách 7 ngày, tái tính. FS-07, FS-11, FS-12.
@@ -299,8 +327,8 @@ Các bước này chạy **trước** khi có Chặng 2. Không gặp trang tr�
 | ☐ | Quyết định | Hiện trạng hoặc mặc định tạm | Cần trước |
 |---|---|---|---|
 | ☐ | Màn So sánh hiện những giá nào | Đã làm: kế hoạch đang dùng và các giá đã bấm "So sánh phương án" trong lần thử đó | Nhóm xác nhận |
-| ☐ | Có cho nhập tên khoản muốn mua không (ảnh 05 không có ô này) | Đã làm: không nhập, tự đặt "Khoản muốn mua" kèm số | Nhóm xác nhận |
-| ☐ | Có cho thử giá tiền trọ, tiền ăn không | Đã làm: không có nút sửa ở hai khoản này | Nhóm xác nhận |
+| ☐ | Có cho nhập tên khoản muốn mua không (ảnh 05 không có ô này) | Đã làm theo yêu cầu: có ô tên, khoản mới để trống thì tự đặt | Nhóm xác nhận |
+| ☐ | Có cho thử giá tiền trọ, tiền ăn không | Đã làm: không có nút sửa và xóa ở hai khoản này | Nhóm xác nhận |
 | ☐ | Ngày nhận thu nhập: docs chưa có nên "Tháng 1" là kỳ thu nhập đầu tiên sau khi chốt, không gắn ngày lịch | Giữ kỳ tương đối | Chặng 3 |
 | ☐ | Có cho sửa thu nhập, chi thiết yếu, khoản tùy chọn và mức giảm không. Nếu có, cần quy tắc chia phần giảm khi hạn khác 8 tháng | Chỉ dùng ba phương án của ví dụ mua xe | Chặng 3 |
 | ☐ | Ví dụ mua xe (thu nhập 12.000.000) nằm chung hồ sơ demo 4.000.000, lưu riêng trong `plan.goal` | Giữ chung; hai bộ số không cộng vào nhau | Trước khi demo |

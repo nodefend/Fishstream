@@ -1,6 +1,6 @@
 import { formatVnd } from '../core/money.js';
 import {
-  describeBudget, formatChange, formatPerDay, PRICE_ERRORS,
+  describeAutoName, describeBudget, formatChange, formatPerDay, NAME_ERRORS, PRICE_ERRORS,
 } from '../explain/templates.js';
 import { el, renderNotices, setText } from './dom.js';
 
@@ -29,10 +29,15 @@ function planColumn(title, name) {
   };
 }
 
-export function createSimulator({ onPrice, onCompare, onCommit, onClose, onReload }) {
+export function createSimulator({ onName, onPrice, onCompare, onCommit, onClose, onReload }) {
   const title = el('h2', { id: 'trial-title' }, 'Thử phương án');
-  const subtitle = el('p', { class: 'muted' });
   const notices = el('div', { role: 'status', 'data-part': 'notices' });
+  const name = el('input', {
+    id: 'trial-name', type: 'text', autocomplete: 'off',
+    'aria-describedby': 'trial-name-hint trial-name-error', oninput: () => onName(name.value),
+  });
+  const nameHint = el('p', { id: 'trial-name-hint', class: 'muted', 'data-part': 'name-hint' });
+  const nameMessage = el('p', { id: 'trial-name-error', class: 'error', role: 'status', 'data-part': 'name-error' });
   const input = el('input', {
     id: 'trial-price', type: 'text', inputmode: 'numeric', autocomplete: 'off', autofocus: true,
     'aria-describedby': 'trial-error', oninput: () => onPrice(input.value),
@@ -51,8 +56,9 @@ export function createSimulator({ onPrice, onCompare, onCommit, onClose, onReloa
 
   const node = el('dialog', { class: 'panel', 'aria-labelledby': 'trial-title', onclose: onClose },
     el('form', { onsubmit: (event) => { event.preventDefault(); onCommit(); } },
-      el('header', { class: 'panel-head' }, title, subtitle),
+      el('header', { class: 'panel-head' }, title, el('p', { class: 'muted' }, 'Khoản muốn mua')),
       notices,
+      el('label', { for: 'trial-name' }, 'Tên khoản muốn mua'), name, nameHint, nameMessage,
       el('label', { for: 'trial-price' }, 'Giá đang thử (đ)'), input, error,
       change,
       el('div', { class: 'pair' }, current.node, trial.node),
@@ -68,7 +74,8 @@ export function createSimulator({ onPrice, onCompare, onCommit, onClose, onReloa
     node,
     open(state) {
       const { draft, priceError } = state.trial;
-      // Ô giá chỉ được điền khi mở; sau đó luôn là chuỗi người dùng đang gõ.
+      // Hai ô chỉ được điền khi mở; sau đó luôn là chuỗi người dùng đang gõ.
+      name.value = draft.item.name;
       input.value = priceError ? '' : formatVnd(draft.item.amount).replace(' đ', '');
       node.showModal();
       input.focus();
@@ -77,14 +84,17 @@ export function createSimulator({ onPrice, onCompare, onCommit, onClose, onReloa
     close() { if (node.open) node.close(); },
     focusPrice() { input.focus(); },
     render(state) {
-      const { draft, priceError, evaluation } = state.trial;
-      setText(title, draft.mode === 'edit' ? 'Sửa giá khoản đã chốt' : 'Thử phương án');
-      setText(subtitle, draft.item.name);
+      const { draft, priceError, nameError, autoName, evaluation } = state.trial;
+      setText(title, draft.mode === 'edit' ? 'Sửa khoản đã chốt' : 'Thử phương án');
       renderNotices(notices, state, onReload);
 
       setText(error, priceError ? PRICE_ERRORS[priceError] : '');
       input.setAttribute('aria-invalid', String(Boolean(priceError)));
-      commit.disabled = !evaluation;
+      nameHint.hidden = !autoName;
+      setText(nameHint, autoName ? describeAutoName(autoName) : '');
+      setText(nameMessage, nameError ? NAME_ERRORS[nameError] : '');
+      name.setAttribute('aria-invalid', String(Boolean(nameError)));
+      commit.disabled = !evaluation || Boolean(nameError);
       compare.disabled = !evaluation;
 
       current.render(state.budget);

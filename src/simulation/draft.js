@@ -32,6 +32,32 @@ export function setPrice(draft, amount) {
   return { ...draft, version: draft.version + 1, item: { ...draft.item, amount } };
 }
 
+/** Đổi tên không ảnh hưởng số tiền. @param {Draft} draft @returns {Draft} */
+export function setName(draft, name) {
+  return { ...draft, version: draft.version + 1, item: { ...draft.item, name } };
+}
+
+function withStatus(plan, itemId, status) {
+  return {
+    ...plan,
+    plannedItems: plan.plannedItems.map((item) => (item.id === itemId ? { ...item, status } : { ...item })),
+  };
+}
+
+/** Bỏ khoản khỏi kế hoạch. Khoản vẫn nằm trong danh sách để khôi phục. @returns {Plan} */
+export function dismissItem(plan, itemId) {
+  const item = plan.plannedItems.find(({ id }) => id === itemId);
+  if (!item || item.status === 'dismissed') throw new Error(`Không có khoản ${itemId} để bỏ`);
+  return withStatus(plan, itemId, 'dismissed');
+}
+
+/** Trả khoản đã bỏ về đúng trạng thái trước đó. @returns {Plan} */
+export function restoreItem(plan, itemId, status) {
+  const item = plan.plannedItems.find(({ id }) => id === itemId);
+  if (item?.status !== 'dismissed') throw new Error(`Không có khoản ${itemId} để khôi phục`);
+  return withStatus(plan, itemId, status);
+}
+
 /** Kế hoạch ứng viên: thêm khoản mới, hoặc thay đúng khoản đang sửa. @returns {Plan} */
 export function applyDraft(plan, draft) {
   if (draft.baseRevision !== plan.revision) {

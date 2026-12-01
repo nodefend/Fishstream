@@ -4,6 +4,7 @@ import { el, renderNotices, setText } from './dom.js';
 export function createShell({ pages, onOpen, onReload }) {
   const notices = el('div', { role: 'status', 'data-part': 'notices' });
   const message = el('p', { class: 'message', role: 'status', 'data-part': 'message' });
+  const action = el('div', { class: 'message-action', 'data-part': 'message-action' });
   const links = new Map(pages.map(({ id, label }) => [id, el('button', {
     type: 'button', class: 'menu-item', 'data-nav': id, onclick: () => onOpen(id),
   }, label)]));
@@ -11,11 +12,18 @@ export function createShell({ pages, onOpen, onReload }) {
   const node = el('div', { class: 'shell' },
     el('header', { class: 'brand' }, 'Fishstream'),
     el('nav', { class: 'menu', 'aria-label': 'Menu chính' }, ...links.values()),
-    el('main', {}, notices, message, ...pages.map(({ page }) => page.node)));
+    el('main', {}, notices, message, action, ...pages.map(({ page }) => page.node)));
 
   return {
     node,
-    showMessage(text) { setText(message, text); },
+    /** Nút hành động (nếu có) sống cùng thông báo và mất khi thông báo đổi. */
+    showMessage(text, button = null) {
+      setText(message, text);
+      action.replaceChildren(...(button ? [el('button', {
+        type: 'button', class: 'button small', 'data-action': button.id, onclick: button.onClick,
+      }, button.label)] : []));
+    },
+    focusAction() { action.firstElementChild?.focus(); },
     show(id) {
       for (const entry of pages) {
         entry.page.node.hidden = entry.id !== id;

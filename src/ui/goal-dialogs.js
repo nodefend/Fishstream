@@ -81,7 +81,7 @@ export function createGoalForm({ onChange, onSimulate, onClose, onReload }) {
 }
 
 /** Bước 2: các lộ trình cạnh nhau. Chọn một lộ trình để xem trước. */
-export function createGoalCompare({ onSelect, onClose }) {
+export function createGoalCompare({ onSelect, onSavings, onClose }) {
   const subtitle = el('p', { class: 'muted' });
   const summary = el('p', { class: 'strong' });
   const cards = el('div', { class: 'stack', 'data-part': 'goal-cards' });
@@ -107,11 +107,17 @@ export function createGoalCompare({ onSelect, onClose }) {
       option.adjustments.length === 0
         ? el('p', { class: 'muted' }, 'Không cần giảm khoản nào.')
         : el('ul', {}, ...option.adjustments.map((item) => el('li', {}, describeAdjustment(item)))),
-      ...(available ? [el('div', {}, el('button', {
-        type: 'button', class: 'button', 'data-select': option.id,
-        'aria-label': `Xem kế hoạch ${option.periods} tháng, ${heading}`,
-        onclick: () => onSelect(option.id),
-      }, `Xem kế hoạch ${option.periods} tháng`))] : []));
+      el('div', { class: 'card-actions' },
+        ...(available ? [el('button', {
+          type: 'button', class: 'button', 'data-select': option.id,
+          'aria-label': `Xem kế hoạch ${option.periods} tháng, ${heading}`,
+          onclick: () => onSelect(option.id),
+        }, `Xem kế hoạch ${option.periods} tháng`)] : []),
+        el('button', {
+          type: 'button', class: 'button', 'data-savings': option.id,
+          'aria-label': `So sánh khi gửi tiết kiệm, ${heading}`,
+          onclick: () => onSavings(option.id, `${heading} · dành ${text.saving}`),
+        }, 'So sánh khi gửi tiết kiệm')));
   }
 
   return {

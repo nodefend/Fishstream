@@ -1,10 +1,12 @@
 import { describeGoalCommitted, describeSettingsSaved } from '../explain/goal-templates.js';
-import { describeCommitted } from '../explain/templates.js';
+import { describeCommitted, describeRemoved, describeRestored } from '../explain/templates.js';
 import { createCompare } from './compare.js';
 import { createConfirm } from './confirm.js';
 import { createGoalCompare, createGoalForm, createGoalPreview } from './goal-dialogs.js';
 import { createGoalPage } from './goal-page.js';
 import { createOverview } from './overview.js';
+import { createRemoveConfirm } from './remove-confirm.js';
+import { createSavingsDialog } from './savings-dialog.js';
 import { createSettings } from './settings.js';
 import { createShell } from './shell.js';
 import { createSimulator } from './simulator.js';
@@ -31,7 +33,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   function finish(message) {
-    for (const dialog of [confirm, simulator, goalPreview, goalCompare, goalForm]) dialog.close();
+    for (const dialog of [confirm, simulator, savings, goalPreview, goalCompare, goalForm]) dialog.close();
     shell.showMessage(message);
   }
 
@@ -53,6 +55,22 @@ export function mountApp(root, { store, sampleItemIds }) {
     finish('Đã tải bản kế hoạch mới.');
   }
 
+  /** Tên tự đặt dùng số nhỏ nhất chưa có trong các khoản đang hiện. */
+  function suggestName() {
+    const used = new Set(store.getState().plan.plannedItems
+      .filter(({ status }) => status !== 'dismissed').map(({ name }) => name));
+    for (let n = 1; ; n += 1) {
+      const name = n === 1 ? 'Khoản muốn mua' : `Khoản muốn mua ${n}`;
+      if (!used.has(name)) return name;
+    }
+  }
+
+  function undoRemove() {
+    const result = store.undoRemove();
+    shell.showMessage(result.status === 'committed' ? describeRestored(result) : '');
+    overview.focus(result.itemId);
+  }
+
   function startGoal() {
     if (store.startGoalDraft().status !== 'started') return;
     if (currentPage !== 'goal') openPage('goal');
@@ -64,19 +82,32 @@ export function mountApp(root, { store, sampleItemIds }) {
     sampleItemIds,
     onTry() {
       editedItemId = null;
-      const added = store.getState().plan.plannedItems
-        .filter(({ id }) => !sampleItemIds.includes(id)).length;
-      const name = added === 0 ? 'Khoản muốn mua' : `Khoản muốn mua ${added + 1}`;
-      openTrial(store.startNewTrial({ name }));
+      openTrial(store.startNewTrial({ name: suggestName() }));
     },
     onEdit(itemId) {
       editedItemId = itemId;
       openTrial(store.startEditTrial(itemId));
     },
+    onRemove: (item) => removeConfirm.open(item),
     onGoal() {
       if (store.getState().goal) openPage('goal');
       else startGoal();
     },
+  });
+
+  const removeConfirm = createRemoveConfirm({
+    onAccept(itemId) {
+      const result = store.removeItem(itemId);
+      if (result.status === 'committed') {
+        shell.showMessage(describeRemoved(result), { id: 'undo', label: 'Hoàn tác', onClick: undoRemove });
+        shell.focusAction();
+      } else {
+        // conflict: thông báo chung và nút tải bản mới đã hiện ở đầu trang.
+        shell.showMessage('');
+        overview.focus(itemId);
+      }
+    },
+    onCancel: (itemId) => overview.focusRemove(itemId),
   });
 
   const goalPage = createGoalPage({ onStart: startGoal });
@@ -102,6 +133,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   });
 
   const simulator = createSimulator({
+    onName: (text) => store.changeName(text),
     onPrice: (text) => store.changePrice(text),
     onCompare() {
       const { trial } = store.getState();
@@ -149,7 +181,12 @@ export function mountApp(root, { store, sampleItemIds }) {
       if (store.selectGoalOption(optionId).status !== 'selected') return;
       goalPreview.open(store.getState().goalDraft);
     },
+    onSavings: (optionId, title) => savings.open(optionId, title),
     onClose() { if (store.getState().goalDraft) goalForm.focus(); },
+  });
+
+  const savings = createSavingsDialog({
+    onCompare: (optionId, rateText) => store.compareSavings(optionId, rateText),
   });
 
   const goalPreview = createGoalPreview({
@@ -175,8 +212,8 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   root.replaceChildren(
-    shell.node, simulator.node, compare.node, confirm.node,
-    goalForm.node, goalCompare.node, goalPreview.node,
+    shell.node, simulator.node, compare.node, confirm.node, removeConfirm.node,
+    goalForm.node, goalCompare.node, goalPreview.node, savings.node,
   );
   const unsubscribe = store.subscribe(render);
   render(store.getState());

@@ -144,7 +144,7 @@ uiTest('sửa khoản đã chốt giữ đúng khoản, vẫn 3 khoản', async 
   await app.commit('800.000');
   await app.edit('item-1');
   equal(app.$('#trial-price').value, '800.000');
-  has(app.dialog('trial').textContent, 'Sửa giá khoản đã chốt');
+  has(app.dialog('trial').textContent, 'Sửa khoản đã chốt');
   await app.type('1.200.000');
   await app.click('commit');
   await app.click('accept');

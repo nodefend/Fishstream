@@ -2,7 +2,7 @@ import { formatVnd } from '../core/money.js';
 import { describeBudget, formatPerDay } from '../explain/templates.js';
 import { el, setText } from './dom.js';
 
-export function createOverview({ sampleItemIds, onTry, onEdit, onGoal }) {
+export function createOverview({ sampleItemIds, onTry, onEdit, onRemove, onGoal }) {
   const period = el('p', { class: 'muted' });
   const balance = el('dd', { 'data-part': 'balance' });
   const expected = el('dd', { 'data-part': 'expected' });
@@ -43,11 +43,17 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onGoal }) {
       el('span', { class: 'item-name' }, item.name),
       el('span', { class: 'item-amount' }, amount),
       el('span', { class: 'muted item-note' }, isSample ? 'Khoản đã khai báo' : 'Đã chốt, chưa trả tiền'),
-      ...(isSample ? [] : [el('button', {
-        type: 'button', class: 'button small', 'data-edit': item.id,
-        'aria-label': `Sửa giá ${item.name}, hiện là ${amount}`,
-        onclick: () => onEdit(item.id),
-      }, 'Sửa giá')]));
+      ...(isSample ? [] : [el('div', { class: 'item-actions' },
+        el('button', {
+          type: 'button', class: 'button small', 'data-edit': item.id,
+          'aria-label': `Sửa ${item.name}, hiện là ${amount}`,
+          onclick: () => onEdit(item.id),
+        }, 'Sửa'),
+        el('button', {
+          type: 'button', class: 'button small', 'data-remove': item.id,
+          'aria-label': `Xóa ${item.name}, ${amount}`,
+          onclick: () => onRemove(item),
+        }, 'Xóa'))]));
   }
 
   const row = (label, value) => [el('dt', {}, label), el('dd', {}, value)];
@@ -58,6 +64,9 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onGoal }) {
     focus(itemId) {
       const edit = [...items.querySelectorAll('[data-edit]')].find((b) => b.dataset.edit === itemId);
       (edit ?? tryButton).focus();
+    },
+    focusRemove(itemId) {
+      [...items.querySelectorAll('[data-remove]')].find((b) => b.dataset.remove === itemId)?.focus();
     },
     render(state) {
       const { plan, budget } = state;

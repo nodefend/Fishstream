@@ -9,6 +9,17 @@ function divideUp(amount, by) {
   return (amount - rest) / by + (rest > 0 ? 1 : 0);
 }
 
+export function assertTarget(target) {
+  assertVnd(target, 'Số tiền mục tiêu');
+  if (target === 0) throw new RangeError('Số tiền mục tiêu phải lớn hơn 0');
+}
+
+export function assertDeadline(deadline) {
+  if (deadline !== null && (!Number.isInteger(deadline) || deadline < 1 || deadline > MAX_PERIODS)) {
+    throw new RangeError(`Thời hạn phải là số kỳ nguyên từ 1 đến ${MAX_PERIODS}`);
+  }
+}
+
 function assertIds(list, label) {
   const ids = list.map(({ id }) => id);
   if (ids.some((id) => typeof id !== 'string' || id === '')) throw new TypeError(`${label} phải có id`);
@@ -79,12 +90,9 @@ function evaluateOption({ id, adjustments, totalCut, left }, remaining, deadline
  * @returns {GoalResult}
  */
 export function calculateGoal({ target, saved, deadline, cashflow }) {
-  assertVnd(target, 'Số tiền mục tiêu');
-  if (target === 0) throw new RangeError('Số tiền mục tiêu phải lớn hơn 0');
+  assertTarget(target);
   assertVnd(saved, 'Số đã dành');
-  if (deadline !== null && (!Number.isInteger(deadline) || deadline < 1 || deadline > MAX_PERIODS)) {
-    throw new RangeError(`Thời hạn phải là số kỳ nguyên từ 1 đến ${MAX_PERIODS}`);
-  }
+  assertDeadline(deadline);
   if (!Array.isArray(cashflow.options) || cashflow.options.length === 0) {
     throw new TypeError('Phải có ít nhất một phương án');
   }

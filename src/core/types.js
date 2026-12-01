@@ -82,6 +82,32 @@
  * @property {number | null} extraNeeded  Cần dành thêm so với hiện tại
  * @property {GoalOption[]} options
  *
+ * Một cách tính trong phần so sánh khi gửi tiết kiệm. Số tiền đã làm tròn đến đồng.
+ * @typedef {Object} SavingsRow
+ * @property {'none' | 'simple' | 'compound'} id
+ * @property {'already' | 'reached' | 'unreachable' | 'out_of_range'} status
+ * @property {number | null} reachedMonth
+ * @property {{principal: number, interest: number | null, total: number | null, short: number} | null} atDeadline
+ *   null khi chưa đặt hạn; interest và total là null khi vượt số nguyên an toàn
+ *
+ * Một tháng trong bảng theo tháng. Số tiền đã làm tròn đến đồng, null khi vượt số nguyên an toàn.
+ * @typedef {Object} SavingsMonth
+ * @property {number} month
+ * @property {number | null} opening     Tổng đầu tháng
+ * @property {number | null} interest    Lãi của riêng tháng này
+ * @property {number} contribution       Khoản góp cuối tháng
+ * @property {number | null} closing     Tổng cuối tháng
+ * @property {boolean} reached           Tổng cuối tháng (chính xác) đã đạt mục tiêu
+ *
+ * @typedef {Object} SavingsComparison
+ * @property {number} target
+ * @property {number} saved
+ * @property {number | null} deadline
+ * @property {number} contribution
+ * @property {number} rateUnits                   Lãi suất năm, đơn vị 1/10.000 của 1%
+ * @property {SavingsRow[]} rows
+ * @property {number | null} compoundAdvantage    Lãi kép hơn lãi đơn tại hạn
+ *
  * @typedef {Object} GoalDraft
  * @property {number} baseRevision
  * @property {{name: string, target: string, saved: string, deadline: string}} texts
