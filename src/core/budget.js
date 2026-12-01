@@ -1,5 +1,6 @@
 /** @import { BudgetResult, Plan, PlannedItem } from './types.js' */
 import { daysRemaining, toUtcDay } from './dates.js';
+import { sumPayments } from './ledger.js';
 import { assertVnd } from './money.js';
 
 const STATUSES = new Set(['pending', 'confirmed', 'paid', 'dismissed']);
@@ -16,10 +17,10 @@ function assertItem(item) {
   toUtcDay(item.dueDate);
 }
 
-/** Tổng khoản đang hoạt động trong kỳ. Mỗi id được tính một lần. */
-function sumExpected(items, asOf, periodEnd) {
-  const firstDay = toUtcDay(asOf);
+/** Tổng khoản còn phải trả đến hết kỳ, kể cả khoản quá hạn. Mỗi id tính một lần. */
+function sumExpected(items, transactions, periodEnd) {
   const lastDay = toUtcDay(periodEnd);
+  const payments = sumPayments(transactions);
   const seen = new Map();
   let total = 0;
 
@@ -37,9 +38,7 @@ function sumExpected(items, asOf, periodEnd) {
 
     if (item.status === 'dismissed' || item.status === 'paid') continue;
     const dueDay = toUtcDay(item.dueDate);
-    // Chặng 3 sẽ tính phần còn phải trả của khoản quá hạn (docs/roadmap.md). Trước đó báo lỗi.
-    if (dueDay < firstDay) throw new Error(`Khoản ${item.id} đã quá hạn, chưa được hỗ trợ`);
-    if (dueDay <= lastDay) total += item.amount;
+    if (dueDay <= lastDay) total += Math.max(0, item.amount - (payments.get(item.id) ?? 0));
   }
 
   if (!Number.isSafeInteger(total)) throw new RangeError('Tổng dự kiến quá lớn');
@@ -47,15 +46,17 @@ function sumExpected(items, asOf, periodEnd) {
 }
 
 /**
- * @param {Pick<Plan, 'balance' | 'reserve' | 'asOf' | 'periodEnd' | 'plannedItems'>} plan
+ * @param {Pick<Plan, 'balance' | 'reserve' | 'asOf' | 'periodEnd' | 'plannedItems'> & Partial<Pick<Plan, 'transactions'>>} plan
  * @returns {BudgetResult}
  */
-export function calculateBudget({ balance, reserve, asOf, periodEnd, plannedItems }) {
+export function calculateBudget({
+  balance, reserve, asOf, periodEnd, plannedItems, transactions = [],
+}) {
   assertVnd(balance, 'Số dư');
   assertVnd(reserve, 'Dự phòng');
 
   const days = daysRemaining(asOf, periodEnd);
-  const expected = sumExpected(plannedItems, asOf, periodEnd);
+  const expected = sumExpected(plannedItems, transactions, periodEnd);
   const beforeReserve = balance - expected;
   const available = beforeReserve - reserve;
 

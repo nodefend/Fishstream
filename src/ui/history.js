@@ -15,6 +15,7 @@ export function createHistory() {
     node,
     focus() { node.querySelector('h1').focus(); },
     render({ plan }) {
+      const prices = new Map(plan.plannedItems.map((item) => [item.id, item.amount]));
       empty.hidden = plan.transactions.length > 0;
       list.hidden = plan.transactions.length === 0;
       list.replaceChildren(...plan.transactions.toReversed().map(({ id, name, amount, date, plannedItemId }) => el(
@@ -22,7 +23,8 @@ export function createHistory() {
         { 'data-transaction': id, 'data-planned-item': plannedItemId },
         el('span', { class: 'entry-name' }, name),
         el('span', { class: 'item-amount' }, formatVnd(amount)),
-        el('span', { class: 'muted' }, `Chi · Đã thanh toán · ${formatDate(date)}`),
+        el('span', { class: 'muted' },
+          `Chi · ${amount === prices.get(plannedItemId) ? 'Đã thanh toán' : 'Trả một phần'} · ${formatDate(date)}`),
       )));
     },
   };

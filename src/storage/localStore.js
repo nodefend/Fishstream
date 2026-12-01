@@ -5,7 +5,9 @@ import { assertLedger } from '../core/ledger.js';
 import { canCommit, evaluateGoal } from '../simulation/goal-draft.js';
 
 // 1: Chặng 1, chưa có lộ trình. 2: thêm plan.goal. 3: thêm plan.transactions và trạng thái 'paid'.
-const SCHEMA_VERSION = 3;
+// 4: một khoản có thể có nhiều giao dịch. Cùng các trường với bản 3, nhưng app bản 3 coi khoản trả một phần
+// là dữ liệu hỏng, nên phải tăng số để app đó không đọc và không ghi đè.
+const SCHEMA_VERSION = 4;
 
 function pickGoal({ name, target, saved, deadline, optionId, startDate, cashflow }) {
   return {
@@ -120,7 +122,7 @@ export function createPlanStorage({ profileId, stageId, getStorage = () => globa
           writable = false;
           return { status: 'unsupported' };
         }
-        if (![1, 2, SCHEMA_VERSION].includes(data.schemaVersion)) throw new Error('Sai schemaVersion');
+        if (![1, 2, 3, SCHEMA_VERSION].includes(data.schemaVersion)) throw new Error('Sai schemaVersion');
         return { status: 'loaded', plan: readPlan(data, profileId, stageId) };
       } catch {
         try {

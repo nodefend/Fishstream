@@ -106,7 +106,7 @@ Số đã chi, còn lại hoặc vượt và kết quả thử nghiệm.
 
 Giải thích và tái tối ưu
 
-Bộ tính kiểm tra số liệu. AI diễn giải tác động và các phương án dựa trên kết quả tính. Kế hoạch tương lai có thể được tối ưu lại khi dữ liệu đổi.
+Trợ lý nhận diện yêu cầu và khởi chạy tác vụ. Mẫu câu giải thích kết quả đã tính. Kế hoạch tương lai có thể được xếp lại khi dữ liệu đổi.
 
 Lý do thay món, dời thời điểm mua hoặc đổi hạn mức, kèm mức ảnh hưởng dự kiến.
 
@@ -190,6 +190,8 @@ FS-03 · Mô phỏng chi tiêu
 
 So sánh mua ngay, đổi giá, hoãn mua, giảm chi hoặc thu nhập trễ với kế hoạch đang dùng.
 
+Trợ lý AI có thể nhận yêu cầu mô phỏng một khoản mua bằng tiếng Việt và mở bản nháp đã điền tên, giá. Xem mục [Trợ lý AI tài chính](#trợ-lý-ai-tài-chính).
+
 Bản nháp có thể hủy. Tăng giá không làm tăng mức chi thêm. Hiện phần thiếu dù mức chi thêm là 0 đ.
 
 FS-04 · Mục tiêu và lộ trình
@@ -226,6 +228,8 @@ FS-07 · Thực đơn
 
 Lập theo ngày hoặc tuần, khẩu phần, chi phí, độ đa dạng, dinh dưỡng tham khảo và nguyên liệu.
 
+Lập thực đơn theo ngân sách cả tháng và xếp lại các bữa chưa thực hiện theo yêu cầu hoặc sau khi ghi nhận bữa ăn thực tế. Xem ca nghiệm thu trong mục [Trợ lý AI tài chính](#trợ-lý-ai-tài-chính).
+
 Đổi món cập nhật chi phí và nguyên liệu. Bữa đã hoàn thành được giữ trong lịch sử.
 
 FS-08 · Tồn kho
@@ -255,6 +259,8 @@ Cùng giao dịch ăn chỉ giảm số dư một lần dù xuất hiện ở nh
 FS-12 · Giải thích và tái tính
 
 Giải thích chênh lệch theo số liệu đã tính. Khi phát sinh, tạo đề xuất cho phần chưa thực hiện.
+
+Trợ lý khởi chạy tác vụ từ yêu cầu tiếng Việt. Lời giải thích hiển thị kết quả do bộ tính trả về. Khi đổi món, hiển thị chênh lệch chi phí và tổng dự kiến mới trước khi áp dụng.
 
 Kết quả và lời giải thích cùng phiên bản kịch bản. Người dùng có thể sửa, xác nhận hoặc từ chối.
 
@@ -304,6 +310,8 @@ Dự báo chi tiêu bằng Machine Learning
 
 Fishstream sẽ thử FNN/MLP hồi quy để dự báo tổng tiền ăn uống của tuần tới. Mô hình sử dụng lịch sử chi tiêu theo tuần. Chức năng mô phỏng và lập kế hoạch tiếp tục dùng bộ tính ngân sách bằng JavaScript.
 
+Dự báo chi tháng tới là hạng mục mở rộng có kỳ dự báo và tiêu chí kiểm thử riêng. Tổng tháng gồm các khoản cố định đã khai báo như tiền trọ, hóa đơn và dự báo cho các nhóm chi biến động có đủ lịch sử. Hiển thị nguồn từng khoản và giả định khi thiếu dữ liệu.
+
 Phần của Fishstream
 
 Cách làm
@@ -340,7 +348,23 @@ Bộ tính sử dụng VND nguyên và kiểm tra định dạng. Các khoản l
 
 Dữ liệu và AI khi mở rộng
 
-Bộ tính xác định số tiền, giới hạn và phương án dựa trên dữ liệu đã được kiểm tra. Lớp AI diễn giải các kết quả bằng tiếng Việt. Phương án kỹ thuật trong tài liệu nguồn đưa dữ kiện có phiên bản từ financeEngine đến API phía máy chủ, rồi kiểm tra đầu ra trước khi hiển thị. Khi phản hồi lỗi, quá hạn hoặc thuộc kịch bản cũ, giao diện dùng mẫu giải thích. Chi tiết về ID, debounce, cache, timeout và khóa máy chủ nằm ở Phụ lục C.
+Bản demo dùng mô hình chạy cục bộ để nhận diện yêu cầu tiếng Việt và khởi chạy tác vụ. Bộ tính JavaScript kiểm tra số tiền và ràng buộc ngân sách. Mẫu câu dùng kết quả đã tính để giải thích. API LLM phía máy chủ trong Phụ lục C là phương án mở rộng. Người dùng xác nhận trước khi lưu kế hoạch hoặc ghi giao dịch.
+
+### Trợ lý AI tài chính
+
+**Mô phỏng chi tiêu (FS-03, FS-12) · Chờ ghép bản vá trợ lý (mã chưa có trong kho ngày 02/12/2026).** Mô hình Naive Bayes chạy trong trình duyệt nhận diện ý định từ câu như “Nếu mua tai nghe 1,2 triệu thì sao?”. Trợ lý trích tên món và giá rồi mở bản nháp mô phỏng. Bộ tính JavaScript trả về mức thiếu hoặc dư. Nếu thiếu giá, có nhiều giá hoặc yêu cầu ngoài phạm vi, trợ lý hỏi lại hoặc hướng dẫn nhập rõ hơn.
+
+**Lập thực đơn tháng (FS-07) · Cần triển khai.** Trợ lý đọc ngân sách, số ngày, số người, số bữa, sở thích và món cần tránh. Bộ lập thực đơn chọn món từ danh mục có giá ước tính theo khẩu phần. Ưu tiên đa dạng và hạn chế lặp trong ngân sách còn lại. Nếu danh mục không đủ để lập phương án phù hợp, hiển thị lý do và mức thiếu nếu tính được.
+
+**Đổi món và tính lại (FS-07, FS-12) · Cần triển khai.** Khi người dùng yêu cầu đổi món hoặc ghi nhận bữa ăn thực tế, tạo đề xuất mới cho các bữa chưa thực hiện. Hiển thị món thay thế, chênh lệch chi phí và tổng dự kiến mới. Người dùng xem trước rồi áp dụng hoặc bỏ.
+
+**Dự báo chi tháng tới · Mở rộng sau thử nghiệm tuần.** Áp dụng phạm vi, nguồn dữ liệu và giả định tại mục Dự báo chi tiêu bằng Machine Learning. Công bố kết quả theo kỳ thực sự được kiểm thử.
+
+#### Ca nghiệm thu
+
+1. **Lập thực đơn.** Với 3.000.000 đ cho 30 ngày, tổng giá ước tính không vượt ngân sách. Cho phép ngày 80.000 đ và ngày 120.000 đ nếu tổng cả kỳ vẫn trong hạn mức. Món được yêu cầu tránh không xuất hiện.
+2. **Đổi món.** Nếu đã chi 1.200.000 đ và chưa có cam kết chi ăn uống khác, chỉ xếp lại các bữa chưa thực hiện trong phần còn lại 1.800.000 đ. Bữa đã ăn và lịch sử giao dịch được giữ nguyên.
+3. **Dự báo.** So FNN/MLP với trung vị bốn tuần ghi nhận đầy đủ trên cùng các mốc kiểm thử theo thời gian. Đo MAE theo VND/tuần. Khi triển khai dự báo tháng, kiểm thử riêng và đo MAE theo VND/tháng. Nếu chưa đủ lịch sử để dùng mốc trung vị, hiển thị ước tính từ mức chi người dùng khai báo.
 
 Kiến trúc nhóm cần giao dịch và tồn kho có quy tắc cập nhật nhất quán, quyền theo vai trò, lịch sử thay đổi và đường đối chiếu phần đóng góp. Đề xuất cho thanh toán thực là cập nhật số dư cùng phần dự kiến còn lại trong một thao tác có thể truy vết, kể cả khi có thanh toán một phần.
 

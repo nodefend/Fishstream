@@ -5,7 +5,8 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi trướ
 Hiện có, chạy với dữ liệu minh họa:
 
 - **Thử khoản chi:** xem kế hoạch, thử giá, so sánh, chốt hoặc hủy. Đặt tên (để trống thì dùng tên tự động), sửa hoặc xóa khoản đã chốt. Xóa phải xác nhận, xóa xong có nút Hoàn tác.
-- **Ghi nhận đã thanh toán:** ghi sổ một khoản mua đã chốt sau khi bạn trả đủ. Số dư giảm đúng một lần, giao dịch hiện ở trang Lịch sử. App không chuyển tiền.
+- **Ghi nhận thanh toán:** ghi sổ số tiền bạn đã trả cho một khoản mua đã chốt, trả hết hoặc từng phần. Số dư giảm đúng số đã trả, mỗi lần là một giao dịch ở trang Lịch sử. App không chuyển tiền.
+- **Khoản quá hạn:** khoản chưa trả mang nhãn “Quá hạn, chưa trả tiền”. Phần còn phải trả vẫn được tính trong tổng phải trả.
 - **Mục tiêu:** tạo mục tiêu, so sánh các lộ trình, xem trước, chốt.
 - **So sánh khi gửi tiết kiệm:** xem một lộ trình khi không tính lãi, lãi đơn và lãi kép, theo lãi suất giả định tự nhập. Chỉ để xem, không lưu.
 - **Thiết lập:** số dư khai báo và quỹ dự phòng muốn giữ.
@@ -31,11 +32,11 @@ python tools/serve.py
 python tools/run_tests.py
 ```
 
-Lệnh này tự mở Edge hoặc Chrome ẩn và chạy 427 test. Mã thoát: 0 là đạt hết, 1 là có test sai, 2 là không chạy được.
+Lệnh này tự mở trình duyệt Chromium tương thích ở chế độ ẩn để chạy bộ test. Mã thoát: 0 là đạt hết, 1 là có test sai, 2 là không chạy được.
 
 ## Dữ liệu
 
-Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Bản lưu phiên bản 1 và 2 mở được; lần lưu tiếp theo chuyển sang cấu trúc mới (`schemaVersion: 3`). Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
+Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Bản lưu phiên bản 1, 2 và 3 mở được; lần lưu tiếp theo chuyển sang `schemaVersion: 4`. Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
 
 ## Thư mục
 

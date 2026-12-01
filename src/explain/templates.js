@@ -72,19 +72,43 @@ export function formatDate(iso) {
   return iso.split('-').reverse().join('/');
 }
 
-export function describePaid({ name, amount, persisted }) {
+export function describePaid({ name, amount, remaining, persisted }) {
+  const left = remaining > 0 ? ` Còn phải trả ${formatVnd(remaining)}.` : '';
   return persisted
-    ? `Đã ghi nhận thanh toán ${name}: ${formatVnd(amount)}.`
-    : `Đã ghi nhận thanh toán ${name}: ${formatVnd(amount)} trong phiên này. ${NOT_SAVED}`;
+    ? `Đã ghi nhận thanh toán ${name}: ${formatVnd(amount)}.${left}`
+    : `Đã ghi nhận thanh toán ${name}: ${formatVnd(amount)} trong phiên này. ${NOT_SAVED}${left}`;
+}
+
+/** Tình trạng của khoản còn phải trả. */
+export function describeDue({ isSample, overdue, paid, amount }) {
+  if (paid > 0) {
+    const progress = `đã trả ${formatVnd(paid)} trên ${formatVnd(amount)}`;
+    return overdue ? `Quá hạn, ${progress}` : `Đã chốt, ${progress}`;
+  }
+  if (overdue) return 'Quá hạn, chưa trả tiền';
+  return isSample ? 'Khoản đã khai báo' : 'Đã chốt, chưa trả tiền';
+}
+
+/** Lý do số tiền của lần thanh toán chưa dùng được. */
+export function describePaymentError(error, { remaining, balance }) {
+  return {
+    empty: 'Nhập số tiền đã trả.',
+    format: 'Số tiền chưa đúng. Nhập số nguyên dương, ví dụ 150000 hoặc 150.000.',
+    too_large: 'Số tiền quá lớn. Mức cao nhất là 1.000.000.000 đ.',
+    zero: 'Số tiền phải lớn hơn 0 đ.',
+    over_remaining: `Khoản này chỉ còn phải trả ${formatVnd(remaining)}.`,
+    over_balance: `Số dư trong app chỉ còn ${formatVnd(balance)}. Nếu số dư chưa đúng, bấm Hủy rồi vào Thiết lập `
+      + 'nhập số dư trước khi trả khoản này.',
+  }[error];
 }
 
 /** Chưa ghi nhận được thanh toán. conflict đã có thông báo chung. */
-export function describePaymentRefused({ status, name, amount, balance }) {
-  if (status === 'insufficient_balance') {
-    return `Chưa ghi nhận ${name}: cần ${formatVnd(amount)} nhưng số dư trong app chỉ còn ${formatVnd(balance)}. `
-      + 'Nếu số dư chưa đúng, vào Thiết lập nhập số dư trước khi trả khoản này rồi ghi lại.';
-  }
-  return status === 'already_paid' ? 'Khoản này đã được ghi nhận thanh toán trước đó.' : '';
+export function describePaymentRefused({ status }) {
+  return {
+    already_paid: 'Khoản này đã được ghi nhận trả đủ trước đó.',
+    already_recorded: 'Lần thanh toán này đã được ghi nhận trước đó.',
+    plan_changed: 'Kế hoạch vừa thay đổi nên chưa ghi nhận. Mở lại khoản này để xem số mới.',
+  }[status] ?? '';
 }
 
 /** Thông báo cần hiện theo trạng thái store. action: 'reload' thì kèm nút tải bản mới. */

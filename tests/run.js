@@ -8,14 +8,17 @@ try {
   await import('./draft.test.js');
   await import('./goal.test.js');
   await import('./savings.test.js');
+  const { runMenuCases } = await import('./menu.test.js');
   await import('./store.test.js');
   await import('./item.test.js');
   await import('./payment.test.js');
+  await import('./partial-payment.test.js');
   await import('./goal-store.test.js');
   await import('./reload.test.js');
   await import('./ui.test.js');
   await import('./item-ui.test.js');
   await import('./payment-ui.test.js');
+  await import('./partial-payment-ui.test.js');
   await import('./goal-ui.test.js');
   await import('./savings-ui.test.js');
   report.results = await runAll();
@@ -31,7 +34,7 @@ try {
     report.cases.push({ name: `Thử ${amount}`, result: evaluateDraft(plan, draft).trial });
   }
   const { runAcceptanceCases } = await import('./acceptance-cases.js');
-  report.cases.push(...runAcceptanceCases());
+  report.cases.push(...runAcceptanceCases(), ...runMenuCases());
 } catch (error) {
   report.results.push({ name: 'Nạp và chạy bộ test', ok: false, error: String(error) });
 }

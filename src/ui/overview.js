@@ -1,5 +1,5 @@
 import { formatVnd } from '../core/money.js';
-import { describeBudget, formatPerDay } from '../explain/templates.js';
+import { describeBudget, describeDue, formatPerDay } from '../explain/templates.js';
 import { el, setText } from './dom.js';
 
 export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, onGoal }) {
@@ -46,20 +46,24 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
       el('span', { class: 'muted item-note' }, 'Đã thanh toán'));
   }
 
-  function itemRow(item) {
+  /** Số tiền của dòng là phần còn phải trả, để cộng các dòng ra đúng dự kiến. */
+  function itemRow(item, { paid, remaining }, asOf) {
     const isSample = sampleItemIds.includes(item.id);
-    const amount = formatVnd(item.amount);
+    const amount = formatVnd(remaining);
+    const note = describeDue({ isSample, overdue: item.dueDate < asOf, paid, amount: item.amount });
     return el('li', { 'data-item': item.id },
       el('span', { class: 'item-name' }, item.name),
       el('span', { class: 'item-amount' }, amount),
-      el('span', { class: 'muted item-note' }, isSample ? 'Khoản đã khai báo' : 'Đã chốt, chưa trả tiền'),
+      el('span', { class: 'muted item-note' }, note),
       ...(isSample ? [] : [el('div', { class: 'item-actions' },
-        ...(item.status === 'confirmed' ? [el('button', {
+        ...(item.status === 'confirmed' && remaining > 0 ? [el('button', {
           type: 'button', class: 'button small', 'data-pay': item.id,
-          'aria-label': `Ghi nhận đã thanh toán ${item.name}, ${amount}`,
-          onclick: () => onPay(item),
-        }, 'Ghi nhận đã thanh toán')] : []),
-        el('button', {
+          'aria-label': `Ghi nhận thanh toán ${item.name}, còn phải trả ${amount}`,
+          // Cú bấm nối tiếp sau khi xác nhận không được mở thêm một lần thanh toán.
+          onclick: (event) => { if (event.detail <= 1) onPay(item.id); },
+        }, 'Ghi nhận thanh toán')] : []),
+        // Khoản đã có giao dịch thì không sửa, không xóa được.
+        ...(paid > 0 ? [] : [el('button', {
           type: 'button', class: 'button small', 'data-edit': item.id,
           'aria-label': `Sửa ${item.name}, hiện là ${amount}`,
           onclick: () => onEdit(item.id),
@@ -68,7 +72,7 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
           type: 'button', class: 'button small', 'data-remove': item.id,
           'aria-label': `Xóa ${item.name}, ${amount}`,
           onclick: () => onRemove(item),
-        }, 'Xóa'))]));
+        }, 'Xóa')]))]));
   }
 
   const row = (label, value) => [el('dt', {}, label), el('dd', {}, value)];
@@ -94,7 +98,8 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
       setText(expected, formatVnd(budget.expected));
       setText(reserve, formatVnd(budget.reserve));
       items.replaceChildren(...plan.plannedItems
-        .filter(({ status }) => status !== 'dismissed' && status !== 'paid').map(itemRow));
+        .filter(({ status }) => status !== 'dismissed' && status !== 'paid')
+        .map((item) => itemRow(item, state.payments[item.id], plan.asOf)));
       const paid = plan.plannedItems.filter(({ status }) => status === 'paid');
       paidGroup.hidden = paid.length === 0;
       paidItems.replaceChildren(...paid.map(paidRow));

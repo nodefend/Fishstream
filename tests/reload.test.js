@@ -64,7 +64,7 @@ test('tải lại trang thật sau khi chốt, rồi sửa giá và tải lại'
 test('tải lại trang thật sau khi ghi nhận thanh toán: số dư, trạng thái, lịch sử khớp', () => withPage(async (page) => {
   page.store.startNewTrial({ priceText: '400.000' });
   const { itemId } = page.store.requestCommit();
-  equal(page.store.payItem(itemId).persisted, true);
+  equal(page.store.recordPayment(page.store.startPayment(itemId).request, '400.000').persisted, true);
   for (let n = 0; n < 2; n += 1) {
     await page.reload();
     const { plan, budget } = page.store.getState();
@@ -73,8 +73,27 @@ test('tải lại trang thật sau khi ghi nhận thanh toán: số dư, trạng
     equal(plan.plannedItems.find(({ id }) => id === itemId).status, 'paid');
     equal(plan.transactions.length, 1);
     equal(plan.transactions[0].plannedItemId, itemId);
-    equal(page.store.payItem(itemId).status, 'already_paid');
+    equal(page.store.startPayment(itemId).status, 'already_paid');
   }
+}));
+
+test('tải lại trang thật giữa hai lần trả: phần còn lại đúng, gửi lại lần cũ không ghi thêm', () => withPage(async (page) => {
+  page.store.startNewTrial({ priceText: '400.000' });
+  const { itemId } = page.store.requestCommit();
+  const { request } = page.store.startPayment(itemId);
+  equal(page.store.recordPayment(request, '150.000').persisted, true);
+  await page.reload();
+  equal(page.store.recordPayment(request, '150.000').status, 'already_recorded');
+  let { plan, budget, payments } = page.store.getState();
+  equal(plan.balance, 3_850_000);
+  equal(budget.expected, 3_250_000);
+  equal(payments[itemId].remaining, 250_000);
+  equal(page.store.recordPayment(page.store.startPayment(itemId).request, '250.000').persisted, true);
+  await page.reload();
+  ({ plan, budget } = page.store.getState());
+  equal(plan.balance, 3_600_000);
+  equal(budget.expected, 3_000_000);
+  equal(plan.transactions.length, 2);
 }));
 
 test('tải lại trang thật: phục hồi lộ trình và thiết lập, bỏ nháp mục tiêu', () => withPage(async (page) => {

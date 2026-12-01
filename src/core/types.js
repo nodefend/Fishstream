@@ -10,7 +10,7 @@
  * @property {string} dueDate
  * @property {ItemStatus} status
  *
- * Giao dịch chi đã xảy ra, liên kết với khoản đã thanh toán đủ.
+ * Giao dịch chi đã xảy ra, liên kết với một khoản. Một khoản có thể có nhiều giao dịch (trả nhiều lần).
  * @typedef {Object} Transaction
  * @property {string} id
  * @property {'expense'} type
@@ -18,6 +18,17 @@
  * @property {number} amount
  * @property {string} date
  * @property {string} plannedItemId
+ *
+ * Một lần thanh toán người dùng đang nhập. id sẽ là mã giao dịch, nên gửi lại cùng lần này không ghi thêm.
+ * @typedef {Object} PaymentRequest
+ * @property {string} id
+ * @property {string} itemId
+ * @property {number} planRevision
+ * @property {string} name
+ * @property {number} amount
+ * @property {number} paid
+ * @property {number} remaining
+ * @property {number} balance
  *
  * @typedef {Object} Plan
  * @property {string} profileId
@@ -123,6 +134,64 @@
  * @property {{name: string, target: string, saved: string, deadline: string}} texts
  * @property {Cashflow} cashflow
  * @property {string | null} optionId
+ *
+ * @typedef {'breakfast' | 'lunch' | 'dinner'} MealSlot
+ *
+ * Món trong danh mục. price là giá ước tính một khẩu phần.
+ * @typedef {Object} Dish
+ * @property {string} id
+ * @property {string} name
+ * @property {MealSlot[]} slots
+ * @property {number} price
+ * @property {string[]} ingredients
+ * @property {'home' | 'out'} source      Tự nấu hoặc mua ngoài
+ *
+ * @typedef {{dishes?: string[], ingredients?: string[]}} DishFilter
+ *
+ * @typedef {Object} MenuInput
+ * @property {number} budget              Ngân sách ăn cả kỳ
+ * @property {number} [spent]             Tổng đã chi cho ăn uống trong kỳ, gồm cả các bữa đã ăn
+ * @property {number} [committed]         Cam kết chi ăn uống chưa trả
+ * @property {string} startDate
+ * @property {number} days
+ * @property {number} people
+ * @property {MealSlot[]} slots
+ * @property {DishFilter} [likes]
+ * @property {DishFilter} [avoid]
+ *
+ * Một bữa. cost là giá ước tính cho mọi người; actualCost chỉ có ở bữa đã ăn hoặc đã bỏ.
+ * @typedef {Object} Meal
+ * @property {string} id
+ * @property {string} date
+ * @property {MealSlot} slot
+ * @property {'planned' | 'eaten' | 'skipped'} status
+ * @property {string} dishId
+ * @property {string} name
+ * @property {number} cost
+ * @property {number | null} actualCost
+ *
+ * @typedef {Required<MenuInput> & {version: number, meals: Meal[]}} Menu
+ *
+ * @typedef {Object} MenuChange
+ * @property {string} mealId
+ * @property {string} date
+ * @property {MealSlot} slot
+ * @property {{dishId: string, name: string, cost: number}} before
+ * @property {{dishId: string, name: string, cost: number}} after
+ * @property {number} difference
+ *
+ * Đề xuất để xem trước. Bỏ đề xuất là không áp dụng nó.
+ * @typedef {Object} MenuProposal
+ * @property {number} baseVersion
+ * @property {number} spent
+ * @property {number} committed
+ * @property {MenuChange[]} changes
+ * @property {number} difference          Chênh lệch giá các bữa chưa thực hiện
+ * @property {number} plannedBefore
+ * @property {number} plannedAfter
+ * @property {number} totalBefore
+ * @property {number} totalAfter          Đã chi + cam kết chưa trả + các bữa chưa thực hiện
+ * @property {number} remaining           Phần còn lại dành cho các bữa chưa thực hiện
  */
 
 export {};

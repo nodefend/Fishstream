@@ -165,7 +165,7 @@ test('bản lưu chỉ có dữ liệu kế hoạch, không có nháp hay số d
   commit(store, '800.000');
   deepEqual([...storage.data.keys()], [KEY]);
   deepEqual(JSON.parse(storage.data.get(KEY)), {
-    schemaVersion: 3,
+    schemaVersion: 4,
     profileId: 'demo-student',
     stageId: '2026-12-22',
     plan: {
@@ -304,7 +304,7 @@ test('không sao lưu được bản hỏng thì không ghi đè', () => {
 
 test('dữ liệu của bản mới hơn: không đọc, không ghi đè', () => {
   const { storage, open } = setup();
-  const raw = JSON.stringify({ schemaVersion: 4 });
+  const raw = JSON.stringify({ schemaVersion: 5 });
   storage.data.set(KEY, raw);
   const store = open();
   equal(store.getState().notice, 'newer_data');

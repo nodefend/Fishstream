@@ -1,12 +1,18 @@
 # Kế hoạch tổng thể và bảng công việc (khôi phục)
 
-> **Đây là bản lịch sử, không phải trạng thái hiện tại.** Trạng thái, kết quả kiểm tra và quyết định mới nhất nằm ở [handoff.md](handoff.md). Chỗ nào khác nhau thì theo handoff, code và test.
+> Phần khôi phục ghi lại kế hoạch lịch sử. Áp dụng quyết định AI cập nhật dưới đây cùng [đặc tả](product-spec.md#trợ-lý-ai-tài-chính) và kiểm tra trạng thái triển khai theo [handoff.md](handoff.md), code và test.
+
+## Cập nhật phạm vi trợ lý AI
+
+- **FS-03 và FS-12.** Bản demo dùng Naive Bayes chạy trong trình duyệt để nhận diện yêu cầu mô phỏng khoản mua bằng tiếng Việt và mở bản nháp. Bộ tính JavaScript kiểm tra số tiền và ràng buộc ngân sách. Người dùng xác nhận trước khi lưu kế hoạch hoặc ghi giao dịch. **Trạng thái 02/12/2026:** mã trợ lý chưa có trong kho, chờ ghép bản vá riêng.
+- **Việc 5.1 và 5.3.** Lập thực đơn theo ngân sách tháng, sở thích và món cần tránh. Cho xem trước đề xuất đổi món và xếp lại các bữa chưa thực hiện. Dùng ca 3.000.000 đ cho 30 ngày và ca đã chi 1.200.000 đ, còn 1.800.000 đ trong đặc tả.
+- **ML.1–ML.3.** Kiểm thử dự báo tiền ăn tuần tới trước. Dự báo chi tháng tới là hạng mục mở rộng có kỳ và MAE riêng, kết hợp khoản cố định đã khai báo với dự báo chi biến động đủ lịch sử.
 
 ## Nguồn khôi phục
 
 - Lấy từ lịch sử chat ngày 30/11/2026: bản kế hoạch nhóm đã duyệt, cộng lần sửa duy nhất sau đó (dòng G7 trong bảng giả định).
 - Đã đối chiếu: bản gốc có nguyên văn trong bản được duyệt, và bản ghép với lần sửa G7 trùng từng ký tự với nội dung cuối cùng còn ghi trong lịch sử chat trước khi tệp kế hoạch bị ghi đè ngày 01/12/2026.
-- Phần dưới dòng "Nguyên văn bản khôi phục" giữ nguyên chữ. Các câu như "chưa có mã nguồn" hay "chưa phải kho Git" đúng vào lúc viết.
+- Phần dưới dòng "Nguyên văn bản khôi phục" phản ánh kế hoạch ở thời điểm lập. Hai đoạn mô tả phạm vi AI được cập nhật để thống nhất với quyết định mới.
 
 ## Phần chưa khôi phục được hoặc chưa từng có
 
@@ -29,12 +35,13 @@ Lập từ code và test hiện có. "Đã có" nghĩa là đã triển khai và
 | 1.4 | Đã có mẫu câu. Câu không mang `planRevision`/`draftVersion`; hai số này nằm trong kết quả thử và cảnh báo |
 | 2.1, 2.2 | Đã có |
 | 2.3 | Một phần: số dư và dự phòng. Chưa có ưu tiên kỳ và nút xóa dữ liệu |
-| 3.1 | Một phần: ghi nhận trả đủ, chống ghi trùng. Chưa có trả một phần. Số dư lưu trực tiếp, không tính lại từ giao dịch |
+| 3.1 | Một phần: trả đủ, trả một phần, khoản quá hạn (G7), chống ghi trùng. Chưa có sửa hoặc đảo giao dịch, thu nhập. Số dư lưu trực tiếp, không tính lại từ giao dịch |
 | 3.2 | Một phần: trang Lịch sử. Chưa có ghi khoản phát sinh và danh mục |
 | 3.3 | Chưa làm |
 | 4.1, 4.3 | Chưa làm |
 | 4.2 | Một phần nhỏ: xóa khoản và Hoàn tác. Chưa có khoản lặp, bằng chứng, Minh/Lan, làm quen |
-| 5.1–5.3, 6.1–6.3, 7.1, 8.1, ML.1–ML.3 | Chưa làm |
+| 5.1, 5.3 | Một phần (02/12/2026): bộ lập, đổi món, xếp lại bữa ở `src/core/menu.js`. Chưa có giao diện, lưu, giao dịch, nguyên liệu |
+| 5.2, 6.1–6.3, 7.1, 8.1, ML.1–ML.3 | Chưa làm |
 | Ngoài kế hoạch, nhóm thêm sau | So sánh khi gửi tiết kiệm; đặt tên khoản; xác nhận trước khi xóa: đã có |
 
 Các giả định G1–G5 và G7 đã được chốt; nội dung chốt ở mục 3 của [handoff.md](handoff.md). G6, G8, G9, G10 còn mở.
@@ -71,7 +78,7 @@ Câu "Nếu tài liệu và hình có điểm khác nhau," trong yêu cầu bị
 | # | Khác nhau | Cách xử lý đề xuất |
 |---|---|---|
 | K1 | Đặc tả nói có prototype; thực tế chưa có mã | Xem mô tả prototype là yêu cầu thiết kế |
-| K2 | Đặc tả có "Giải thích bằng AI", API server, LLM; nhóm chốt không gọi LLM | Theo [Nhóm]: mẫu câu. Không làm lớp API/LLM, không ghi nhãn "AI" |
+| K2 | Vai trò của AI trong bản demo và hướng mở rộng | AI nhận diện yêu cầu, khởi chạy tác vụ và hỗ trợ dự báo. Bộ tính JavaScript kiểm tra số tiền và ràng buộc ngân sách. Bản demo dùng mô hình chạy cục bộ. Người dùng xác nhận trước khi lưu kế hoạch hoặc ghi giao dịch. |
 | K3 | Phụ lục C cố định ngày 01/12/2026 (còn 31 ngày); ví dụ và ảnh 04 ghi còn 10 ngày | Mỗi hồ sơ có ngày riêng. Hồ sơ thử giá dùng 22/12–31/12/2026. Minh, Lan giữ 01/12 |
 | K4 | Ảnh 03 có mục Mô phỏng ngang hàng; menu ảnh 04 không có | Theo ảnh 04: vào từ nút "Thử khoản chi" |
 | K5 | Ảnh 02 có Thử lại / Giữ / Chốt; ảnh 05 không có nút hủy, màn So sánh chỉ có Quay lại | Thêm "Hủy, giữ kế hoạch hiện tại" ở màn thử. So sánh quay về màn thử để chốt |
@@ -130,7 +137,7 @@ Ví dụ mua xe [Docs]: cần 30.000.000 đ, đã có 6.000.000 đ, dành 3.000.
 | 8 | Xuất báo cáo, thông báo, tối ưu nâng cao, quét hóa đơn, nguồn giá; nghiên cứu MPC; hướng kết nối MoMo | Từng phần độc lập | Cần dữ liệu thật hoặc tích hợp ngoài |
 | ML (song song từ C3) | Trung vị 4 tuần và FNN/MLP | Báo cáo MAE, quyết định có tích hợp hay không | Thử nghiệm riêng, không chặn chặng nào |
 
-Mọi chức năng FS-01–FS-12 và FR-01–FR-14 đều còn trong lộ trình. Riêng giải thích AI/LLM được thay bằng mẫu câu theo [Nhóm].
+Mọi chức năng FS-01–FS-12 và FR-01–FR-14 đều còn trong lộ trình. Bản demo dùng mô hình cục bộ để nhận diện yêu cầu và mẫu câu để giải thích số do bộ tính trả về.
 
 **Khác thứ tự trong docs:** docs gộp sinh hoạt cá nhân và nhóm vào một mốc, và xếp đăng ký/tạo nhóm vào MVP sinh hoạt (FR-01, FR-02 mức Cao). Tôi tách thành C5–C7 [Đề xuất]. Ảnh hưởng: trước C7 không được trình bày phân quyền như tính năng bảo mật. Nếu bài thi bắt buộc nhóm nhiều máy, cần kéo C7 lên.
 

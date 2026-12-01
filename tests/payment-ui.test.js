@@ -14,8 +14,11 @@ const unpaid = (app) => {
 
 uiTest('thanh toán: nút chỉ có ở khoản mua đã chốt, nhãn nêu tên và số tiền', async (app) => {
   await app.commit('400.000');
-  equal(app.$('[data-pay="item-1"]').textContent, 'Ghi nhận đã thanh toán');
-  equal(app.$('[data-pay="item-1"]').getAttribute('aria-label'), 'Ghi nhận đã thanh toán Khoản muốn mua, 400.000 đ');
+  equal(app.$('[data-pay="item-1"]').textContent, 'Ghi nhận thanh toán');
+  equal(
+    app.$('[data-pay="item-1"]').getAttribute('aria-label'),
+    'Ghi nhận thanh toán Khoản muốn mua, còn phải trả 400.000 đ',
+  );
   for (const id of ['rent', 'living']) equal(app.$(`[data-pay="${id}"]`), null);
   equal(app.$('[data-part="paid-items"]').parentElement.hidden, true);
 });
@@ -25,9 +28,13 @@ uiTest('thanh toán: hộp xác nhận có tên và số tiền, mở ra chưa g
   const { writes } = app.storage;
   await askPay(app);
   equal(app.dialog('pay').matches(':modal'), true);
-  has(app.dialog('pay').textContent, 'Khoản muốn mua: 400.000 đ');
+  equal(app.$('[data-part="pay-item"]').textContent, 'Khoản muốn mua');
+  equal(app.$('[data-part="pay-paid"]').textContent, '0 đ');
+  equal(app.$('[data-part="pay-remaining"]').textContent, '400.000 đ');
+  equal(app.$('#pay-amount').value, '400.000');
+  equal(app.$('[data-action="pay-accept"]').disabled, false);
   has(app.dialog('pay').textContent, 'App không chuyển tiền');
-  equal(document.activeElement, app.$('[data-action="pay-cancel"]'));
+  equal(document.activeElement, app.$('#pay-amount'));
   equal(app.dialog('remove').open, false);
   unpaid(app);
   equal(app.storage.writes, writes);
@@ -72,6 +79,31 @@ uiTest('thanh toán 400.000: số dư, danh sách, trạng thái, lịch sử v�
   equal(document.activeElement, app.$('[data-action="view-history"]'));
   app.reopen();
   check();
+});
+
+uiTest('khoản quá hạn trong bản lưu vẫn được tính cho đến khi ghi nhận trả đủ', async (app) => {
+  await app.commit('400.000');
+  const [key, raw] = app.storage.data.entries().next().value;
+  const snapshot = JSON.parse(raw);
+  snapshot.plan.plannedItems.find(({ id }) => id === 'item-1').dueDate = '2026-12-21';
+  const overdueSave = JSON.stringify(snapshot);
+  app.storage.data.set(key, overdueSave);
+  app.reopen();
+
+  equal(app.state().source, 'saved');
+  equal(app.storage.data.get(key), overdueSave);
+  unpaid(app);
+  equal(app.$('[data-item="item-1"] .item-note').textContent, 'Quá hạn, chưa trả tiền');
+  equal(app.main('per-day'), '30.000 đ/ngày');
+
+  await pay(app);
+  app.reopen();
+  equal(app.main('balance'), '3.600.000 đ');
+  equal(app.main('expected'), '3.000.000 đ');
+  equal(app.main('per-day'), '30.000 đ/ngày');
+  equal(app.$('[data-part="items"] [data-item="item-1"]'), null);
+  equal(app.$('[data-part="paid-items"] [data-item="item-1"] .item-note').textContent, 'Đã thanh toán');
+  deepEqual(history(app).map((entry) => entry.dataset.plannedItem), ['item-1']);
 });
 
 uiTest('thanh toán: bấm xác nhận liên tiếp chỉ ghi một lần', async (app) => {
@@ -125,7 +157,8 @@ uiTest('thanh toán khi không lưu được: báo rõ chưa lưu', async (app) 
 
 uiTest('thanh toán khi tab khác đã ghi nhận: báo xung đột, tải bản mới thấy đúng', async (app) => {
   await app.commit('400.000');
-  app.newStore().payItem('item-1');
+  const other = app.newStore();
+  other.recordPayment(other.startPayment('item-1').request, '400.000');
   await pay(app);
   has(app.main('notices'), 'Kế hoạch đã thay đổi');
   unpaid(app);
@@ -143,7 +176,9 @@ uiTest('thanh toán khi số dư trong app thấp hơn: từ chối và nêu s�
   await app.click('settings-save');
   await app.go('overview');
   await pay(app);
-  has(app.main('message'), 'cần 400.000 đ nhưng số dư trong app chỉ còn 300.000 đ');
+  has(app.$('#pay-error').textContent, 'Số dư trong app chỉ còn 300.000 đ');
+  equal(app.$('[data-action="pay-accept"]').disabled, true);
+  await app.click('pay-cancel');
   equal(app.main('balance'), '300.000 đ');
   equal(history(app).length, 0);
   equal(document.activeElement, app.$('[data-pay="item-1"]'));

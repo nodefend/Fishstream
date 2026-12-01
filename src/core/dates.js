@@ -11,6 +11,11 @@ export function toUtcDay(iso) {
   return ms / MS_PER_DAY;
 }
 
+/** Ngày ISO sau (hoặc trước, nếu âm) iso đúng count ngày. */
+export function addDays(iso, count) {
+  return new Date((toUtcDay(iso) + count) * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
 /** Số ngày từ asOf đến periodEnd, tính cả hai đầu. Trả 0 khi kỳ đã kết thúc. */
 export function daysRemaining(asOf, periodEnd) {
   return Math.max(0, toUtcDay(periodEnd) - toUtcDay(asOf) + 1);

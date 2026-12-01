@@ -1,7 +1,7 @@
 import { formatVnd } from '../core/money.js';
 import { el, setText } from './dom.js';
 
-/** Hỏi trước khi xóa hoặc ghi nhận thanh toán một khoản. Escape hay nút Hủy đều là không làm. */
+/** Hỏi trước khi xóa một khoản.Escape hay nút Hủy đều là không làm. */
 export function createItemConfirm({ id, title, note, acceptLabel, onAccept, onCancel }) {
   /** Khoản đang hỏi; null khi đã trả lời. */
   let itemId = null;

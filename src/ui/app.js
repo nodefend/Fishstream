@@ -9,6 +9,7 @@ import { createGoalPage } from './goal-page.js';
 import { createHistory } from './history.js';
 import { createItemConfirm } from './item-confirm.js';
 import { createOverview } from './overview.js';
+import { createPayDialog } from './pay-dialog.js';
 import { createSavingsDialog } from './savings-dialog.js';
 import { createSettings } from './settings.js';
 import { createShell } from './shell.js';
@@ -91,7 +92,11 @@ export function mountApp(root, { store, sampleItemIds }) {
       editedItemId = itemId;
       openTrial(store.startEditTrial(itemId));
     },
-    onPay: (item) => payConfirm.open(item),
+    onPay(itemId) {
+      const result = store.startPayment(itemId);
+      if (result.status !== 'ready') return;
+      payDialog.open(result.request);
+    },
     onRemove: (item) => removeConfirm.open(item),
     onGoal() {
       if (store.getState().goal) openPage('goal');
@@ -99,14 +104,10 @@ export function mountApp(root, { store, sampleItemIds }) {
     },
   });
 
-  const payConfirm = createItemConfirm({
-    id: 'pay',
-    title: 'Ghi nhận đã thanh toán?',
-    note: 'Chỉ ghi khi bạn đã trả đủ khoản này. Số dư thực tế sẽ giảm đúng số tiền trên. '
-      + 'App không chuyển tiền và chưa hoàn tác được lần ghi này.',
-    acceptLabel: 'Xác nhận đã thanh toán',
-    onAccept(itemId) {
-      const result = store.payItem(itemId);
+  const payDialog = createPayDialog({
+    onCheck: (request, text) => store.checkPayment(request, text),
+    onAccept(request, text) {
+      const result = store.recordPayment(request, text);
       if (result.status === 'committed') {
         shell.showMessage(describePaid(result), {
           id: 'view-history',
@@ -119,7 +120,7 @@ export function mountApp(root, { store, sampleItemIds }) {
         shell.focusAction();
       } else {
         shell.showMessage(describePaymentRefused(result));
-        overview.focusPay(itemId);
+        overview.focusPay(request.itemId);
       }
     },
     onCancel: (itemId) => overview.focusPay(itemId),
@@ -250,7 +251,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   root.replaceChildren(
-    shell.node, simulator.node, compare.node, confirm.node, payConfirm.node, removeConfirm.node,
+    shell.node, simulator.node, compare.node, confirm.node, payDialog.node, removeConfirm.node,
     goalForm.node, goalCompare.node, goalPreview.node, savings.node,
   );
   const unsubscribe = store.subscribe(render);

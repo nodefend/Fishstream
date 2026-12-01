@@ -13,7 +13,7 @@ async function addThree(app) {
 uiTest('khoản thêm có Sửa và Xóa, khoản của hồ sơ thì không', async (app) => {
   await app.commit('100.000');
   const row = app.$('[data-item="item-1"]');
-  deepEqual([...row.querySelectorAll('button')].map((b) => b.textContent), ['Ghi nhận đã thanh toán', 'Sửa', 'Xóa']);
+  deepEqual([...row.querySelectorAll('button')].map((b) => b.textContent), ['Ghi nhận thanh toán', 'Sửa', 'Xóa']);
   equal(row.querySelector('[data-remove]').getAttribute('aria-label'), 'Xóa Khoản muốn mua, 100.000 đ');
   for (const id of ['rent', 'living']) equal(app.$(`[data-item="${id}"] button`), null);
 });

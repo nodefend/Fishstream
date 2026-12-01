@@ -1,6 +1,6 @@
-/** @import { Draft, GoalDraft, Plan } from '../core/types.js' */
+/** @import { Draft, GoalDraft, PaymentRequest, Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
-import { isPaid, payInFull } from '../core/ledger.js';
+import { addPayment, hasPayments, parsePayment, summarizePayments } from '../core/ledger.js';
 import { parseVnd } from '../core/money.js';
 import { parseName } from '../core/name.js';
 import { compareSavings, parseRate } from '../core/savings.js';
@@ -73,6 +73,8 @@ export function createStore({
     return structuredClone({
       plan,
       budget: calculateBudget(plan),
+      // Đã trả và còn phải trả theo mã khoản, luôn tính lại từ giao dịch.
+      payments: summarizePayments(plan),
       source,
       notice,
       removed: removed && { itemId: removed.itemId, name: removed.name },
@@ -162,6 +164,27 @@ export function createStore({
     return { errors, candidate: valid ? { ...plan, balance: balance.value, reserve: reserve.value } : null };
   }
 
+  /** Lý do khoản có giao dịch không sửa, không xóa được; null khi được. */
+  function paymentLock(item) {
+    if (!hasPayments(plan, item.id)) return null;
+    return item.status === 'paid' ? 'already_paid' : 'has_payments';
+  }
+
+  /** Lý do chưa ghi nhận thanh toán được cho khoản; null khi được. */
+  function paymentBlock(itemId) {
+    if (hasDraft()) return 'draft_in_progress';
+    if (base.plannedItems.some(({ id }) => id === itemId)) return 'item_protected';
+    const item = plan.plannedItems.find(({ id }) => id === itemId);
+    if (item?.status === 'paid') return 'already_paid';
+    if (item?.status !== 'confirmed') return 'item_unavailable';
+    return summarizePayments(plan)[itemId].remaining === 0 ? 'nothing_to_pay' : null;
+  }
+
+  /** @param {PaymentRequest} request */
+  const parseRequest = ({ itemId }, text) => parsePayment(text, {
+    remaining: summarizePayments(plan)[itemId].remaining, balance: plan.balance,
+  });
+
   loadPlan();
 
   return {
@@ -190,7 +213,8 @@ export function createStore({
       if (hasDraft()) return { status: 'draft_in_progress' };
       const item = plan.plannedItems.find(({ id }) => id === itemId);
       if (!item || item.status === 'dismissed') return { status: 'item_unavailable' };
-      if (isPaid(plan, itemId)) return { status: 'already_paid' };
+      const lock = paymentLock(item);
+      if (lock) return { status: lock };
       draft = startEditItem(plan, itemId);
       priceError = null;
       nameError = parseName(item.name).error ?? null;
@@ -220,7 +244,8 @@ export function createStore({
       if (base.plannedItems.some(({ id }) => id === itemId)) return { status: 'item_protected' };
       const item = plan.plannedItems.find(({ id }) => id === itemId);
       if (!item || item.status === 'dismissed') return { status: 'item_unavailable' };
-      if (isPaid(plan, itemId)) return { status: 'already_paid' };
+      const lock = paymentLock(item);
+      if (lock) return { status: lock };
       const { name, status } = item;
       return persist(dismissItem(plan, itemId), { itemId, name }, { itemId, name, status });
     },
@@ -233,18 +258,48 @@ export function createStore({
     },
 
     /**
-     * Ghi nhận đã trả đủ khoản mua đã chốt, theo đúng số tiền đang lưu. Giao dịch, số dư và trạng thái
-     * khoản nằm trong cùng một lần lưu. Khoản đã thanh toán thì không ghi thêm.
+     * Bắt đầu một lần thanh toán cho khoản mua đã chốt. Chỉ đọc, chưa ghi gì.
+     * @returns {{status: string, request?: PaymentRequest}}
      */
-    payItem(itemId) {
-      if (hasDraft()) return { status: 'draft_in_progress' };
-      if (base.plannedItems.some(({ id }) => id === itemId)) return { status: 'item_protected' };
-      if (isPaid(plan, itemId)) return { status: 'already_paid' };
-      const item = plan.plannedItems.find(({ id }) => id === itemId);
-      if (item?.status !== 'confirmed') return { status: 'item_unavailable' };
-      const { name, amount } = item;
-      if (amount > plan.balance) return { status: 'insufficient_balance', name, amount, balance: plan.balance };
-      return persist(payInFull(plan, itemId, createId()), { itemId, name, amount });
+    startPayment(itemId) {
+      const block = paymentBlock(itemId);
+      if (block) return { status: block };
+      const { name, amount } = plan.plannedItems.find(({ id }) => id === itemId);
+      return {
+        status: 'ready',
+        request: {
+          id: createId(), itemId, planRevision: plan.revision, name, amount,
+          ...summarizePayments(plan)[itemId], balance: plan.balance,
+        },
+      };
+    },
+
+    /** Kiểm tra số tiền đang nhập. Chỉ đọc. @param {PaymentRequest} request */
+    checkPayment(request, text) {
+      const block = paymentBlock(request.itemId);
+      if (block) return { status: block };
+      const parsed = parseRequest(request, text);
+      return parsed.ok ? { status: 'valid' } : { status: 'invalid_amount', error: parsed.error };
+    },
+
+    /**
+     * Ghi nhận một lần thanh toán. Giao dịch, số dư và trạng thái khoản nằm trong cùng một lần lưu.
+     * Mã giao dịch là mã của lần thanh toán, nên gửi lại cùng lần đó không ghi thêm.
+     * @param {PaymentRequest} request
+     */
+    recordPayment(request, text) {
+      const { id, itemId, planRevision } = request;
+      if (plan.transactions.some((transaction) => transaction.id === id)) return { status: 'already_recorded' };
+      const block = paymentBlock(itemId);
+      if (block) return { status: block };
+      // Số người dùng đã xem thuộc phiên bản kế hoạch khác.
+      if (planRevision !== plan.revision) return { status: 'plan_changed' };
+      const parsed = parseRequest(request, text);
+      if (!parsed.ok) return { status: 'invalid_amount', error: parsed.error };
+      const candidate = addPayment(plan, itemId, parsed.value, id);
+      const { name } = plan.plannedItems.find((item) => item.id === itemId);
+      const { remaining } = summarizePayments(candidate)[itemId];
+      return persist(candidate, { itemId, name, amount: parsed.value, remaining });
     },
 
     /** Bỏ nháp. Nếu nơi khác đã lưu bản mới hơn thì mở bản đã lưu. */

@@ -1,26 +1,36 @@
 # Bàn giao Fishstream
 
-Đối chiếu ngày 01/12/2026 với bản làm việc trên nền commit `ad520d9`. Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
+Đối chiếu ngày 02/12/2026 với bản làm việc trên nền commit `f73b25d` (mã ứng dụng giống `ad520d9`). Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
+
+## Cập nhật trợ lý AI
+
+- **Đặc tả đã vào kho (02/12/2026):** [FS-03, FS-07, FS-12 và các ca nghiệm thu](product-spec.md#trợ-lý-ai-tài-chính), cùng "Cập nhật phạm vi trợ lý AI" trong [project-plan.md](project-plan.md).
+- **Trợ lý Naive Bayes: chưa có trong kho.** Thiết kế là `src/assistant/intent.js` nhận diện yêu cầu bằng tiếng Việt và chuyển yêu cầu mua có một mức giá hợp lệ thành bản nháp, dùng bộ tính hiện có. Bản cập nhật gốc ghi "đã có trong bản vá demo", nhưng không tìm thấy mã đó trong kho, lịch sử Git hay các patch đã xem. **Bản vá trợ lý để lượt ghép riêng**; khi có, kiểm tra nó đã được áp dụng ở nhánh đang làm trước khi sửa tiếp.
+- **Chặng 5 (thực đơn):** phần lõi đã làm, xem "Lõi thực đơn" ở mục 1. Các bữa đã ăn và giao dịch đã ghi được giữ khi tính lại phần chưa thực hiện.
+- **Dự báo:** giữ thử nghiệm tiền ăn tuần tới và mốc trung vị bốn tuần có dữ liệu đầy đủ. Dự báo chi tháng tới là hạng mục mở rộng, dùng kỳ kiểm thử và MAE riêng. Chưa có mã.
 
 ## 1. Mốc bàn giao
 
 > **Đọc trước**
 >
-> - Commit `ad520d9` (ghi nhận đã thanh toán) **chỉ có ở máy cục bộ, chưa push** lúc đối chiếu. Remote còn ở `35c6f42` (371 test).
-> - Bộ test có 427 ca nhưng **chưa ổn định**: cùng một mã, có lượt đạt đủ, có lượt 1–2 test giao diện sai. Xem "Sự cố: test giao diện không ổn định" ở mục 2 trước khi tin một lượt chạy đơn lẻ.
+> - Commit `ad520d9` (ghi nhận đã thanh toán) và `f73b25d` (handoff) **đã push**; nhánh và remote trùng nhau lúc đối chiếu.
+> - **Đặc tả AI đã ghép vào tài liệu, chưa commit.** `product-spec.md` và `project-plan.md` áp từ patch, rồi sửa trạng thái trợ lý cho đúng thực tế; `handoff.md` ghép tay. Mã trợ lý chưa có (xem mục trên). Câu "trả một phần chưa triển khai" trong patch đã cũ nên không ghép.
+> - **Chưa commit:** G7 (khoản quá hạn), trả một phần, lõi thực đơn và tài liệu. Bản làm việc chạy **555 test**; clone từ remote chạy 427 test.
+> - **Bản sửa chung cho sự kiện `close` đến muộn KHÔNG có trong mã nguồn** (đã tìm ở HEAD, bản làm việc, mọi nhánh, stash, worktree). Chỉ hộp thanh toán mới tự bảo vệ. Các hộp khác vẫn như mô tả ở mục 2.
+> - Bộ test **từng có lượt sai 1–2 test giao diện** (9/21 lượt lúc 17:02–17:10 ngày 01/12/2026). Chạy lại sau đó trên Edge 157 và 158 thì không tái hiện, nguyên nhân chưa chốt. Xem "Sự cố: test giao diện không ổn định" ở mục 2 trước khi tin một lượt chạy đơn lẻ.
 
 | | |
 |---|---|
 | Remote | `https://github.com/nodefend/Fishstream.git` |
 | Nhánh | `feature/spending-simulation` |
-| Commit nền | `ad520d9` "Add payment recording for confirmed purchases", đi trước remote 1 commit; gồm Chặng 1, 2, gửi tiết kiệm, đặt tên, xóa khoản và ghi nhận thanh toán |
-| Nhánh trên remote | `35c6f42` (đối chiếu bằng `git ls-remote` ngày 01/12/2026) |
+| Commit nền | `f73b25d` (handoff) trên `ad520d9` (ghi nhận đã thanh toán); gồm Chặng 1, 2, gửi tiết kiệm, đặt tên, xóa khoản và ghi nhận thanh toán |
+| Nhánh trên remote | `f73b25d` (đối chiếu bằng `git ls-remote`) |
 | `main` trên remote | `f6dd076`, chỉ có tài liệu |
-| Chưa commit | Chỉ tệp này. Trước khi sửa, `git status --short` không có dòng nào |
+| Chưa commit | G7 (có sẵn trước lượt này: `budget.js`, `overview.js`, test, `README.md`, `roadmap.md`), trả một phần và lõi thực đơn (`src/`, `tests/`), đặc tả AI và tài liệu. Tệp mới: `src/core/menu.js`, `src/data/sample-dishes.js`, `tests/menu.test.js`, `src/ui/pay-dialog.js`, `tests/partial-payment.test.js`, `tests/partial-payment-ui.test.js` |
 
-**Đang ở:** Chặng 3, xong hạng mục đầu: ghi nhận trả đủ một khoản mua đã chốt (một phần của việc 3.1 và 3.2). Chặng 2, ba phần nhóm yêu cầu ngoài kế hoạch gốc và hạng mục này **chưa có ghi nhận người kiểm tra tay theo danh sách**. Chặng 1 đã được một người tự kiểm đủ 14 bước (mục 5); thành viên khác chưa chạy lại, và trong kho không có ghi nhận nghiệm thu của cả nhóm.
+**Đang ở:** Chặng 3, xong ghi nhận trả đủ, G7 và trả một phần cho khoản mua đã chốt (một phần của việc 3.1 và 3.2). Chặng 2, ba phần nhóm yêu cầu ngoài kế hoạch gốc và hạng mục này **chưa có ghi nhận người kiểm tra tay theo danh sách**. Chặng 1 đã được một người tự kiểm đủ 14 bước (mục 5); thành viên khác chưa chạy lại, và trong kho không có ghi nhận nghiệm thu của cả nhóm.
 
 | Phần | Tệp | Trạng thái |
 |---|---|---|
@@ -28,28 +38,58 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 | Bộ tính lộ trình | `src/core/goal.js` | Đã triển khai; có test tự động |
 | Nháp mục tiêu | `src/simulation/goal-draft.js` | Đã triển khai; có test tự động |
 | Store: mục tiêu, thiết lập | `src/app/store.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động |
-| Bản lưu phiên bản 3, đọc được phiên bản 1 và 2 | `src/storage/localStore.js` | Đã triển khai; phiên bản 1 kiểm bằng bản lưu thật của app Chặng 1, phiên bản 2 bằng bản lưu hạ cấp từ phiên bản 3 |
+| Bản lưu phiên bản 4, đọc được phiên bản 1, 2 và 3 | `src/storage/localStore.js` | Đã triển khai; phiên bản 3 kiểm bằng bản lưu do app ở `f73b25d` ghi; phiên bản 1 kiểm bằng bản lưu thật của app Chặng 1, phiên bản 2 bằng bản lưu do app ở `5198752` và `35c6f42` ghi |
 | Giao diện Mục tiêu và Thiết lập | `src/ui/goal-page.js`, `goal-dialogs.js`, `settings.js`, `shell.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
 | So sánh khi gửi tiết kiệm: không lãi, lãi đơn, lãi kép | `src/core/savings.js`, `src/ui/savings-dialog.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
 | Đặt tên, sửa, xóa khoản muốn mua | `src/core/name.js`, `src/simulation/draft.js`, `src/app/store.js`, `src/ui/simulator.js`, `overview.js`, `item-confirm.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
-| Ghi nhận đã thanh toán (trả đủ), Lịch sử | `src/core/ledger.js`, `src/app/store.js`, `src/ui/item-confirm.js`, `history.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
-| Trả một phần, sửa/đảo giao dịch, ghi khoản phát sinh, thu nhập, góp tiết kiệm, G7, thực đơn, kho, nhóm, ML | – | **Chưa làm** |
+| Ghi nhận thanh toán (trả đủ, trả một phần), Lịch sử | `src/core/ledger.js`, `src/app/store.js`, `src/ui/pay-dialog.js`, `history.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
+| G7: khoản quá hạn nằm trong tổng còn phải trả | `src/core/budget.js`, `src/ui/overview.js` | Đã triển khai; có test tự động. **Chưa có người kiểm tra tay** |
+| Sửa/đảo giao dịch, ghi khoản phát sinh, thu nhập, góp tiết kiệm, kho, nhóm, trợ lý AI, ML | – | **Chưa làm** |
+| FS-07 thực đơn: bộ lập, đổi món, xếp lại (lõi) | `src/core/menu.js`, `src/data/sample-dishes.js` | Đã triển khai hàm thuần, có test tự động. **Chưa có giao diện, chưa lưu, chưa nối giao dịch** |
 
 ### Tiến độ Chặng 3
 
-**Đã triển khai: "Ghi nhận đã thanh toán"** cho khoản mua đã chốt, chưa trả, theo luồng trả đủ. Đây là thao tác ghi sổ; app không chuyển tiền.
+**Đã triển khai: "Ghi nhận thanh toán"** cho khoản mua đã chốt, trả hết hoặc trả một phần, kể cả khoản quá hạn. Đây là thao tác ghi sổ; app không chuyển tiền.
 
-1. Ở "Khoản sắp chi", bấm **Ghi nhận đã thanh toán**. Hộp xác nhận hiện tên và số tiền của khoản. Hủy hoặc Escape thì không đổi gì.
-2. Xác nhận thì `store.payItem` lập một kế hoạch mới bằng `payInFull` (`src/core/ledger.js`) rồi lưu **một lần**, gồm: trừ số dư, đánh dấu khoản `paid`, thêm một giao dịch chi có `plannedItemId` là mã khoản.
-3. Khoản `paid` không vào tổng còn phải trả (`calculateBudget` bỏ qua), chuyển sang nhóm "Đã thanh toán" và không còn nút. Trang **Lịch sử** hiện tên, số tiền, ngày.
+1. Ở "Khoản sắp chi", bấm **Ghi nhận thanh toán** (trước đây là "Ghi nhận đã thanh toán"). Hộp hiện tên, giá, số đã trả, số còn phải trả, số dư; ô tiền điền sẵn phần còn phải trả. Hủy hoặc Escape thì không đổi gì. Enter trong ô tiền không ghi.
+2. Số tiền phải là số nguyên dương, tối đa bằng phần còn phải trả và số dư. Nhập sai thì báo lý do và khóa nút xác nhận.
+3. Xác nhận thì `store.recordPayment` lập kế hoạch mới bằng `addPayment` (`src/core/ledger.js`) rồi lưu **một lần**: trừ số dư, thêm một giao dịch chi có `plannedItemId`, và đánh dấu `paid` nếu phần còn lại về 0.
+4. **Phần còn phải trả luôn tính từ tổng giao dịch liên kết** (`sumPayments`), không lưu riêng. `calculateBudget` trừ phần đã trả của từng khoản, kể cả khoản quá hạn. Dòng ở Tổng quan hiện phần còn phải trả kèm "đã trả … trên …".
+5. Còn nợ thì khoản ở lại danh sách và trả tiếp được. Hết nợ thì sang nhóm "Đã thanh toán", không còn nút. Trang **Lịch sử** ghi "Trả một phần" cho giao dịch nhỏ hơn giá khoản (kể cả lần trả nốt) và "Đã thanh toán" khi một lần trả hết giá.
 
-**Chống ghi trùng theo mã khoản (trong store):** trước khi ghi, `isPaid` kiểm tra khoản đã `paid` **hoặc** đã có giao dịch mang `plannedItemId` đó; nếu có thì trả `already_paid` và không ghi. `payInFull` kiểm tra lại lần nữa. Nếu tab khác đã lưu bản mới thì trả `conflict`, không trừ tiền. Khi mở bản lưu, `assertLedger` đòi mỗi khoản `paid` khớp đúng một giao dịch cùng số tiền; sai thì coi là bản lưu hỏng và sao lưu.
+**Chống ghi trùng (trong store):** `startPayment` cấp một mã cho mỗi lần mở hộp, và mã đó trở thành mã giao dịch. Gửi lại cùng lần xác nhận trả `already_recorded` và không ghi, kể cả sau khi tải lại hoặc từ tab khác. Hai lần mở hộp có hai mã nên trả cùng số tiền vẫn được ghi riêng. Lần thanh toán gắn với `revision` đã xem; kế hoạch đổi thì trả `plan_changed`. Tab khác đã lưu thì trả `conflict`. Ở giao diện, cú bấm nối tiếp (`event.detail > 1`) không xác nhận và không mở thêm lần mới.
+
+**Sửa, Xóa:** khoản có giao dịch không sửa, không xóa được (`has_payments` khi trả một phần, `already_paid` khi trả đủ). Khoản giá 0 đ không có gì để trả nên không có nút thanh toán.
+
+**Kiểm tra khi mở bản lưu:** `assertLedger` đòi khoản `paid` có tổng giao dịch bằng giá, khoản `confirmed` có tổng nhỏ hơn giá, khoản khác không có giao dịch. Sai thì coi là bản lưu hỏng và sao lưu.
 
 | Việc trong project-plan | Đã có | Còn lại |
 |---|---|---|
-| 3.1 Sổ giao dịch | Trả đủ khoản mua, chống ghi trùng | G7, trả một phần, sửa hoặc đảo giao dịch, thu nhập, tiền trọ và tiền ăn |
+| 3.1 Sổ giao dịch | Trả đủ, trả một phần, G7, chống ghi trùng | Sửa hoặc đảo giao dịch, thu nhập, tiền trọ và tiền ăn |
 | 3.2 Lịch sử | Trang Lịch sử chỉ đọc | Ghi khoản phát sinh, danh mục |
 | 3.3 Tiết kiệm thực tế | – | Toàn bộ: góp tiền, tiến độ, khoản mua làm lùi mốc |
+
+### Lõi thực đơn (FS-07, FS-12; 02/12/2026)
+
+Hàm thuần trong `src/core/menu.js`, theo đặc tả AI cập nhật. Chưa màn hình nào dùng tới.
+
+- `planMenu(input, dishes)` lập cả kỳ. `swapMeal` và `replanMenu` trả **đề xuất** gồm món trước và sau, chênh lệch, tổng mới; `applyMenuProposal` mới đổi thực đơn. Đề xuất của phiên bản cũ bị từ chối; bỏ đề xuất là không áp.
+- **`recordMeal` ghi bữa đã ăn hoặc đã bỏ ngay, tách khỏi đề xuất xếp lại.** Bữa đã ăn là việc đã xảy ra, nên phải ghi được cả khi vượt ngân sách hoặc khi người dùng bỏ đề xuất.
+- **Còn lại = ngân sách − đã chi − cam kết chưa trả.** Trần là tổng kỳ, không có trần theo ngày. `spent` do bên ngoài đưa vào và đã gồm chi phí các bữa đã ăn, nên không cộng lần nữa.
+- Mỗi lần chọn món đều chừa đủ tiền cho phương án rẻ nhất của các bữa sau, nên lập được thì luôn tìm ra (đã đối chiếu vét cạn bài toán nhỏ).
+- Thứ tự ưu tiên: không trùng trong ngày hay ngày liền kề → không ăn lấn quá xa nhịp chi → giữ món cũ khi xếp lại → ít lặp trong 6 ngày → đúng sở thích → gần nhịp chi → ít dùng cả kỳ → mã món. Không dùng ngẫu nhiên hay đồng hồ.
+- Đổi một bữa thì giữ các bữa khác; chỉ khi vượt phần còn lại mới xếp lại. `fresh: true` chọn lại từ đầu.
+- Trả `unknown_terms` khi tên cần tránh hoặc sở thích không có trong danh mục, `over_budget` kèm số thiếu, `no_dish` kèm loại bữa (không có số thiếu).
+
+**Giới hạn:** danh mục 30 món và giá là **số minh họa**, không phải giá khảo sát. Cần tránh lọc theo món và nguyên liệu có khai báo trong danh mục; **không dùng để bảo đảm an toàn dị ứng**. Một món một bữa, chưa ghép nhiều món. Chưa có dinh dưỡng, gom nguyên liệu, tồn kho. Bữa ở ngày đã qua mà chưa ghi vẫn được coi là chưa thực hiện, vì bộ tính không đọc ngày hiện tại.
+
+| Ca nghiệm thu | Kết quả thật |
+|---|---|
+| 3.000.000 đ, 30 ngày, 1 người, 3 bữa | 90 bữa, tổng **2.883.000 đ**; ngày rẻ nhất 81.000, đắt nhất 109.000; 23 món; không trùng món trong ngày hay ngày liền kề |
+| Ngày 80.000 và ngày 120.000 | Hợp lệ khi tổng kỳ trong hạn mức (ca riêng, 2 ngày, ngân sách 200.000) |
+| Món cần tránh theo món, theo nguyên liệu | Không xuất hiện khi lập, đổi món, xếp lại |
+| Đã chi 1.200.000, còn 1.800.000, chọn lại từ đầu | 36 bữa đã ăn giống hệt trước; 54 bữa còn lại từ 1.757.000 thành **1.737.000 đ** (8 bữa đổi); tổng mới **2.937.000 đ**; danh sách giao dịch truyền kèm không đổi |
+| Như trên, xếp lại đổi ít nhất | Vẫn trong 1.800.000 |
 
 ### Giới hạn và điểm cần biết trong code
 
@@ -59,24 +99,26 @@ Các điểm dưới đây gồm cả phần đã có test và phần chỉ th�
 - Thu chi mỗi tháng và mức giảm của từng phương án lấy từ `src/data/sample-car-goal.js`; giao diện chỉ cho xem, chưa cho sửa.
 - `store.removeItem` xóa và lưu ngay khi được gọi. Bước hỏi xác nhận nằm ở giao diện (`item-confirm.js`), nên màn hình mới muốn xóa khoản phải đi qua hộp này.
 - **Số dư:** bản demo lưu `plan.balance` trực tiếp, cạnh giao dịch và trạng thái khoản mua. Đây là **cách hiện tại**, khác đề xuất tính lại từ giao dịch trong project-plan. App không phát hiện được số dư bị sửa ngoài app. Sửa số dư trong Thiết lập ghi đè số dư và không tạo giao dịch điều chỉnh; **cách xử lý điều chỉnh này cần nhóm chốt khi mở rộng sổ giao dịch.**
-- **Số dư âm bị chặn:** số dư trong app thấp hơn số tiền khoản thì từ chối ghi và nêu hai số.
+- **Số dư âm bị chặn:** số tiền của lần trả không được vượt số dư trong app; có thể nhập nhỏ hơn để trả một phần.
 - **Không lưu được:** thanh toán chỉ giữ trong phiên, app cảnh báo; tải lại thì về bản đã lưu và khoản vẫn còn phải trả.
 - **Chưa có thao tác hoàn tác thanh toán.** Nút Hoàn tác chỉ dành cho xóa khoản.
 - **Ngày giao dịch** lấy từ hồ sơ demo (`asOf`, 22/12/2026), vì app không đọc đồng hồ máy.
-- Ở `src/ui`, chỉ `payConfirm` gọi `store.payItem`. Chống ghi trùng nằm trong store.
+- Ở `src/ui`, chỉ `payDialog` gọi `store.recordPayment`. Chống ghi trùng nằm trong store.
+- Giao diện chưa có cách đặt ngày đến hạn. Khoản quá hạn trong test và thao tác tự động được tạo bằng cách sửa `dueDate` trong bản lưu.
 - Khoản đã xóa vẫn nằm trong bản lưu với trạng thái `dismissed`. Ngoài nút Hoàn tác, chưa có màn khôi phục.
 - Bảng gửi tiết kiệm từng tháng (`listSavingsMonths`) có trong bộ tính và có test, nhưng chưa có màn hình.
 - Mã khoản dùng `crypto.randomUUID()`: có trên `127.0.0.1` và HTTPS, không có khi mở bằng địa chỉ LAN qua HTTP (ví dụ thử bằng điện thoại cùng mạng).
 - Khi số chi đã khai báo vượt thu nhập, "cần dành thêm" vẫn so với mức hiện tại là 0 đ; phần vượt hiện riêng ở từng phương án.
 - Kiểm tra xung đột giữa hai tab là đọc rồi ghi liền nhau, không có khóa. Ca hai tab thao tác **lần lượt** đã kiểm. Ca hai tab xác nhận **đồng thời chưa được kiểm tra**.
-- **Phạm vi đã kiểm với bản lưu cũ** (`schemaVersion: 3`, đọc được 1 và 2):
+- **Phạm vi đã kiểm với bản lưu cũ** (nay `schemaVersion: 4`, đọc được 1, 2, 3). Tăng lên 4 dù cùng các trường, vì app bản 3 coi khoản trả một phần là dữ liệu hỏng và có thể ghi đè. Chuyển sang 4 ở lần lưu đầu, không phải khi mở. Các dòng 1 và 2 kiểm khi app còn ghi phiên bản 3; sau khi lên 4 chỉ chạy lại bằng test, và bản 1 bằng thao tác trình duyệt:
 
 | Bản lưu | Đã kiểm | Chưa kiểm |
 |---|---|---|
 | 1 | Bản do app Chặng 1 thật ghi: mở, chốt lộ trình, sửa giá (thao tác trình duyệt). Ghi nhận thanh toán: chỉ với dữ liệu hạ từ 3 xuống 1 (test) | Ghi nhận thanh toán trên bản do app Chặng 1 thật ghi |
-| 2 | Dữ liệu **hạ từ phiên bản 3**: mở, ghi nhận thanh toán, mở lại (test và thao tác trình duyệt) | **Bản do app cũ (ví dụ `35c6f42`) tạo ra** |
-| 3 | Mở lại, tải lại, bản lưu hỏng | – |
-| 4 trở lên | Giả lập: không đọc, không ghi đè | – |
+| 2 | **Bản do app cũ thật ghi** ở `5198752` và `35c6f42`: mở, Hủy, ghi nhận thanh toán, tải lại, đóng hẳn rồi mở lại (kiểm tra tự động trên app thật, Edge). Dữ liệu hạ từ phiên bản 3 (test) | Người thật thao tác; Chrome với bản do app cũ ghi; lần lưu đầu là thao tác khác thanh toán |
+| 3 | **Bản do app `f73b25d` thật ghi**, có một khoản đã trả đủ: mở, trả một phần khoản khác, lưu v4, tải lại (Edge, Chrome). Bản lưu hỏng (test) | Người thật thao tác |
+| 4 | Mở lại, tải lại, bản lưu hỏng. App cũ `f73b25d` mở bản 4: báo phiên bản mới hơn, không ghi đè (Edge, Chrome) | – |
+| 5 trở lên | Giả lập: không đọc, không ghi đè | – |
 
 **Lỗi hiển thị đã thấy:** ở màn hẹp, chữ "đ" hoặc "đ/tháng" đôi khi rớt xuống dòng sau số. Đã sửa ở bảng gửi tiết kiệm; các màn khác chưa sửa.
 
@@ -104,24 +146,48 @@ python -B tools/run_tests.py    # test tự động; mã thoát 0 đạt, 1 có 
 | `src/simulation/draft.js` | Tạo/sửa nháp, đổi tên, bỏ và khôi phục khoản, so mức chênh |
 | `src/simulation/goal-draft.js` | Nháp mục tiêu: đọc ô nhập, chọn phương án, kế hoạch ứng viên |
 | `src/app/store.js` | Cửa duy nhất để giao diện đọc trạng thái và gọi hành động |
-| `src/storage/localStore.js` | Khóa `fishstream:v1:<hồ sơ>:<ngày mốc>`. Ghi `schemaVersion: 3` (2 thêm `plan.goal`, 3 thêm `plan.transactions` và trạng thái `paid`), đọc được 1, 2, 3 |
-| `src/core/ledger.js` | Trả đủ một khoản, kiểm tra khoản đã trả khớp giao dịch |
+| `src/storage/localStore.js` | Khóa `fishstream:v1:<hồ sơ>:<ngày mốc>`. Ghi `schemaVersion: 4` (2 thêm `plan.goal`, 3 thêm `plan.transactions` và trạng thái `paid`, 4 cho phép nhiều giao dịch một khoản), đọc được 1 đến 4 |
+| `src/core/ledger.js` | Tổng đã trả, phần còn lại, đọc số tiền một lần trả, thêm giao dịch, kiểm tra sổ khớp khoản |
 | `src/data/sample-student.js`, `sample-car-goal.js` | Hồ sơ demo; ví dụ mua xe (thu chi và mức giảm, không ghi số tháng) |
 | `index.html`, `src/main.js`, `src/styles.css` | Trang app |
 | `src/ui/app.js` | Nối các màn hình với store |
 | `src/ui/shell.js` | Menu, thông báo chung, chuyển trang |
 | `src/ui/overview.js`, `simulator.js`, `compare.js`, `confirm.js`, `dom.js` | Màn hình Chặng 1 và hàm dựng DOM |
 | `src/ui/goal-page.js`, `goal-dialogs.js`, `settings.js` | Màn hình Chặng 2 |
-| `src/ui/savings-dialog.js`, `item-confirm.js`, `history.js` | Hộp so sánh gửi tiết kiệm; hộp xác nhận xóa và thanh toán; trang Lịch sử |
+| `src/ui/savings-dialog.js`, `item-confirm.js`, `pay-dialog.js`, `history.js` | Hộp so sánh gửi tiết kiệm; hộp xác nhận xóa; hộp ghi nhận thanh toán; trang Lịch sử |
 | `src/explain/templates.js`, `goal-templates.js`, `savings-templates.js` | Câu chữ điền số từ bộ tính và store |
 | `tests/run.js`, `tests/*.test.js` | Bộ test; tệp test mới phải thêm vào `run.js` |
 | `tools/serve.py`, `tools/run_tests.py` | Máy chủ cục bộ, chạy test |
 
-### Kết quả đã kiểm chứng
+### Kết quả mới nhất: lõi thực đơn (02/12/2026, bản làm việc trên `f73b25d`)
+
+`python -B tools/run_tests.py`, Edge: 499/499 trước khi sửa; **555/555** sau khi thêm 56 test thực đơn. Không sửa nội dung test cũ; `tests/run.js` chỉ thêm phần nạp và in ca thực đơn. Không chạy lại thao tác trình duyệt, vì không màn hình, store hay bản lưu nào đổi.
+
+Chèn lỗi vào bản sao, chỉ chạy riêng test thực đơn để không lẫn với test giao diện từng chập chờn (script ngoài kho): 85 lỗi, lần đầu lọt 13. Đã thêm 8 test và bỏ 2 dòng mã thừa. Chèn lại 83 lỗi còn áp dụng được: bắt 82, một lỗi lọt là thay đổi tương đương (thứ tự ghép hai nhóm bữa không giao nhau).
+
+### Kết quả trả một phần (01/12/2026, bản làm việc trên `f73b25d`)
+
+Windows, Edge 158.0.4370.45, Chrome 158.0.8127.88, chạy ẩn. Các mục phía dưới là kết quả của các mốc trước, giữ để đối chiếu.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Bộ test trước khi sửa (đã có G7) | 428/428, một lượt |
+| Bộ test sau khi thêm trả một phần | 497/497 ở cả 6 lượt; thêm 2 test rồi **499/499** ở cả 2 lượt cuối |
+| Trả một phần trên app thật | **50/50** Edge, **50/50** Chrome |
+| Chạy lại: đặt tên và xóa; gửi tiết kiệm; Chặng 2; Chặng 1 | 53/53, 33/33, 68/68, 45/45 trên mỗi trình duyệt |
+| Chèn 59 lỗi vào bản sao | Lần đầu lọt 3. Một lỗi đã thêm test, chèn lại thì bắt được. Hai lỗi còn lại tương đương (tiêu điểm do trình duyệt tự đặt và tự trả) |
+
+Cách đếm chèn lỗi đã đổi: chỉ tính "bắt được" khi test sai không thuộc danh sách 8 test từng chập chờn. Kịch bản thanh toán cũ (35 bước) không chạy lại vì hộp thanh toán đã thay; các bước của nó nằm trong kịch bản mới, trừ bản lưu v2. Ở kịch bản Chặng 2, số phiên bản mong đợi đổi từ 3 thành 4. Kịch bản nằm ngoài kho.
+
+Thao tác app thật gồm: ca nghiệm thu ở mục 4; Enter trong ô tiền; nhập 0, trống, số âm, vượt phần còn lại; Hủy, Escape, tải lại khi đang nhập; bấm đúp nút mở hộp; bấm hai, ba, bốn lần nút xác nhận; gửi lại cùng lần qua store thật; hai lần riêng cùng số tiền; thiếu số dư; hai tab; ghi lỗi (giả lập); bàn phím; rộng 1280, 768, 360, 320 px; bản v3 do app cũ ghi; app cũ mở bản v4; Console không lỗi; không gọi ra ngoài.
+
+Test cũ phải đổi: phiên bản lưu mong đợi 3 thành 4 và "bản mới hơn" 4 thành 5; `payItem` thành `startPayment` và `recordPayment`; nhãn nút; nội dung và tiêu điểm của hộp; thiếu số dư nay báo ngay trong hộp.
+
+### Kết quả đã kiểm chứng ở các mốc trước
 
 Môi trường: Windows, Python 3.11.3, Edge 157, Chrome 158, chạy ẩn. Các mốc trước: Chặng 1 122, Chặng 2 221, gửi tiết kiệm 291, đặt tên và xóa 349, xác nhận xóa và tên trống 371.
 
-**A. Test tự động** (`python -B tools/run_tests.py`, trong kho): có 427 test. Kết quả ngày 01/12/2026:
+**A. Test tự động** (`python -B tools/run_tests.py`, trong kho): ở mốc `ad520d9` có 427 test. Kết quả ngày 01/12/2026:
 
 | Lượt chạy | Kết quả |
 |---|---|
@@ -164,6 +230,27 @@ Edge chạy với tiện ích tắt. Ở đợt kiểm Chặng 2 ngày 30/11, m�
 
 Kịch bản Chặng 2 gồm: mở bản lưu do **app Chặng 1 thật** ghi, trên cùng địa chỉ và hồ sơ trình duyệt; ba mốc 12, 10, 8 tháng; đổi mục tiêu và hạn; ô nhập sai; xem trước, chốt, tải lại, đóng hẳn rồi mở lại; chỉnh số dư và dự phòng; thử giá khi đã có lộ trình; hai tab; chỉ dùng bàn phím; rộng 1280, 768, 360, 320 px; không gọi ra ngoài; Console không lỗi.
 
+**Kiểm tra nhanh trước G7** (kiểm tra tự động trên app thật, Edge 158.0.4370.45 chạy ẩn, cổng 8137, hồ sơ trình duyệt tạm, mã ứng dụng `ad520d9`; 48/48 kiểm tra đạt). Không chạy lại bộ test; mốc tham chiếu là 427/427 kèm sự cố không ổn định bên dưới.
+
+| Bước | Kết quả | Số dư | Còn phải trả | Giao dịch |
+|---|---|---:|---:|---:|
+| 18 · Hủy | Đạt | 4.000.000 đ | 3.400.000 đ | 0 |
+| 18 · Escape | Đạt | 4.000.000 đ | 3.400.000 đ | 0 |
+| 19 · Xác nhận, bấm đúp | Đạt | 3.600.000 đ | 3.000.000 đ | 1, liên kết đúng khoản |
+| 20 · Tải lại | Đạt | 3.600.000 đ | 3.000.000 đ | 1 |
+| 20 · Đóng hẳn, mở lại, xem Lịch sử | Đạt | 3.600.000 đ | 3.000.000 đ | 1; khoản ở nhóm Đã thanh toán, không có nút |
+
+**Nâng cấp từ bản lưu v2 do app cũ tạo.** `5198752` và `35c6f42` là hai commit ghi `schemaVersion: 2`. Với mỗi commit: clone riêng, chạy app cũ, tạo bản lưu **bằng giao diện** (khoản 400.000 đ, lộ trình 8 tháng; ở `35c6f42` thêm một khoản đã xóa), đóng trình duyệt, rồi chạy app hiện tại trên cùng địa chỉ, cổng và hồ sơ trình duyệt. Không sửa tay bản lưu. Hai commit cho cùng kết quả:
+
+| Lúc | Kết quả | Số dư | Còn phải trả | Giao dịch | Bản lưu |
+|---|---|---:|---:|---:|---|
+| App cũ, sau khi chốt | Đạt | 4.000.000 đ | 3.400.000 đ | Chưa có trường này | v2 |
+| App hiện tại mở, tải lại, Hủy | Đạt, không cảnh báo; khoản và lộ trình còn | 4.000.000 đ | 3.400.000 đ | 0 | **Vẫn v2, trùng từng ký tự** |
+| Ghi nhận trả đủ (lần lưu đầu) | Đạt | 3.600.000 đ | 3.000.000 đ | 1 | **Chuyển sang v3** |
+| Tải lại; đóng hẳn rồi mở lại | Đạt | 3.600.000 đ | 3.000.000 đ | 1 | v3 |
+
+App **không chuyển sang v3 khi mở**, chỉ khi lưu lần đầu. Sau khi chuyển, ngoài phiên bản, `revision`, số dư, trạng thái khoản đã trả và giao dịch, mọi dữ liệu v2 giữ nguyên.
+
 **C. Ca giả lập** (nằm trong B)
 
 | Ca | Cách giả lập |
@@ -179,7 +266,7 @@ Bản lưu hỏng và bản lưu của phiên bản mới hơn chỉ được ki
 - **Chặng 2, gửi tiết kiệm, đặt tên, xóa khoản và ghi nhận thanh toán:** **chưa có ghi nhận.**
 - **Thành viên khác chạy lại theo README:** **chưa có kết quả.**
 
-**Chưa kiểm tra:** bản lưu phiên bản 2 do app cũ tạo; hai tab xác nhận thanh toán đồng thời; lỗi ghi thật của trình duyệt (mới giả lập); Firefox, Safari, điện thoại thật, trình đọc màn hình; `localStorage` bị chặn bằng cài đặt thật của trình duyệt; mở lại bản lưu phiên bản 2 bằng app Chặng 1 (theo code Chặng 1, app cũ báo "phiên bản mới hơn" và không ghi đè).
+**Chưa kiểm tra:** hai tab xác nhận thanh toán đồng thời; lỗi ghi thật của trình duyệt (mới giả lập); Firefox, Safari, điện thoại thật, trình đọc màn hình; `localStorage` bị chặn bằng cài đặt thật của trình duyệt; mở lại bản lưu phiên bản 2 bằng app Chặng 1 (theo code Chặng 1, app cũ báo "phiên bản mới hơn" và không ghi đè).
 
 **Thử chèn lỗi cho ghi nhận thanh toán** (script ngoài kho, ngày 01/12/2026): 46 lỗi, lần đầu lọt 3. Đã thêm test cho cả ba, chèn lại thì lệnh test trả mã 1. **Cần chạy lại:** script coi mã thoát 1 là "bị bắt", mà bộ test có lúc tự sai, nên con số này có thể cao hơn thực tế. Các đợt chèn lỗi dưới đây dùng cùng cách đếm nên cũng cần xem lại.
 
@@ -189,14 +276,44 @@ Bản lưu hỏng và bản lưu của phiên bản mới hơn chỉ được ki
 
 **Lỗi tìm được khi xem ảnh chụp, đã sửa:** màn So sánh lộ trình mở ra ở cuối trang vì tiêu điểm nằm ở nút Quay lại. Nay tiêu điểm ở tiêu đề và có test.
 
-### Sự cố: test giao diện không ổn định (phát hiện 01/12/2026, chưa sửa)
+### Sự cố: test giao diện không ổn định (01/12/2026, chưa tái hiện lại, chưa sửa)
 
-- **Đã thấy:** 9 trong 21 lượt chạy có 1–2 test giao diện sai, mỗi lượt một test khác, thường là `Cannot read properties of null (reading 'click')` hoặc số tiền chưa đổi. Test bộ tính, store và bản lưu không sai lượt nào.
-- **Đã tái hiện** trên bản sao ngoài kho, mã ứng dụng trong kho không đổi: bỏ nhịp chờ 20 ms trong `tests/ui-helper.js` thì 27 test sai; giữ nhịp chờ nhưng làm trễ sự kiện `close` của `<dialog>` 60 ms thì 31 test sai, cùng kiểu lỗi.
-- **Nguyên nhân nhiều khả năng:** sự kiện `close` đến không đồng bộ. Test chờ cố định 20 ms, máy chậm thì không đủ. Chưa đo trực tiếp trong các lượt sai tự nhiên.
-- **Cũng là rủi ro trong app:** `onClose` ở `src/ui/app.js` hủy nháp **đang mở**, không kiểm tra đó có phải nháp của hộp vừa đóng không. Nếu mở lượt thử mới trước khi `close` cũ tới, nháp mới bị hủy. Theo code, việc này chỉ bỏ nháp chứ không ghi dữ liệu. Chưa thấy khi thao tác thật.
-- **Hướng sửa đề xuất:** gắn mỗi lần mở hộp với một mã và bỏ qua `close` của lần mở cũ; cho test chờ đúng sự kiện thay vì 20 ms. Sau đó chạy liền ít nhất 20 lượt và chèn lỗi lại.
-- **Trong lúc chưa sửa:** lượt sai thì ghi tên test rồi chạy lại. Test sai lặp lại ở cùng một chỗ, hoặc sai ở bộ tính, store, bản lưu, thì coi là lỗi thật.
+**Đã thấy** lúc 17:02–17:10 ngày 01/12/2026 bằng `python -B tools/run_tests.py`, trên **Edge** (bộ chạy luôn chọn Edge trước; lúc đó máy có 157.0.4341.60, log không ghi phiên bản). 9 trong 21 lượt sai, tổng cộng 10 lần test sai ở 8 test. Test bộ tính, store và bản lưu không sai lượt nào.
+
+| Test (tiền tố "giao diện:") | Số lần | Thông báo | Bước bị lỗi |
+|---|---:|---|---|
+| xác nhận xóa, đóng hộp (Escape): khoản còn nguyên, không lưu | 2 | `Cannot read properties of null (reading 'click')` | Suy ra: tìm nút không có, sau khi thêm ba khoản |
+| chuyển trang: nút Hoàn tác biến mất | 2 | Như trên | Như trên |
+| xác nhận xóa, nút Hủy: khoản còn nguyên, không lưu | 1 | Như trên | Như trên |
+| tải lại sau khi xóa: khoản vẫn mất, không còn nút Hoàn tác | 1 | `giá trị.1 (có mặt) nhận false, cần true` | So danh sách: thiếu một khoản |
+| đổi tên khoản đang thiếu tiền: không có hộp cảnh báo | 1 | `nhận true, cần false` | Suy ra: hộp cảnh báo hoặc màn thử còn mở |
+| đổi cả tên và giá: vẫn cảnh báo, tên mới hiện trong cảnh báo | 1 | `nhận false, cần true` | Suy ra: hộp cảnh báo không mở |
+| thử giá sau khi chốt lộ trình vẫn đúng các ca Chặng 1 | 1 | `nhận 3.800.000 đ, cần 4.200.000 đ` | Sửa 800.000 thành 1.200.000 chưa có tác dụng |
+| tên tự đặt không trùng khoản đang có sau khi xóa | 1 | `nhận Khoản muốn mua 2, cần Khoản muốn mua 3` | So tên gợi ý: thiếu một khoản |
+
+Bộ chạy không ghi stack nên cột bước là đối chiếu từ thông báo và mã test.
+
+**Chạy lại** (bản sao có máy đo `showModal`, `close()` và sự kiện `close`; mã app và nội dung test giống kho):
+
+| Cách chạy | Edge 157.0.4341.60 | Edge 158.0.4370.45 |
+|---|---|---|
+| Riêng từng ca, 8 ca × 5 lượt | **0/40 sai** | **0/40 sai** |
+| Cả bộ | **0/5 lượt sai** | **0/10 lượt sai** |
+| `close` đến muộn nhất, chạy riêng | 12,3 ms | 17,3 ms |
+| `close` đến muộn nhất, cả bộ | 32,7 ms | 467,6 ms |
+| Test có `close` muộn hơn 20 ms, cả bộ | 2/2135 | 2/4270 |
+| `close` cũ rơi vào lần mở mới | 0 | 0 |
+
+Edge tự lên 158 lúc 18:57, sau các lượt sai. Vì vậy ca được chạy lại trên cả hai bản; bản 157 gọi thẳng từ thư mục còn trên máy.
+
+**Kết luận: chưa tái hiện tự nhiên, chưa xác định lỗi ở app hay ở test, nên giữ nguyên code và test.**
+
+- Đã đo được: `close` có thể đến muộn hơn 20 ms mà test chờ. Nhưng trong các lượt đo, nó không làm test nào sai.
+- **Giả thuyết, chưa chứng minh cho các lượt sai:** `close` của lần mở cũ đến sau khi lần thử mới đã mở, và `onClose` trong `src/ui/app.js` hủy nháp mới vì không phân biệt lần mở. Nếu đúng thì **cả hai phía** có phần: app thiếu phân biệt, test chờ cố định 20 ms.
+- Căn cứ của giả thuyết chỉ là thử **ép lỗi** ngày 01/12 trên bản sao: bỏ nhịp chờ thì 27 test sai, làm trễ `close` 60 ms thì 31 test sai, cùng kiểu thông báo. Ép lỗi cho thấy app nhạy với `close` đến muộn, không chứng minh đó là điều đã xảy ra.
+- **Thông tin còn thiếu:** thời điểm `close` và stack trong một lượt sai thật; phiên bản Edge ghi ngay trong log; tải CPU và các tiến trình khác lúc 17:02–17:10.
+
+**Nếu gặp lại:** giữ nguyên toàn bộ đầu ra, ghi giờ, phiên bản Edge, tải CPU và tên test, rồi mới chạy lại. Test sai lặp ở cùng một chỗ, hoặc sai ở bộ tính, store, bản lưu, thì coi là lỗi thật. Cách sửa dự kiến khi có căn cứ: bỏ qua `close` của lần mở cũ trong app và cho test chờ đúng sự kiện.
 
 ### Sự cố: trang trống trên Edge (quan sát một lần, chưa rõ nguyên nhân)
 
@@ -229,11 +346,9 @@ Xem lại tệp HAR và ảnh chụp trước khi chia sẻ, để không lộ t
 4. **Tải lại** bỏ nháp và mở kế hoạch đã lưu nếu có. Nếu chỉ lưu được trong phiên (`persisted: false`, `source: 'session'`), **giao diện phải báo rõ**.
 5. **"Thử khoản chi" tạo khoản mới.** Sửa khoản đã chốt thì cập nhật chính khoản đó, tránh tính hai lần. Chỉ đổi tên, giá giữ nguyên thì lưu ngay, không cảnh báo.
 6. **Khoản quá hạn chưa trả (G7):**
-   - Đã chốt: Chặng 3 sẽ tính **phần còn phải trả** vào dự kiến. Chi tiết ở [roadmap.md](roadmap.md).
-   - Hiện tại: `calculateBudget` **báo lỗi** khi gặp khoản chưa bỏ có ngày đến hạn trước `asOf`, và `budget.test.js` đang kiểm tra lỗi này. Bản lưu chứa khoản như vậy bị coi là hỏng và được sao lưu.
-   - Cần làm: khoản quá hạn chưa trả vẫn nằm trong tổng còn phải trả **cho đến khi ghi nhận thanh toán**. Khoản `paid` hoặc `dismissed` đã được bỏ qua, kể cả khi quá hạn.
-   - Chưa triển khai: trả một phần, phần còn phải trả của khoản quá hạn.
-7. **Không cần API LLM.** Lời giải thích là mẫu câu điền số do bộ tính trả về. Đặc tả còn nhắc "Giải thích bằng AI"; quyết định này thay cho phần đó.
+   - Đã làm: **phần còn phải trả** của khoản quá hạn nằm trong tổng còn phải trả cho đến khi trả hết. Khoản `paid` hoặc `dismissed` không tính. Chi tiết ở [roadmap.md](roadmap.md).
+   - Tổng quan hiện "Quá hạn, chưa trả tiền", hoặc "Quá hạn, đã trả … trên …" khi trả một phần.
+7. **Trợ lý AI chạy cục bộ trong bản demo, không cần API LLM.** Mô hình nhận diện ý định và khởi chạy tác vụ. Lời giải thích là mẫu câu dùng số từ bộ tính JavaScript. Lưu kế hoạch hoặc ghi giao dịch cần xác nhận của người dùng. Trợ lý chưa có trong mã.
 8. **FNN/MLP** là thử nghiệm riêng để dự báo tổng tiền ăn tuần tới. So với trung vị 4 tuần ghi nhận đầy đủ bằng MAE (VND/tuần), kiểm thử theo thứ tự thời gian, chỉ tích hợp nếu cải thiện ổn định. Tiền trọ, hóa đơn, ngày nhận lương lấy từ dữ liệu đã khai báo.
 9. Tiền là **VND nguyên**, mỗi ô nhập từ 0 đến 1.000.000.000, hiển thị đủ chữ số. Ngày lấy từ hồ sơ, không đọc đồng hồ máy.
 10. Hồ sơ demo là **hồ sơ riêng**, ngoài Minh và Lan; từ 22/12 đến 31/12/2026, tính cả hai đầu là 10 ngày.
@@ -245,14 +360,14 @@ Xem lại tệp HAR và ảnh chụp trước khi chia sẻ, để không lộ t
 16. **Hoàn tác** có sau khi xóa thành công, trả đúng khoản cũ. Mất khi bắt đầu thử, sửa, lưu hoặc mở mục tiêu, tải bản mới, chuyển trang hay tải lại trang. Mở hộp xóa khoản khác rồi Hủy thì Hoàn tác vẫn còn.
 17. **Tên khoản:** bỏ khoảng trắng hai đầu, tối đa 60 ký tự, được trùng. **Khoản mới** để trống thì dùng tên tự động (số nhỏ nhất chưa dùng) và chốt được. **Khoản đã chốt** để trống khi sửa thì báo lỗi, khóa Chốt.
 18. **Gửi tiết kiệm** chỉ để xem, không lưu. Lãi suất là giả định người dùng nhập; khoản dành vào cuối tháng nên chưa sinh lãi trong tháng đó.
-19. **Ghi nhận đã thanh toán** là ghi sổ sau khi người dùng đã trả đủ; app không chuyển tiền.
-    - Chỉ cho khoản mua thêm từ thử giá, đã chốt, chưa trả. Tiền trọ, tiền ăn chưa có luồng này.
-    - Phải xác nhận trong hộp có tên và số tiền. Hủy hoặc Escape giữ nguyên dữ liệu.
-    - Một giao dịch chi liên kết mã khoản, trừ số dư và đánh dấu `paid` nằm trong **một lần lưu**. Số tiền là giá đang lưu của khoản.
-    - Mỗi khoản chỉ có một giao dịch; gọi lại trả `already_paid`. Tab khác đã lưu thì trả `conflict`, không ghi.
-    - Khoản đã trả không sửa, không xóa, không vào phần còn phải trả. Mức mỗi ngày giữ nguyên, vì số dư và dự kiến cùng giảm.
+19. **Ghi nhận thanh toán** là ghi sổ số tiền người dùng đã trả, một phần hoặc trả hết; app không chuyển tiền.
+    - Chỉ cho khoản mua thêm từ thử giá, đã chốt, còn phải trả. Tiền trọ, tiền ăn chưa có luồng này.
+    - Phải xác nhận trong hộp. Hủy hoặc Escape giữ nguyên dữ liệu.
+    - Mỗi lần trả: một giao dịch chi liên kết mã khoản, trừ số dư và trạng thái khoản nằm trong **một lần lưu**. Phần còn phải trả tính từ tổng giao dịch; về 0 thì khoản thành `paid`.
+    - Cùng một lần xác nhận chỉ ghi một giao dịch. Hai lần trả riêng được cùng số tiền. Tab khác đã lưu thì trả `conflict`, không ghi.
+    - Khoản có giao dịch không sửa, không xóa được. Phần đã trả không vào phần còn phải trả. Mức mỗi ngày giữ nguyên, vì số dư và dự kiến cùng giảm.
     - Không lưu được thì chỉ giữ trong phiên và báo rõ, như các thao tác khác.
-20. **Số dư trong app thấp hơn số tiền khoản** thì từ chối ghi, không cho số dư âm (mặc định tạm, chờ nhóm xác nhận).
+20. **Số tiền một lần trả** là số nguyên dương, tối đa bằng phần còn phải trả và số dư trong app; không cho số dư âm.
 
 Công thức (B số dư, E dự kiến, R dự phòng, D số ngày):
 
@@ -303,7 +418,20 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 | Xác nhận lại cùng khoản | 3.600.000 đ | 3.000.000 đ | Vẫn chỉ một giao dịch cho khoản này | Đạt | Chưa chạy (bước 19) |
 | Tải lại; đóng hẳn rồi mở lại app | 3.600.000 đ | 3.000.000 đ | Vẫn một, khoản "Đã thanh toán" | Đạt | Chưa chạy (bước 20) |
 
-"Đạt" ở cột tự động: test trong kho và luồng thanh toán 35/35 trên mỗi trình duyệt Edge và Chrome. Cột người thật chỉ đổi khi có kết quả do người dùng hoặc thành viên nhóm ghi nhận.
+**Trả một phần khoản quá hạn 400.000 đ** (hạn 21/12/2026, trước ngày hồ sơ một ngày):
+
+| Ca | Số dư | Tổng còn phải trả | Khoản còn | Lịch sử | Tự động (A, B) | Người thật |
+|---|---:|---:|---:|---|---|---|
+| Ban đầu | 4.000.000 đ | 3.400.000 đ | 400.000 đ | Không có | Đạt | Chưa chạy |
+| Trả 150.000, bấm đúp xác nhận | **3.850.000 đ** | **3.250.000 đ** | **250.000 đ** | Đúng một: 150.000 | Đạt | Chưa chạy |
+| Tải lại; đóng hẳn rồi mở lại | 3.850.000 đ | 3.250.000 đ | 250.000 đ | Vẫn một, trả tiếp được | Đạt | Chưa chạy |
+| Trả nốt 250.000 | **3.600.000 đ** | **3.000.000 đ** | 0 đ, "Đã thanh toán" | Đúng hai: 150.000 và 250.000 | Đạt | Chưa chạy |
+| Nhập 0; nhập vượt phần còn lại; thiếu số dư | Không đổi | Không đổi | Không đổi | Báo lý do, không ghi | Đạt | Chưa chạy |
+| Hủy, Escape | Không đổi | Không đổi | Không đổi | Không ghi | Đạt | Chưa chạy |
+| Hai lần riêng cùng số tiền | Trừ hai lần | Giảm hai lần | Giảm hai lần | Hai giao dịch | Đạt | Chưa chạy |
+| Mở bản v3 có khoản đã trả đủ | Như bản lưu | Như bản lưu | 0 đ | Giữ giao dịch cũ; lưu lại thành v4 | Đạt | Chưa chạy |
+
+"Đạt" ở cột tự động của bảng trả đủ phía trên (kết quả ở `ad520d9`): test trong kho và luồng thanh toán 35/35 trên mỗi trình duyệt Edge và Chrome. Cột người thật chỉ đổi khi có kết quả do người dùng hoặc thành viên nhóm ghi nhận.
 
 **Ví dụ mua xe (Chặng 2):** mục tiêu 30.000.000 đ, đã dành 6.000.000 đ, còn thiếu 24.000.000 đ, hạn 8 tháng: cần 3.000.000 đ/tháng, hơn mức hiện tại 1.000.000 đ/tháng.
 
@@ -320,18 +448,19 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 
 **Thứ tự cho người tiếp tục Chặng 3**
 
-1. **Kiểm tra tay bước 18–20** ở bảng dưới, ghi kết quả thật.
-2. **Kiểm tra nâng cấp bằng bản lưu v2 do app cũ tạo.** Chạy app ở `35c6f42` trong thư mục riêng (`git worktree add ../Fishstream-v2 35c6f42`), chốt khoản 400.000 đ rồi dừng máy chủ. Chạy app hiện tại ở **cùng địa chỉ và cổng, cùng hồ sơ trình duyệt**. Cần thấy: không cảnh báo dữ liệu hỏng, số dư 4.000.000, còn phải trả 3.400.000, Lịch sử trống; ghi nhận thanh toán rồi tải lại ra 3.600.000 và 3.000.000 với một giao dịch. Kết quả: **Chưa chạy.**
-3. **G7:** khoản quá hạn chưa trả vẫn được tính vào tổng còn phải trả cho đến khi ghi nhận thanh toán. Sửa `sumExpected` trong `src/core/budget.js` và test đang đòi báo lỗi trong `tests/budget.test.js`; xem quy tắc 6 và [roadmap.md](roadmap.md).
+1. **Kiểm tra tay bước 18–20** ở bảng dưới, ghi kết quả thật. Kiểm tra tự động trên app thật đã đạt (mục 2); **người thật chưa làm.**
+2. **Kiểm tra nâng cấp bằng bản lưu v2 do app cũ tạo:** đã đạt bằng kiểm tra tự động trên app thật, với `5198752` và `35c6f42` (mục 2).
+3. **G7 và trả một phần:** đã làm, chưa commit. Cần người thật làm bước 18–24.
+4. **Thứ tự mới theo đặc tả AI (kế hoạch được duyệt 02/12/2026):** (1) lõi thực đơn, đã làm; (2) sửa chung `close` đến muộn cho các hộp; (3) màn Thực đơn và lưu; (4) trợ lý Naive Bayes mở bản nháp mua; (5) ghi khoản chi phát sinh có danh mục và ngày; (6) ghi bữa ăn bằng giao dịch, xếp lại theo số thật; (7) trợ lý cho thực đơn; (8) dự báo tiền ăn tuần; (9) dự báo chi tháng. Bước 1–4, 7 và khung của 8 dùng được dữ liệu mẫu; 5, 6, kết luận của 8 và bước 9 cần giao dịch thực tế. Sửa hoặc đảo giao dịch và góp tiết kiệm xếp sau bước 5.
 
-**Đề xuất chen trước G7** (chưa được nhóm chốt): sửa test không ổn định ở mục 2, vì G7 sửa bộ tính và cần bộ test đáng tin.
+**Sự cố test giao diện:** đã khoanh vùng, chưa tái hiện nên chưa sửa (mục 2). Hộp thanh toán mới đã bỏ qua `close` đến muộn; các hộp khác thì chưa. Nếu một lượt test sai thì đối chiếu với danh sách 8 test ở đó trước khi kết luận.
 
 ### Danh sách kiểm tra tay: Chặng 2, các phần thêm và thanh toán
 
 **Chuẩn bị**
 
-1. Người giữ bản làm việc push `ad520d9` và commit tài liệu này. Người khác kéo nhánh: `git fetch`, `git switch feature/spending-simulation`, `git pull`.
-2. Làm theo [README.md](../README.md): `python -B tools/run_tests.py` (cần 427 đạt, 0 sai; nếu có test giao diện sai, xem sự cố ở mục 2), rồi `python tools/serve.py`.
+1. Kéo nhánh: `git fetch`, `git switch feature/spending-simulation`, `git pull`.
+2. Làm theo [README.md](../README.md): `python -B tools/run_tests.py` (bản làm việc cần 555 đạt, 0 sai; bản trên remote 427; nếu có test giao diện sai, xem sự cố ở mục 2), rồi `python tools/serve.py`.
 3. Mở `http://127.0.0.1:8000/`, mở DevTools. Xóa dữ liệu trang, **trừ bước 1** nếu trình duyệt đang có bản lưu Chặng 1.
 
 | # | Thao tác | Cần thấy | Kết quả | Ghi chú |
@@ -353,15 +482,25 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 | 15 | Bấm Xóa, bấm Hủy; bấm Xóa, nhấn Escape; tải lại | Hộp hiện đúng tên và số tiền; khoản còn | Chưa chạy | |
 | 16 | Bấm Xóa, xác nhận, Hoàn tác; xóa lại rồi tải lại | Hoàn tác trả đúng khoản; sau khi tải lại khoản mất và không còn Hoàn tác | Chưa chạy | |
 | 17 | So sánh khi gửi tiết kiệm ở một lộ trình | Ba cách tính hiện cạnh nhau; đóng lại không lưu gì | Chưa chạy | |
-| 18 | Chốt khoản 400.000; bấm Ghi nhận đã thanh toán, Hủy; làm lại, Escape | Hộp hiện tên và số tiền; số dư vẫn 4.000.000, Lịch sử trống | Chưa chạy | |
-| 19 | Ghi nhận và xác nhận, bấm đúp nút xác nhận | Số dư 3.600.000, dự kiến giảm 400.000, Lịch sử một dòng | Chưa chạy | |
-| 20 | Tải lại; đóng hẳn rồi mở lại; mở Lịch sử | Các số như bước 19, khoản ở nhóm Đã thanh toán, không có nút | Chưa chạy | |
+| 18 | Chốt khoản 400.000; bấm Ghi nhận thanh toán, Hủy; làm lại, Escape | Hộp hiện tên, đã trả 0, còn phải trả 400.000; số dư vẫn 4.000.000, Lịch sử trống | Kiểm tay: Chưa chạy | Kiểm tra tự động trên app thật: Đạt, số liệu ở mục 2 |
+| 19 | Để nguyên 400.000 điền sẵn, bấm đúp Xác nhận thanh toán | Số dư 3.600.000, dự kiến giảm 400.000, Lịch sử một dòng | Kiểm tay: Chưa chạy | Kiểm tra tự động trên app thật: Đạt, số liệu ở mục 2 |
+| 20 | Tải lại; đóng hẳn rồi mở lại; mở Lịch sử | Các số như bước 19, khoản ở nhóm Đã thanh toán, không có nút | Kiểm tay: Chưa chạy | Kiểm tra tự động trên app thật: Đạt, số liệu ở mục 2 |
+| 21 | Xóa dữ liệu trang, chốt khoản 400.000. Muốn thử quá hạn: trong Console chạy lệnh ở dưới bảng rồi tải lại | Khoản ghi "Quá hạn, chưa trả tiền"; dự kiến 3.400.000 | Kiểm tay: Chưa chạy | |
+| 22 | Nhập lần lượt 0, 400.001; Hủy. Mở lại, nhập 150.000, bấm đúp xác nhận; tải lại | Báo lý do, không ghi; rồi 3.850.000, 3.250.000, khoản còn 250.000, Lịch sử một dòng | Kiểm tay: Chưa chạy | |
+| 23 | Mở lại hộp, để nguyên 250.000, xác nhận; mở Lịch sử | 3.600.000, 3.000.000, "Đã thanh toán", Lịch sử hai dòng | Kiểm tay: Chưa chạy | |
+| 24 | Chốt khoản khác, trả hai lần riêng cùng số tiền | Hai dòng riêng ở Lịch sử; khoản không còn nút Sửa, Xóa | Kiểm tay: Chưa chạy | |
+
+Lệnh cho bước 21 (chỉ dùng trên dữ liệu thử):
+
+```js
+k = 'fishstream:v1:demo-student:2026-12-22'; d = JSON.parse(localStorage[k]); d.plan.plannedItems[2].dueDate = '2026-12-21'; localStorage[k] = JSON.stringify(d)
+```
 
 | Ngày kiểm | Hệ điều hành | Trình duyệt, phiên bản | Commit | Người kiểm |
 |---|---|---|---|---|
 | | | | | |
 
-**Điều kiện làm tiếp Chặng 3** (hạng mục đầu đã làm trước theo yêu cầu): bước 1–11 và 13–20 đạt, có thành viên khác chạy được theo README, nhóm đã xem bước 12 và các quyết định cần trước Chặng 3.
+**Điều kiện làm tiếp Chặng 3** (hạng mục đầu đã làm trước theo yêu cầu): bước 1–11 và 13–24 đạt, có thành viên khác chạy được theo README, nhóm đã xem bước 12 và các quyết định cần trước Chặng 3.
 
 ### Kết quả kiểm tra tay Chặng 1
 
@@ -407,7 +546,7 @@ Các bước này chạy **trước** khi có Chặng 2. Không gặp trang tr�
 
 Bảng từng việc kèm tệp, phụ thuộc và nghiệm thu: [project-plan.md](project-plan.md) (bản lịch sử, có ghi phần chưa khôi phục được).
 
-1. **Chặng 3 · Giao dịch:** đã có ghi nhận trả đủ và Lịch sử. Tiếp theo là khoản quá hạn (G7). Sau đó: trả một phần, sửa hoặc đảo giao dịch, ghi khoản phát sinh, xác nhận tiết kiệm, khoản mua làm lùi mốc mục tiêu. FS-04, FS-06. Xong chặng này là đủ hai luồng lõi.
+1. **Chặng 3 · Giao dịch:** đã có ghi nhận trả đủ, trả một phần, khoản quá hạn (G7) và Lịch sử. Còn lại: sửa hoặc đảo giao dịch, ghi khoản phát sinh, xác nhận tiết kiệm, khoản mua làm lùi mốc mục tiêu. FS-04, FS-06. Xong chặng này là đủ hai luồng lõi.
 2. **Chặng 4 · Mô phỏng đầy đủ:** dòng tiền theo ngày, hoãn mua, giảm chi, thu nhập trễ, khoản lặp và bằng chứng, Minh/Lan, làm quen. FS-01, FS-02, FS-03, FS-05, FS-12.
 3. **Chặng 5 · Cá nhân:** thực đơn, thử ngân sách 7 ngày, tái tính. FS-07, FS-11, FS-12.
 4. **Chặng 6 · Nhóm trên một máy:** kho, danh sách mua, chia chi phí, vai trò. FS-08, FS-09, FS-10. Vai trò ở chặng này chưa phải bảo mật.
@@ -425,10 +564,11 @@ Bảng từng việc kèm tệp, phụ thuộc và nghiệm thu: [project-plan.m
 | ☐ | Ngày nhận thu nhập: docs chưa có nên "Tháng 1" là kỳ thu nhập đầu tiên sau khi chốt, không gắn ngày lịch | Giữ kỳ tương đối | Chặng 3 |
 | ☐ | Có cho sửa thu nhập, chi thiết yếu, khoản tùy chọn và mức giảm không. Nếu có, cần quy tắc chia phần giảm khi hạn khác 8 tháng | Chỉ dùng ba phương án của ví dụ mua xe | Chặng 3 |
 | ☐ | Ví dụ mua xe (thu nhập 12.000.000) nằm chung hồ sơ demo 4.000.000, lưu riêng trong `plan.goal` | Giữ chung; hai bộ số không cộng vào nhau | Trước khi demo |
-| ☐ | Ghi nhận thanh toán khi số dư trong app thấp hơn số tiền | Đã làm: từ chối, hướng dẫn cập nhật số dư | Nhóm xác nhận |
+| ☐ | Khoản giá 0 đ: không có nút thanh toán vì số tiền phải dương | Đã làm; bản v3 có khoản 0 đ đã trả vẫn đọc được | Nhóm xác nhận |
+| ☐ | Nhãn Lịch sử của lần trả nốt | Đang ghi "Trả một phần" vì số tiền nhỏ hơn giá khoản | Nhóm xác nhận |
 | ☐ | Ghi nhận thanh toán cho tiền trọ, tiền ăn; hoàn tác lần ghi nhầm | Chưa có | Hạng mục sau của Chặng 3 |
 | ☐ | Điều chỉnh số dư trong Thiết lập khi đã có sổ giao dịch: ghi đè hay tạo bút toán điều chỉnh | Đang ghi đè, không tạo giao dịch | Khi mở rộng sổ giao dịch |
-| ☐ | G6: trả vượt dự kiến | Còn phải trả = 0, số dư giảm đủ số thật | Chặng 3 |
+| ☐ | G6: trả vượt dự kiến | Hiện chặn số tiền vượt phần còn phải trả, theo yêu cầu trả một phần. Giả định cũ (cho vượt, số dư giảm đủ) chưa làm | Nhóm xác nhận |
 | ☐ | G8: "tiền ăn" để dự báo gồm những gì | Ăn cơ bản và ăn ngoài | ML |
 | ☐ | Ngưỡng "giảm sai số ổn định" của FNN | MAE giảm ≥ 10%, thắng ≥ 4/5 đoạn thời gian, giữ với 5 seed; chốt trước khi xem kết quả | ML |
 | ☐ | Ngưỡng vàng của thử ngân sách 7 ngày (ảnh 06 tô vàng dù đúng nhịp) | Xanh nếu không vượt nhịp, vàng nếu vượt nhịp, đỏ nếu vượt hạn mức | Chặng 5 |

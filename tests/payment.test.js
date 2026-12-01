@@ -1,6 +1,6 @@
 import { createStore } from '../src/app/store.js';
 import { calculateBudget } from '../src/core/budget.js';
-import { assertLedger, isPaid, payInFull } from '../src/core/ledger.js';
+import { addPayment, assertLedger, hasPayments } from '../src/core/ledger.js';
 import { createCarGoalTemplate } from '../src/data/sample-car-goal.js';
 import { createStudentPlan } from '../src/data/sample-student.js';
 import { dismissItem, startEditItem } from '../src/simulation/draft.js';
@@ -29,6 +29,13 @@ function setupItem(priceText = '400.000') {
   const all = setup();
   return { ...all, itemId: add(all.store, priceText) };
 }
+/** Một lần thanh toán như trên giao diện; không nêu số tiền thì trả hết phần còn lại. */
+function payPart(store, itemId, text) {
+  const result = store.startPayment(itemId);
+  if (result.status !== 'ready') return result;
+  return store.recordPayment(result.request, text ?? String(result.request.remaining));
+}
+const payAll = (store, itemId) => payPart(store, itemId);
 const itemOf = (store, id) => store.getState().plan.plannedItems.find((item) => item.id === id);
 const saved = (storage) => JSON.parse(storage.data.get(KEY));
 
@@ -45,8 +52,8 @@ test('thanh toán 400.000: số dư 3.600.000, dự kiến giảm 400.000, một
   const { store, storage, itemId } = setupItem();
   const before = store.getState();
   const { writes } = storage;
-  deepEqual(store.payItem(itemId), {
-    status: 'committed', itemId, name: 'Tai nghe', amount: 400_000, persisted: true,
+  deepEqual(payAll(store, itemId), {
+    status: 'committed', itemId, name: 'Tai nghe', amount: 400_000, remaining: 0, persisted: true,
   });
   const { plan, budget } = store.getState();
   equal(plan.balance, 3_600_000);
@@ -65,7 +72,7 @@ test('thanh toán 400.000: số dư 3.600.000, dự kiến giảm 400.000, một
 test('thanh toán không tính hai lần: mức mỗi ngày và phần còn trước dự phòng giữ nguyên', () => {
   const { store, itemId } = setupItem();
   const before = store.getState().budget;
-  store.payItem(itemId);
+  payAll(store, itemId);
   const after = store.getState().budget;
   for (const key of ['beforeReserve', 'available', 'perDay', 'shortCost', 'shortTotal', 'status']) {
     equal(after[key], before[key], key);
@@ -74,12 +81,12 @@ test('thanh toán không tính hai lần: mức mỗi ngày và phần còn trư
 
 test('thanh toán lại cùng khoản nhiều lần: không đổi gì, không ghi', () => {
   const { store, storage, itemId, open } = setupItem();
-  store.payItem(itemId);
+  payAll(store, itemId);
   const state = store.getState();
   const { writes } = storage;
-  for (let n = 0; n < 3; n += 1) deepEqual(store.payItem(itemId), { status: 'already_paid' });
+  for (let n = 0; n < 3; n += 1) deepEqual(payAll(store, itemId), { status: 'already_paid' });
   deepEqual(store.getState(), state);
-  deepEqual(open().payItem(itemId), { status: 'already_paid' });
+  deepEqual(payAll(open(), itemId), { status: 'already_paid' });
   equal(storage.writes, writes);
 });
 
@@ -87,8 +94,8 @@ test('gọi lại ngay trong lúc store đang báo thay đổi vẫn chỉ ghi m
   const { store, storage, itemId } = setupItem();
   const { writes } = storage;
   const results = [];
-  const stop = store.subscribe(() => { if (results.length < 3) results.push(store.payItem(itemId).status); });
-  equal(store.payItem(itemId).status, 'committed');
+  const stop = store.subscribe(() => { if (results.length < 3) results.push(payAll(store, itemId).status); });
+  equal(payAll(store, itemId).status, 'committed');
   stop();
   deepEqual(results, ['already_paid']);
   equal(storage.writes, writes + 1);
@@ -97,12 +104,12 @@ test('gọi lại ngay trong lúc store đang báo thay đổi vẫn chỉ ghi m
 
 test('tải lại: số dư, trạng thái và lịch sử khớp, khoản đã trả không vào phần còn phải trả', () => {
   const { store, storage, itemId, open } = setupItem();
-  store.payItem(itemId);
+  payAll(store, itemId);
   const reopened = open();
   deepEqual(reopened.getState(), store.getState());
   equal(reopened.getState().budget.expected, 3_000_000);
   const data = saved(storage);
-  deepEqual([data.schemaVersion, data.plan.balance, data.plan.transactions.length], [3, 3_600_000, 1]);
+  deepEqual([data.schemaVersion, data.plan.balance, data.plan.transactions.length], [4, 3_600_000, 1]);
 });
 
 // Quy tắc trong store
@@ -112,9 +119,9 @@ test('dùng giá và tên mới nhất của khoản; sửa sau khi trả bị t
   store.startEditTrial(itemId);
   store.changeName('Giày');
   store.changePrice('250.000');
-  equal(store.payItem(itemId).status, 'draft_in_progress');
+  equal(payAll(store, itemId).status, 'draft_in_progress');
   store.requestCommit();
-  store.payItem(itemId);
+  payAll(store, itemId);
   const { plan } = store.getState();
   deepEqual([plan.balance, plan.transactions[0].name, plan.transactions[0].amount], [3_750_000, 'Giày', 250_000]);
   const { writes } = storage;
@@ -126,26 +133,26 @@ test('dùng giá và tên mới nhất của khoản; sửa sau khi trả bị t
 
 test('không ghi nhận khoản của hồ sơ, khoản lạ, khoản đã xóa hoặc chưa chốt', () => {
   const { store, storage, itemId, open } = setupItem();
-  deepEqual(store.payItem('rent'), { status: 'item_protected' });
-  deepEqual(store.payItem('living'), { status: 'item_protected' });
-  deepEqual(store.payItem('unknown'), { status: 'item_unavailable' });
+  deepEqual(payAll(store, 'rent'), { status: 'item_protected' });
+  deepEqual(payAll(store, 'living'), { status: 'item_protected' });
+  deepEqual(payAll(store, 'unknown'), { status: 'item_unavailable' });
   store.removeItem(itemId);
-  deepEqual(store.payItem(itemId), { status: 'item_unavailable' });
+  deepEqual(payAll(store, itemId), { status: 'item_unavailable' });
   const data = saved(storage);
   data.plan.plannedItems[2].status = 'pending';
   storage.data.set(KEY, JSON.stringify(data));
   const { writes } = storage;
-  deepEqual(open().payItem(itemId), { status: 'item_unavailable' });
+  deepEqual(payAll(open(), itemId), { status: 'item_unavailable' });
   equal(storage.writes, writes);
 });
 
 test('đang có nháp thử giá hoặc mục tiêu thì chưa ghi nhận', () => {
   const { store, itemId } = setupItem();
   store.startNewTrial({ priceText: '1' });
-  equal(store.payItem(itemId).status, 'draft_in_progress');
+  equal(payAll(store, itemId).status, 'draft_in_progress');
   store.cancelTrial();
   store.startGoalDraft();
-  equal(store.payItem(itemId).status, 'draft_in_progress');
+  equal(payAll(store, itemId).status, 'draft_in_progress');
   store.cancelGoal();
   equal(store.getState().plan.balance, 4_000_000);
 });
@@ -155,13 +162,11 @@ test('số dư bằng đúng số tiền thì về 0; thiếu 1 đồng thì t�
   store.saveSettings({ balanceText: '399.999', reserveText: '0' });
   const state = store.getState();
   const { writes } = storage;
-  deepEqual(store.payItem(itemId), {
-    status: 'insufficient_balance', name: 'Tai nghe', amount: 400_000, balance: 399_999,
-  });
+  deepEqual(payAll(store, itemId), { status: 'invalid_amount', error: 'over_balance' });
   deepEqual(store.getState(), state);
   equal(storage.writes, writes);
   store.saveSettings({ balanceText: '400.000', reserveText: '0' });
-  equal(store.payItem(itemId).status, 'committed');
+  equal(payAll(store, itemId).status, 'committed');
   equal(open().getState().plan.balance, 0);
 });
 
@@ -169,9 +174,9 @@ test('hai khoản: mỗi khoản một giao dịch, trừ đúng tổng', () => 
   const { store, open } = setup();
   const a = add(store, '400.000', 'Sách');
   const b = add(store, '100.000', 'Sách');
-  store.payItem(b);
+  payAll(store, b);
   equal(store.getState().budget.expected, 3_400_000);
-  store.payItem(a);
+  payAll(store, a);
   const { plan } = open().getState();
   equal(plan.balance, 3_500_000);
   deepEqual(plan.transactions.map(({ plannedItemId }) => plannedItemId), [b, a]);
@@ -184,7 +189,7 @@ test('không đổi lộ trình, số đã dành, dự phòng và khoản khác'
   store.selectGoalOption('cut-all');
   store.commitGoal();
   const before = store.getState();
-  store.payItem(itemId);
+  payAll(store, itemId);
   const after = store.getState();
   deepEqual(after.goal, before.goal);
   deepEqual(after.plan.goal, before.plan.goal);
@@ -194,7 +199,7 @@ test('không đổi lộ trình, số đã dành, dự phòng và khoản khác'
 
 test('thử, chốt, lộ trình và thiết lập sau đó không làm mất giao dịch', () => {
   const { store, itemId, open } = setupItem();
-  store.payItem(itemId);
+  payAll(store, itemId);
   const { transactions } = store.getState().plan;
   add(store, '100.000', 'Sách');
   store.startGoalDraft();
@@ -211,17 +216,17 @@ test('ghi nhận thanh toán làm hết hiệu lực hoàn tác xóa', () => {
   const a = add(store, '100.000');
   const b = add(store, '400.000');
   store.removeItem(a);
-  store.payItem(b);
+  payAll(store, b);
   equal(store.undoRemove().status, 'nothing_to_undo');
 });
 
 test('sửa trạng thái nhận được không làm hỏng sổ', () => {
   const { store, itemId } = setupItem();
-  store.payItem(itemId);
+  payAll(store, itemId);
   const { plan } = store.getState();
   plan.transactions.pop();
   equal(store.getState().plan.transactions.length, 1);
-  equal(store.payItem(itemId).status, 'already_paid');
+  equal(payAll(store, itemId).status, 'already_paid');
 });
 
 // Lỗi lưu, hai tab
@@ -230,9 +235,9 @@ test('không lưu được: ghi trong phiên, báo persisted false, không ghi t
   const { store, storage, itemId, open } = setupItem();
   const raw = storage.data.get(KEY);
   storage.failWrite = true;
-  equal(store.payItem(itemId).persisted, false);
+  equal(payAll(store, itemId).persisted, false);
   deepEqual([store.getState().source, store.getState().notice], ['session', 'session_only']);
-  equal(store.payItem(itemId).status, 'already_paid');
+  equal(payAll(store, itemId).status, 'already_paid');
   equal(store.getState().plan.balance, 3_600_000);
   equal(storage.data.get(KEY), raw);
   const reopened = open().getState();
@@ -242,7 +247,7 @@ test('không lưu được: ghi trong phiên, báo persisted false, không ghi t
 test('lưu lại được sau lần lỗi: bản lưu có đúng một giao dịch', () => {
   const { store, storage, itemId, open } = setupItem();
   storage.failWrite = true;
-  store.payItem(itemId);
+  payAll(store, itemId);
   storage.failWrite = false;
   add(store, '1.000', 'Bút');
   const { plan } = open().getState();
@@ -251,15 +256,15 @@ test('lưu lại được sau lần lỗi: bản lưu có đúng một giao dị
 
 test('hai tab cùng ghi nhận một khoản: tab sau báo xung đột, tải lại thì đã thanh toán', () => {
   const { store, storage, itemId, open } = setupItem();
-  open().payItem(itemId);
+  payAll(open(), itemId);
   const raw = storage.data.get(KEY);
-  for (let n = 0; n < 2; n += 1) equal(store.payItem(itemId).status, 'conflict');
+  for (let n = 0; n < 2; n += 1) equal(payAll(store, itemId).status, 'conflict');
   equal(store.getState().notice, 'changed_elsewhere');
   equal(store.getState().plan.balance, 4_000_000);
   equal(storage.data.get(KEY), raw);
   store.reload();
   deepEqual([store.getState().plan.balance, store.getState().plan.transactions.length], [3_600_000, 1]);
-  equal(store.payItem(itemId).status, 'already_paid');
+  equal(payAll(store, itemId).status, 'already_paid');
 });
 
 test('tab khác đổi giá trước: không trừ theo giá cũ', () => {
@@ -268,18 +273,18 @@ test('tab khác đổi giá trước: không trừ theo giá cũ', () => {
   other.startEditTrial(itemId);
   other.changePrice('500.000');
   other.requestCommit();
-  equal(store.payItem(itemId).status, 'conflict');
+  equal(payAll(store, itemId).status, 'conflict');
   store.reload();
-  equal(store.payItem(itemId).amount, 500_000);
+  equal(payAll(store, itemId).amount, 500_000);
   equal(store.getState().plan.balance, 3_500_000);
 });
 
 test('dữ liệu của bản mới hơn không bị ghi đè khi thanh toán', () => {
   const { storage, open } = setup();
-  const raw = JSON.stringify({ schemaVersion: 4 });
+  const raw = JSON.stringify({ schemaVersion: 5 });
   storage.data.set(KEY, raw);
   const store = open();
-  equal(store.payItem(add(store, '400.000')).persisted, false);
+  equal(payAll(store, add(store, '400.000')).persisted, false);
   equal(storage.data.get(KEY), raw);
 });
 
@@ -297,8 +302,8 @@ for (const version of [1, 2]) {
     const old = open();
     deepEqual([old.getState().source, old.getState().notice, old.getState().plan.transactions], ['saved', null, []]);
     equal(storage.data.get(KEY), raw);
-    equal(old.payItem(itemId).persisted, true);
-    deepEqual([open().getState().plan.balance, saved(storage).schemaVersion], [3_600_000, 3]);
+    equal(payAll(old, itemId).persisted, true);
+    deepEqual([open().getState().plan.balance, saved(storage).schemaVersion], [3_600_000, 4]);
   });
 }
 
@@ -319,7 +324,7 @@ for (const [label, change] of [
 ]) {
   test(`bản lưu thanh toán hỏng (${label}): mở hồ sơ mẫu, giữ bản sao`, () => {
     const { store, storage, itemId, open } = setupItem();
-    store.payItem(itemId);
+    payAll(store, itemId);
     const data = saved(storage);
     change(data);
     const raw = JSON.stringify(data);
@@ -341,30 +346,33 @@ test('bản lưu phiên bản 0 bị coi là hỏng dù chưa có giao dịch', 
 
 // Hàm thuần
 
-test('isPaid: đúng khi khoản đã đánh dấu hoặc đã có giao dịch', () => {
+test('hasPayments: đúng khi khoản đã đánh dấu hoặc đã có giao dịch', () => {
   const plan = planWith();
   const paid = payInFull(plan, 'x', 't');
-  equal(isPaid(plan, 'x'), false);
-  equal(isPaid({ ...paid, transactions: [] }, 'x'), true);
-  equal(isPaid({ ...paid, plannedItems: plan.plannedItems }, 'x'), true);
+  equal(hasPayments(plan, 'x'), false);
+  equal(hasPayments({ ...paid, transactions: [] }, 'x'), true);
+  equal(hasPayments({ ...paid, plannedItems: plan.plannedItems }, 'x'), true);
 });
 
+const payInFull = (plan, itemId, id) => (
+  addPayment(plan, itemId, plan.plannedItems.find((item) => item.id === itemId)?.amount, id)
+);
 const planWith = (change = {}) => {
   const plan = createStudentPlan();
   plan.plannedItems.push({ id: 'x', name: 'Món', amount: 400_000, dueDate: '2026-12-22', status: 'confirmed', ...change });
   return deepFreeze(plan);
 };
 
-test('payInFull không sửa kế hoạch cũ, sổ kết quả hợp lệ, từ chối trả lần hai', () => {
+test('addPayment trả đủ không sửa kế hoạch cũ, sổ kết quả hợp lệ, từ chối trả lần hai', () => {
   const plan = planWith();
   const paid = deepFreeze(payInFull(plan, 'x', 't1'));
   assertLedger(paid);
   equal(calculateBudget(paid).expected, 3_000_000);
   throws(() => payInFull(paid, 'x', 't2'), /để thanh toán/);
-  throws(() => payInFull({ ...paid, plannedItems: plan.plannedItems }, 'x', 't2'), /để thanh toán/);
+  throws(() => payInFull({ ...paid, plannedItems: plan.plannedItems }, 'x', 't2'), /còn phải trả/);
 });
 
-test('payInFull từ chối trạng thái sai và số dư thiếu', () => {
+test('addPayment từ chối trạng thái sai và số dư thiếu', () => {
   for (const status of ['pending', 'dismissed', 'paid']) {
     throws(() => payInFull(planWith({ status }), 'x', 't'), /để thanh toán/);
   }
@@ -375,7 +383,11 @@ test('payInFull từ chối trạng thái sai và số dư thiếu', () => {
 test('sổ có hai giao dịch trùng mã bị từ chối', () => {
   const plan = planWith();
   const two = payInFull({ ...plan, plannedItems: [...plan.plannedItems, { ...plan.plannedItems[2], id: 'y' }] }, 'x', 't');
-  throws(() => assertLedger(payInFull(two, 'y', 't')), /mã giao dịch/);
+  throws(() => payInFull(two, 'y', 't'), /đã được ghi/);
+  const paid = payInFull(two, 'y', 't2');
+  throws(() => assertLedger({
+    ...paid, transactions: paid.transactions.map((transaction) => ({ ...transaction, id: 't' })),
+  }), /mã giao dịch/);
 });
 
 test('khoản đã trả không sửa, không bỏ được ở lớp nháp', () => {

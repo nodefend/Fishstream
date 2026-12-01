@@ -72,9 +72,12 @@ test('trùng id giống nhau tính một lần, khác nhau thì báo lỗi', () 
   throws(() => expectedOf(item(800_000), item(1_200_000)), /hai lần/);
 });
 
-test('khoản quá hạn báo lỗi rõ, khoản quá hạn đã bỏ thì không', () => {
-  throws(() => expectedOf(item(1, { dueDate: '2026-12-21' })), /quá hạn/);
-  equal(expectedOf(item(1, { dueDate: '2026-12-21', status: 'dismissed' })), 3_000_000);
+test('khoản quá hạn chưa trả vẫn được tính một lần, khoản đã trả hoặc đã bỏ thì không', () => {
+  const overdue = item(400_000, { dueDate: '2026-12-21' });
+  equal(expectedOf(overdue, overdue), 3_400_000);
+  equal(expectedOf({ ...overdue, status: 'confirmed' }), 3_400_000);
+  equal(expectedOf({ ...overdue, status: 'paid' }), 3_000_000);
+  equal(expectedOf({ ...overdue, status: 'dismissed' }), 3_000_000);
 });
 
 test('từ chối tiền, trạng thái và id không hợp lệ', () => {
