@@ -61,6 +61,22 @@ test('tải lại trang thật sau khi chốt, rồi sửa giá và tải lại'
   equal(plan.plannedItems.length, 3);
 }));
 
+test('tải lại trang thật sau khi ghi nhận thanh toán: số dư, trạng thái, lịch sử khớp', () => withPage(async (page) => {
+  page.store.startNewTrial({ priceText: '400.000' });
+  const { itemId } = page.store.requestCommit();
+  equal(page.store.payItem(itemId).persisted, true);
+  for (let n = 0; n < 2; n += 1) {
+    await page.reload();
+    const { plan, budget } = page.store.getState();
+    equal(plan.balance, 3_600_000);
+    equal(budget.expected, 3_000_000);
+    equal(plan.plannedItems.find(({ id }) => id === itemId).status, 'paid');
+    equal(plan.transactions.length, 1);
+    equal(plan.transactions[0].plannedItemId, itemId);
+    equal(page.store.payItem(itemId).status, 'already_paid');
+  }
+}));
+
 test('tải lại trang thật: phục hồi lộ trình và thiết lập, bỏ nháp mục tiêu', () => withPage(async (page) => {
   page.store.startGoalDraft();
   await page.reload();

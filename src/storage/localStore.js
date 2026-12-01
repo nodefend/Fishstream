@@ -1,10 +1,11 @@
 /** @import { Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
 import { toUtcDay } from '../core/dates.js';
+import { assertLedger } from '../core/ledger.js';
 import { canCommit, evaluateGoal } from '../simulation/goal-draft.js';
 
-// 1: Chặng 1, chưa có lộ trình. 2: thêm plan.goal.
-const SCHEMA_VERSION = 2;
+// 1: Chặng 1, chưa có lộ trình. 2: thêm plan.goal. 3: thêm plan.transactions và trạng thái 'paid'.
+const SCHEMA_VERSION = 3;
 
 function pickGoal({ name, target, saved, deadline, optionId, startDate, cashflow }) {
   return {
@@ -38,6 +39,9 @@ function pickPlan(plan) {
     plannedItems: plan.plannedItems.map(({ id, name, amount, dueDate, status }) => (
       { id, name, amount, dueDate, status }
     )),
+    transactions: plan.transactions.map(({ id, type, name, amount, date, plannedItemId }) => (
+      { id, type, name, amount, date, plannedItemId }
+    )),
     goal: plan.goal ? pickGoal(plan.goal) : null,
   };
 }
@@ -54,8 +58,12 @@ function assertGoal(goal) {
 function readPlan(data, profileId, stageId) {
   if (data.profileId !== profileId || data.stageId !== stageId) throw new Error('Sai hồ sơ');
   if (data.schemaVersion !== 1 && data.plan.goal === undefined) throw new Error('Thiếu lộ trình');
-  // Bản lưu Chặng 1 chưa có lộ trình.
-  const plan = pickPlan(data.schemaVersion === 1 ? { ...data.plan, goal: null } : data.plan);
+  // Bản 1 chưa có lộ trình, bản 1 và 2 chưa có giao dịch.
+  const plan = pickPlan({
+    ...data.plan,
+    ...(data.schemaVersion === 1 && { goal: null }),
+    ...(data.schemaVersion < 3 && { transactions: [] }),
+  });
   if (plan.profileId !== profileId || plan.asOf !== stageId) throw new Error('Sai kế hoạch');
   if (!Number.isSafeInteger(plan.revision) || plan.revision < 1) throw new Error('Sai phiên bản');
   if (plan.plannedItems.some(({ name }) => typeof name !== 'string')) throw new Error('Sai tên khoản');
@@ -63,6 +71,7 @@ function readPlan(data, profileId, stageId) {
     throw new Error('Trùng khoản');
   }
   calculateBudget(plan);
+  assertLedger(plan);
   if (plan.goal) assertGoal(plan.goal);
   return plan;
 }
@@ -111,7 +120,7 @@ export function createPlanStorage({ profileId, stageId, getStorage = () => globa
           writable = false;
           return { status: 'unsupported' };
         }
-        if (data.schemaVersion !== 1 && data.schemaVersion !== SCHEMA_VERSION) throw new Error('Sai schemaVersion');
+        if (![1, 2, SCHEMA_VERSION].includes(data.schemaVersion)) throw new Error('Sai schemaVersion');
         return { status: 'loaded', plan: readPlan(data, profileId, stageId) };
       } catch {
         try {

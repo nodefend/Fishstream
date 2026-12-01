@@ -15,7 +15,7 @@ export function createSettings({ onPreview, onSave }) {
       el('p', { id: `settings-${name}-hint`, class: 'muted' }, hint), error);
     return { input, error, node };
   };
-  const balance = field('balance', 'Số dư khai báo (đ)', 'Không gồm tiền đã dành riêng cho mục tiêu.');
+  const balance = field('balance', 'Số dư khai báo (đ)', 'Số dư hiện tại, đã trừ các khoản đã ghi nhận thanh toán. Không gồm tiền đã dành riêng cho mục tiêu.');
   const reserve = field('reserve', 'Quỹ dự phòng muốn giữ (đ)',
     'Mức giữ lại trong số dư. Khác với dự phòng mỗi tháng dùng để lập lộ trình.');
   const perDay = el('p', { class: 'per-day', 'data-part': 'settings-per-day' });

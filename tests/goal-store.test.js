@@ -163,14 +163,15 @@ test('chốt lộ trình 8 tháng: số dư, dự phòng, dự kiến, số đã
   equal(storage.writes, 1);
 });
 
-test('bản lưu chỉ có đầu vào, không có giao dịch hay số dẫn xuất', () => {
+test('bản lưu chốt lộ trình chỉ có đầu vào, chưa có giao dịch', () => {
   const { store, storage } = setup();
   commitGoal(store);
   const data = saved(storage);
-  equal(data.schemaVersion, 2);
+  equal(data.schemaVersion, 3);
   deepEqual(Object.keys(data.plan).sort(), [
-    'asOf', 'balance', 'goal', 'periodEnd', 'plannedItems', 'profileId', 'reserve', 'revision',
+    'asOf', 'balance', 'goal', 'periodEnd', 'plannedItems', 'profileId', 'reserve', 'revision', 'transactions',
   ]);
+  deepEqual(data.plan.transactions, []);
   deepEqual(data.plan.goal, { ...createCarGoalTemplate(), optionId: 'cut-all', startDate: '2026-12-22' });
 });
 
@@ -314,7 +315,7 @@ test('bản lưu Chặng 1: chốt lộ trình, sửa khoản, thiết lập r�
   store.changePrice('1.200.000');
   equal(store.confirmCommit(store.requestCommit().confirmation).persisted, true);
   equal(store.saveSettings({ balanceText: '5.000.000', reserveText: '300.000' }).persisted, true);
-  equal(saved(storage).schemaVersion, 2);
+  equal(saved(storage).schemaVersion, 3);
   const state = open().getState();
   equal(state.budget.expected, 4_200_000);
   equal(state.plan.plannedItems.length, 3);

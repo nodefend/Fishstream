@@ -1,7 +1,7 @@
 /**
  * Kiểu dữ liệu dùng chung. Mọi số tiền là VND nguyên, mọi ngày là ISO YYYY-MM-DD.
  *
- * @typedef {'pending' | 'confirmed' | 'dismissed'} ItemStatus
+ * @typedef {'pending' | 'confirmed' | 'paid' | 'dismissed'} ItemStatus
  *
  * @typedef {Object} PlannedItem
  * @property {string} id
@@ -10,14 +10,24 @@
  * @property {string} dueDate
  * @property {ItemStatus} status
  *
+ * Giao dịch chi đã xảy ra, liên kết với khoản đã thanh toán đủ.
+ * @typedef {Object} Transaction
+ * @property {string} id
+ * @property {'expense'} type
+ * @property {string} name            Tên khoản lúc ghi nhận
+ * @property {number} amount
+ * @property {string} date
+ * @property {string} plannedItemId
+ *
  * @typedef {Object} Plan
  * @property {string} profileId
  * @property {number} revision
- * @property {number} balance       Số dư có sẵn (B)
+ * @property {number} balance       Số dư hiện tại (B), đã trừ mọi giao dịch trong transactions
  * @property {number} reserve       Dự phòng muốn giữ (R)
  * @property {string} asOf          Ngày bắt đầu tính, được tính vào D
  * @property {string} periodEnd     Ngày cuối kỳ, được tính vào D
  * @property {PlannedItem[]} plannedItems
+ * @property {Transaction[]} transactions  Theo thứ tự ghi
  * @property {Goal | null} [goal]   Lộ trình đã chốt
  *
  * @typedef {'ok' | 'short_reserve' | 'short_cost'} BudgetStatus

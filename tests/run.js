@@ -10,10 +10,12 @@ try {
   await import('./savings.test.js');
   await import('./store.test.js');
   await import('./item.test.js');
+  await import('./payment.test.js');
   await import('./goal-store.test.js');
   await import('./reload.test.js');
   await import('./ui.test.js');
   await import('./item-ui.test.js');
+  await import('./payment-ui.test.js');
   await import('./goal-ui.test.js');
   await import('./savings-ui.test.js');
   report.results = await runAll();

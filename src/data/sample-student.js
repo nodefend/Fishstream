@@ -17,6 +17,7 @@ export function createStudentPlan() {
       { id: 'rent', name: 'Tiền trọ', amount: 2_000_000, dueDate: '2026-12-25', status: 'confirmed' },
       { id: 'living', name: 'Tiền ăn và sinh hoạt', amount: 1_000_000, dueDate: '2026-12-31', status: 'confirmed' },
     ],
+    transactions: [],
     goal: null,
   };
 }

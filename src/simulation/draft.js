@@ -23,6 +23,7 @@ export function startEditItem(plan, itemId) {
   const item = plan.plannedItems.find(({ id }) => id === itemId);
   if (!item) throw new Error(`Không tìm thấy khoản ${itemId}`);
   if (item.status === 'dismissed') throw new Error(`Khoản ${itemId} đã bị bỏ, cần khôi phục trước`);
+  if (item.status === 'paid') throw new Error(`Khoản ${itemId} đã thanh toán, không sửa được`);
   return { baseRevision: plan.revision, version: 1, mode: 'edit', item: { ...item } };
 }
 
@@ -47,7 +48,9 @@ function withStatus(plan, itemId, status) {
 /** Bỏ khoản khỏi kế hoạch. Khoản vẫn nằm trong danh sách để khôi phục. @returns {Plan} */
 export function dismissItem(plan, itemId) {
   const item = plan.plannedItems.find(({ id }) => id === itemId);
-  if (!item || item.status === 'dismissed') throw new Error(`Không có khoản ${itemId} để bỏ`);
+  if (!item || item.status === 'dismissed' || item.status === 'paid') {
+    throw new Error(`Không có khoản ${itemId} để bỏ`);
+  }
   return withStatus(plan, itemId, 'dismissed');
 }
 

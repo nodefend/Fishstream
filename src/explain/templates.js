@@ -67,6 +67,26 @@ export function describeRestored({ name, persisted }) {
   return `Đã khôi phục ${name}.${persisted ? '' : ` ${NOT_SAVED}`}`;
 }
 
+/** Ngày ISO thành ngày/tháng/năm. */
+export function formatDate(iso) {
+  return iso.split('-').reverse().join('/');
+}
+
+export function describePaid({ name, amount, persisted }) {
+  return persisted
+    ? `Đã ghi nhận thanh toán ${name}: ${formatVnd(amount)}.`
+    : `Đã ghi nhận thanh toán ${name}: ${formatVnd(amount)} trong phiên này. ${NOT_SAVED}`;
+}
+
+/** Chưa ghi nhận được thanh toán. conflict đã có thông báo chung. */
+export function describePaymentRefused({ status, name, amount, balance }) {
+  if (status === 'insufficient_balance') {
+    return `Chưa ghi nhận ${name}: cần ${formatVnd(amount)} nhưng số dư trong app chỉ còn ${formatVnd(balance)}. `
+      + 'Nếu số dư chưa đúng, vào Thiết lập nhập số dư trước khi trả khoản này rồi ghi lại.';
+  }
+  return status === 'already_paid' ? 'Khoản này đã được ghi nhận thanh toán trước đó.' : '';
+}
+
 /** Thông báo cần hiện theo trạng thái store. action: 'reload' thì kèm nút tải bản mới. */
 export function describeNotices({ notice, source, trial, goalDraft }) {
   const messages = [];

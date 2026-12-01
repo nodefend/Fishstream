@@ -2,7 +2,7 @@
 import { daysRemaining, toUtcDay } from './dates.js';
 import { assertVnd } from './money.js';
 
-const STATUSES = new Set(['pending', 'confirmed', 'dismissed']);
+const STATUSES = new Set(['pending', 'confirmed', 'paid', 'dismissed']);
 
 /** @param {PlannedItem} item */
 function assertItem(item) {
@@ -35,7 +35,7 @@ function sumExpected(items, asOf, periodEnd) {
     }
     seen.set(item.id, item);
 
-    if (item.status === 'dismissed') continue;
+    if (item.status === 'dismissed' || item.status === 'paid') continue;
     const dueDay = toUtcDay(item.dueDate);
     // Chặng 3 sẽ tính phần còn phải trả của khoản quá hạn (docs/roadmap.md). Trước đó báo lỗi.
     if (dueDay < firstDay) throw new Error(`Khoản ${item.id} đã quá hạn, chưa được hỗ trợ`);

@@ -29,7 +29,9 @@ Lập từ code và test hiện có. "Đã có" nghĩa là đã triển khai và
 | 1.4 | Đã có mẫu câu. Câu không mang `planRevision`/`draftVersion`; hai số này nằm trong kết quả thử và cảnh báo |
 | 2.1, 2.2 | Đã có |
 | 2.3 | Một phần: số dư và dự phòng. Chưa có ưu tiên kỳ và nút xóa dữ liệu |
-| 3.1–3.3 | Chưa làm |
+| 3.1 | Một phần: ghi nhận trả đủ, chống ghi trùng. Chưa có trả một phần. Số dư lưu trực tiếp, không tính lại từ giao dịch |
+| 3.2 | Một phần: trang Lịch sử. Chưa có ghi khoản phát sinh và danh mục |
+| 3.3 | Chưa làm |
 | 4.1, 4.3 | Chưa làm |
 | 4.2 | Một phần nhỏ: xóa khoản và Hoàn tác. Chưa có khoản lặp, bằng chứng, Minh/Lan, làm quen |
 | 5.1–5.3, 6.1–6.3, 7.1, 8.1, ML.1–ML.3 | Chưa làm |

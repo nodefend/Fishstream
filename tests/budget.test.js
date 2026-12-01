@@ -83,7 +83,7 @@ test('từ chối tiền, trạng thái và id không hợp lệ', () => {
     throws(() => calculateBudget({ ...createStudentPlan(), balance: value }), /Số dư/);
     throws(() => calculateBudget({ ...createStudentPlan(), reserve: value }), /Dự phòng/);
   }
-  throws(() => expectedOf(item(1, { status: 'paid' })), /Trạng thái/);
+  throws(() => expectedOf(item(1, { status: 'unknown' })), /Trạng thái/);
   throws(() => expectedOf(item(1, { id: '' })), /phải có id/);
 });
 

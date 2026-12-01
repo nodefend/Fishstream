@@ -2,12 +2,14 @@ import { formatVnd } from '../core/money.js';
 import { describeBudget, formatPerDay } from '../explain/templates.js';
 import { el, setText } from './dom.js';
 
-export function createOverview({ sampleItemIds, onTry, onEdit, onRemove, onGoal }) {
+export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, onGoal }) {
   const period = el('p', { class: 'muted' });
   const balance = el('dd', { 'data-part': 'balance' });
   const expected = el('dd', { 'data-part': 'expected' });
   const reserve = el('dd', { 'data-part': 'reserve' });
   const items = el('ul', { class: 'items', 'data-part': 'items' });
+  const paidItems = el('ul', { class: 'items', 'data-part': 'paid-items' });
+  const paidGroup = el('div', {}, el('h3', {}, 'Đã thanh toán'), paidItems);
   const tryButton = el('button', {
     type: 'button', class: 'button primary', 'data-action': 'try', onclick: onTry,
   }, 'Thử khoản chi');
@@ -33,8 +35,16 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onRemove, onGoal 
       summaryCard('Dự phòng muốn giữ', reserve)),
     el('div', { class: 'columns' },
       el('section', { class: 'card', 'aria-label': 'Khoản sắp chi' },
-        el('h2', {}, 'Khoản sắp chi'), items, el('div', { class: 'actions' }, tryButton, goalButton)),
+        el('h2', {}, 'Khoản sắp chi'), items, paidGroup,
+        el('div', { class: 'actions' }, tryButton, goalButton)),
       result));
+
+  function paidRow({ id, name, amount }) {
+    return el('li', { 'data-item': id },
+      el('span', { class: 'item-name' }, name),
+      el('span', { class: 'item-amount' }, formatVnd(amount)),
+      el('span', { class: 'muted item-note' }, 'Đã thanh toán'));
+  }
 
   function itemRow(item) {
     const isSample = sampleItemIds.includes(item.id);
@@ -44,6 +54,11 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onRemove, onGoal 
       el('span', { class: 'item-amount' }, amount),
       el('span', { class: 'muted item-note' }, isSample ? 'Khoản đã khai báo' : 'Đã chốt, chưa trả tiền'),
       ...(isSample ? [] : [el('div', { class: 'item-actions' },
+        ...(item.status === 'confirmed' ? [el('button', {
+          type: 'button', class: 'button small', 'data-pay': item.id,
+          'aria-label': `Ghi nhận đã thanh toán ${item.name}, ${amount}`,
+          onclick: () => onPay(item),
+        }, 'Ghi nhận đã thanh toán')] : []),
         el('button', {
           type: 'button', class: 'button small', 'data-edit': item.id,
           'aria-label': `Sửa ${item.name}, hiện là ${amount}`,
@@ -68,6 +83,9 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onRemove, onGoal 
     focusRemove(itemId) {
       [...items.querySelectorAll('[data-remove]')].find((b) => b.dataset.remove === itemId)?.focus();
     },
+    focusPay(itemId) {
+      [...items.querySelectorAll('[data-pay]')].find((b) => b.dataset.pay === itemId)?.focus();
+    },
     render(state) {
       const { plan, budget } = state;
       setText(period, `Dữ liệu minh họa · Còn ${budget.days} ngày trong kỳ`);
@@ -76,7 +94,10 @@ export function createOverview({ sampleItemIds, onTry, onEdit, onRemove, onGoal 
       setText(expected, formatVnd(budget.expected));
       setText(reserve, formatVnd(budget.reserve));
       items.replaceChildren(...plan.plannedItems
-        .filter(({ status }) => status !== 'dismissed').map(itemRow));
+        .filter(({ status }) => status !== 'dismissed' && status !== 'paid').map(itemRow));
+      const paid = plan.plannedItems.filter(({ status }) => status === 'paid');
+      paidGroup.hidden = paid.length === 0;
+      paidItems.replaceChildren(...paid.map(paidRow));
 
       const text = describeBudget(budget);
       result.dataset.status = budget.status;

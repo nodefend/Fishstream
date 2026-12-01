@@ -1,11 +1,14 @@
 import { describeGoalCommitted, describeSettingsSaved } from '../explain/goal-templates.js';
-import { describeCommitted, describeRemoved, describeRestored } from '../explain/templates.js';
+import {
+  describeCommitted, describePaid, describePaymentRefused, describeRemoved, describeRestored,
+} from '../explain/templates.js';
 import { createCompare } from './compare.js';
 import { createConfirm } from './confirm.js';
 import { createGoalCompare, createGoalForm, createGoalPreview } from './goal-dialogs.js';
 import { createGoalPage } from './goal-page.js';
+import { createHistory } from './history.js';
+import { createItemConfirm } from './item-confirm.js';
 import { createOverview } from './overview.js';
-import { createRemoveConfirm } from './remove-confirm.js';
 import { createSavingsDialog } from './savings-dialog.js';
 import { createSettings } from './settings.js';
 import { createShell } from './shell.js';
@@ -88,6 +91,7 @@ export function mountApp(root, { store, sampleItemIds }) {
       editedItemId = itemId;
       openTrial(store.startEditTrial(itemId));
     },
+    onPay: (item) => payConfirm.open(item),
     onRemove: (item) => removeConfirm.open(item),
     onGoal() {
       if (store.getState().goal) openPage('goal');
@@ -95,7 +99,37 @@ export function mountApp(root, { store, sampleItemIds }) {
     },
   });
 
-  const removeConfirm = createRemoveConfirm({
+  const payConfirm = createItemConfirm({
+    id: 'pay',
+    title: 'Ghi nhận đã thanh toán?',
+    note: 'Chỉ ghi khi bạn đã trả đủ khoản này. Số dư thực tế sẽ giảm đúng số tiền trên. '
+      + 'App không chuyển tiền và chưa hoàn tác được lần ghi này.',
+    acceptLabel: 'Xác nhận đã thanh toán',
+    onAccept(itemId) {
+      const result = store.payItem(itemId);
+      if (result.status === 'committed') {
+        shell.showMessage(describePaid(result), {
+          id: 'view-history',
+          label: 'Xem lịch sử',
+          onClick() {
+            openPage('history');
+            history.focus();
+          },
+        });
+        shell.focusAction();
+      } else {
+        shell.showMessage(describePaymentRefused(result));
+        overview.focusPay(itemId);
+      }
+    },
+    onCancel: (itemId) => overview.focusPay(itemId),
+  });
+
+  const removeConfirm = createItemConfirm({
+    id: 'remove',
+    title: 'Xóa khoản muốn mua?',
+    note: 'Khoản này sẽ ra khỏi kế hoạch dự kiến. Số dư thực tế không đổi.',
+    acceptLabel: 'Xóa khoản này',
     onAccept(itemId) {
       const result = store.removeItem(itemId);
       if (result.status === 'committed') {
@@ -109,6 +143,8 @@ export function mountApp(root, { store, sampleItemIds }) {
     },
     onCancel: (itemId) => overview.focusRemove(itemId),
   });
+
+  const history = createHistory();
 
   const goalPage = createGoalPage({ onStart: startGoal });
 
@@ -126,6 +162,7 @@ export function mountApp(root, { store, sampleItemIds }) {
     pages: [
       { id: 'overview', label: 'Tổng quan', page: overview },
       { id: 'goal', label: 'Mục tiêu', page: goalPage },
+      { id: 'history', label: 'Lịch sử', page: history },
       { id: 'settings', label: 'Thiết lập', page: settings },
     ],
     onOpen: openPage,
@@ -207,12 +244,13 @@ export function mountApp(root, { store, sampleItemIds }) {
     shell.render(state);
     overview.render(state);
     goalPage.render(state);
+    history.render(state);
     if (state.trial) simulator.render(state);
     if (state.goalDraft) goalForm.render(state);
   }
 
   root.replaceChildren(
-    shell.node, simulator.node, compare.node, confirm.node, removeConfirm.node,
+    shell.node, simulator.node, compare.node, confirm.node, payConfirm.node, removeConfirm.node,
     goalForm.node, goalCompare.node, goalPreview.node, savings.node,
   );
   const unsubscribe = store.subscribe(render);

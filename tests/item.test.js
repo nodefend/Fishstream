@@ -422,7 +422,7 @@ test('cấu trúc lưu không đổi, không lưu dữ liệu hoàn tác', () =>
   const { store, storage } = setupThree();
   store.removeItem('item-2');
   const data = JSON.parse(storage.data.get(KEY));
-  equal(data.schemaVersion, 2);
+  equal(data.schemaVersion, 3);
   deepEqual(Object.keys(data).sort(), ['plan', 'profileId', 'schemaVersion', 'stageId']);
   equal(data.plan.plannedItems.find(({ id }) => id === 'item-2').status, 'dismissed');
   equal('removed' in data.plan, false);

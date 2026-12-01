@@ -1,5 +1,6 @@
 /** @import { Draft, GoalDraft, Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
+import { isPaid, payInFull } from '../core/ledger.js';
 import { parseVnd } from '../core/money.js';
 import { parseName } from '../core/name.js';
 import { compareSavings, parseRate } from '../core/savings.js';
@@ -189,6 +190,7 @@ export function createStore({
       if (hasDraft()) return { status: 'draft_in_progress' };
       const item = plan.plannedItems.find(({ id }) => id === itemId);
       if (!item || item.status === 'dismissed') return { status: 'item_unavailable' };
+      if (isPaid(plan, itemId)) return { status: 'already_paid' };
       draft = startEditItem(plan, itemId);
       priceError = null;
       nameError = parseName(item.name).error ?? null;
@@ -218,6 +220,7 @@ export function createStore({
       if (base.plannedItems.some(({ id }) => id === itemId)) return { status: 'item_protected' };
       const item = plan.plannedItems.find(({ id }) => id === itemId);
       if (!item || item.status === 'dismissed') return { status: 'item_unavailable' };
+      if (isPaid(plan, itemId)) return { status: 'already_paid' };
       const { name, status } = item;
       return persist(dismissItem(plan, itemId), { itemId, name }, { itemId, name, status });
     },
@@ -227,6 +230,21 @@ export function createStore({
       if (!removed) return { status: 'nothing_to_undo' };
       const { itemId, name, status } = removed;
       return persist(restoreItem(plan, itemId, status), { itemId, name });
+    },
+
+    /**
+     * Ghi nhận đã trả đủ khoản mua đã chốt, theo đúng số tiền đang lưu. Giao dịch, số dư và trạng thái
+     * khoản nằm trong cùng một lần lưu. Khoản đã thanh toán thì không ghi thêm.
+     */
+    payItem(itemId) {
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      if (base.plannedItems.some(({ id }) => id === itemId)) return { status: 'item_protected' };
+      if (isPaid(plan, itemId)) return { status: 'already_paid' };
+      const item = plan.plannedItems.find(({ id }) => id === itemId);
+      if (item?.status !== 'confirmed') return { status: 'item_unavailable' };
+      const { name, amount } = item;
+      if (amount > plan.balance) return { status: 'insufficient_balance', name, amount, balance: plan.balance };
+      return persist(payInFull(plan, itemId, createId()), { itemId, name, amount });
     },
 
     /** Bỏ nháp. Nếu nơi khác đã lưu bản mới hơn thì mở bản đã lưu. */
