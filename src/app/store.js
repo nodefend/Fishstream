@@ -1,7 +1,7 @@
 /** @import { Draft, GoalDraft, PaymentRequest, Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
 import { addDays, toUtcDay } from '../core/dates.js';
-import { addContribution, goalPurchases, trackGoal } from '../core/goal-progress.js';
+import { addContribution, goalPurchases, trackGoal, trackRoute } from '../core/goal-progress.js';
 import { addFoodExpense, addPayment, hasPayments, parsePayment, summarizePayments } from '../core/ledger.js';
 import {
   applyMenuProposal, foodExpenses, menuWithLedger, pickStoredMenu, planMenu, recordMeal, replanMenu, summarizeMenu,
@@ -13,7 +13,7 @@ import {
   applyDraft, dismissItem, evaluateDraft, restoreItem, setName, setPrice, startEditItem, startNewItem,
 } from '../simulation/draft.js';
 import {
-  applyGoal, canCommit, evaluateGoal, evaluateGoalDraft, setGoalField, startGoal,
+  applyGoal, canCommit, evaluateGoal, evaluateGoalDraft, parseGoal, setGoalField, startGoal,
 } from '../simulation/goal-draft.js';
 import { createPlanStorage } from '../storage/localStore.js';
 import { createSampleDishes } from '../data/sample-dishes.js';
@@ -85,6 +85,25 @@ export function createStore({
   /** Tiến độ thực tế và mốc dự kiến của lộ trình đã chốt, theo các khoản mua trong kế hoạch p. */
   const progressOf = (p) => (p.goal ? trackGoal(p.goal, { asOf: p.asOf, purchases: goalPurchases(p, baseIds) }) : null);
 
+  /**
+   * Kết quả của nháp lộ trình, so sánh từ tiến độ thực tế: dùng ngày bắt đầu và các lần ghi nhận của lộ trình
+   * đang có (mục tiêu mới thì bắt đầu từ asOf, chưa có lần ghi), cùng các khoản mua thêm của kế hoạch.
+   * Chỉ đọc. Khi chưa có lần ghi và khoản mua thêm, kết quả trùng evaluateGoalDraft.
+   */
+  function evaluateDraftRoute(d) {
+    const { errors, evaluation } = evaluateGoalDraft(d);
+    if (!evaluation) return { errors, evaluation };
+    const startDate = plan.goal?.startDate ?? plan.asOf;
+    const { result, progress, basis } = trackRoute({
+      ...parseGoal(d).values, cashflow: d.cashflow, startDate, contributions: plan.goal?.contributions ?? [],
+    }, { asOf: plan.asOf, purchases: goalPurchases(plan, baseIds, startDate) });
+    const selected = result.options.find(({ id }) => id === d.optionId) ?? null;
+    return {
+      errors,
+      evaluation: { result, selected, milestones: selected ? progress[selected.id].milestones : [], progress, basis },
+    };
+  }
+
   function getState() {
     const menu = currentMenu();
     return structuredClone({
@@ -110,7 +129,7 @@ export function createStore({
       },
       // Kết quả của lộ trình đã chốt, luôn tính lại từ dữ liệu trong plan.goal.
       goal: plan.goal ? { ...evaluateGoal(plan.goal), progress: progressOf(plan) } : null,
-      goalDraft: goalDraft && { draft: goalDraft, ...evaluateGoalDraft(goalDraft) },
+      goalDraft: goalDraft && { draft: goalDraft, ...evaluateDraftRoute(goalDraft) },
     });
   }
 
@@ -489,7 +508,8 @@ export function createStore({
     /** Chọn phương án để xem trước. Chưa lưu. */
     selectGoalOption(optionId) {
       if (!goalDraft) return { status: 'no_draft' };
-      const { evaluation } = evaluateGoalDraft(goalDraft);
+      // Xét theo tiến độ thực tế: đã đủ tiền nhờ các lần ghi nhận thì không chốt lại được.
+      const { evaluation } = evaluateDraftRoute(goalDraft);
       if (!evaluation) return { status: 'invalid_goal' };
       const option = evaluation.result.options.find(({ id }) => id === optionId);
       if (!option || !canCommit(option)) return { status: 'option_unavailable' };
@@ -497,12 +517,16 @@ export function createStore({
       return done('selected');
     },
 
-    /** So sánh gửi tiết kiệm cho một phương án của nháp. Chỉ đọc, không báo listener. */
+    /**
+     * So sánh gửi tiết kiệm cho một phương án của nháp, tính từ bây giờ: số đã dành thực tế và số tháng chưa
+     * ghi nhận còn lại đến hạn. Lộ trình chưa có lần ghi nhận thì trùng số trong biểu mẫu. Chỉ đọc.
+     */
     compareSavings(optionId, rateText) {
       if (!goalDraft) return { status: 'no_draft' };
-      const { evaluation } = evaluateGoalDraft(goalDraft);
+      const { evaluation } = evaluateDraftRoute(goalDraft);
       if (!evaluation) return { status: 'invalid_goal' };
-      const { target, saved, deadline, options } = evaluation.result;
+      const { target, saved, monthsLeft, options } = evaluation.result;
+      const deadline = monthsLeft === null || monthsLeft === 0 ? null : monthsLeft;
       const option = options.find(({ id }) => id === optionId);
       if (!option) return { status: 'option_unavailable' };
       const rate = parseRate(rateText);

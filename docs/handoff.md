@@ -4,10 +4,11 @@
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
-## 02/12/2026 · Mục 3.3: Tiết kiệm thực tế (chưa commit)
+## 02/12/2026 · Mục 3.3: Tiết kiệm thực tế
 
 Nhánh `feature/savings-progress` tạo từ `677fffb79d8d1c0eb67457012995fb2a8832b029`
-(`feature/salary-delay-simulation`). Trước khi sửa, bản này chạy 762 test, 0 sai.
+(`feature/salary-delay-simulation`). Trước khi sửa, bản này chạy 762 test, 0 sai. Phần ghi nhận và tiến độ đã vào
+commit `f587341` (đã push). Phần so sánh khi chốt lại lộ trình (quy tắc 9) **chưa commit**.
 
 ### Cách hiểu đặc tả
 
@@ -50,8 +51,27 @@ Nếu nhóm muốn có luồng chuyển tiền, cần chốt thêm cách tính, 
    sao. Tháng đó đã ghi nhận thì nói rõ khoản thử không đổi mốc. Thử, hủy, chốt khoản mua **không đổi số đã dành
    thực tế**.
 9. **Chốt lại lộ trình** giữ nguyên `startDate` và các lần ghi. Chốt chỉ đổi phần dự kiến, không thêm, không bớt
-   tiền thực góp. Ô "Đã dành" trong biểu mẫu lộ trình vẫn là số khi lập lộ trình; so sánh phương án trong biểu mẫu
-   chưa tính các lần ghi (xem phần chưa làm).
+   tiền thực góp. Ô "Đã dành" trong biểu mẫu vẫn là số khi lập lộ trình.
+
+   **So sánh khi chốt lại** (`trackRoute` trong `src/core/goal-progress.js`, gọi từ `evaluateDraftRoute` của store):
+   - Mỗi phương án chạy lại `trackGoal` với các lần ghi, ngày bắt đầu và các khoản mua thêm hiện có. Tháng đã ghi
+     dùng số thực góp; các tháng còn lại dùng mức dành của chính phương án đó.
+   - Kết quả có cùng dạng với `calculateGoal`, nên biểu mẫu, hộp so sánh, hộp xem trước và nút "Xem kế hoạch N
+     tháng" dùng chung. Khi chưa có lần ghi và khoản mua thêm, kết quả trùng `calculateGoal` (có test so từng trường).
+   - Thông tin hiển thị:
+     - Tóm tắt của biểu mẫu nêu số đã dành thực tế và mức cần dành cho **các tháng còn lại** đến hạn. Ví dụ "Để đủ
+       trong hạn 8 tháng, 7 tháng còn lại cần dành 3.114.286 đ/tháng".
+     - Hộp so sánh và xem trước có câu căn cứ ("Tính từ ngày bắt đầu lộ trình …").
+     - Mốc xem trước ghi rõ tháng thực tế hay dự kiến.
+   - Cách tính các ô số:
+     - "Thiếu khi đến hạn" là mục tiêu trừ lũy kế cuối tháng hạn.
+     - "Cần dành thêm mỗi tháng" chia phần thiếu đó cho số tháng chưa ghi còn lại.
+     - "Tháng cuối chỉ cần" là phần còn thiếu ở tháng đạt.
+   - Chọn phương án xét theo kết quả này: đã đủ tiền nhờ các lần ghi thì không chọn được.
+   - **So sánh khi gửi tiết kiệm** mở từ hộp so sánh dùng số đã dành thực tế và số tháng chưa ghi còn lại đến hạn.
+     Chữ "Hạn mong muốn N tháng" trong hộp đó vì vậy tính từ bây giờ.
+   - Trang Mục tiêu nói mốc đạt so với khi **"tháng nào cũng dành đủ"** mức của phương án, thay cho "lộ trình đã
+     chốt". Lý do: sau khi chốt lại, phương án vẫn báo tháng 9, còn mốc tính từ số khi lập lộ trình là tháng 8.
 10. **Bản lưu:**
     - Có ít nhất một lần ghi thì ghi `schemaVersion: 6`, để app bản 5 không đọc rồi lưu đè làm mất các lần ghi.
     - Chưa có lần ghi thì vẫn ghi 4 hoặc 5 như cũ.
@@ -77,21 +97,38 @@ Mua xe 30.000.000 đ, đã dành 6.000.000 đ, phương án giảm tổng 1.000.
 
 Ở mọi bước: số dư 4.000.000 đ, không có giao dịch, đúng một lần ghi.
 
+**Mở lại biểu mẫu sau khi ghi 2.200.000 đ** (vẫn có khoản mua 800.000 đ tháng 1):
+
+| Phương án | Dành mỗi tháng | Đủ tiền | Thiếu khi đến hạn 8 tháng | Cần thêm mỗi tháng (7 tháng còn lại) |
+|---|---:|---|---:|---:|
+| Giữ mức chi hiện tại | 2.000.000 đ | Tháng 12, muộn 4 | 7.800.000 đ | 1.114.286 đ |
+| Giảm 400.000 đ ăn ngoài | 2.400.000 đ | Tháng 11, muộn 3 | 5.000.000 đ | 714.286 đ |
+| **Giảm tổng 1.000.000 đ (đang dùng)** | 3.000.000 đ | **Tháng 9, muộn 1** | 800.000 đ | 114.286 đ |
+
+Tóm tắt: đã dành thực tế 8.200.000 đ, còn cần 21.800.000 đ, 7 tháng còn lại cần 3.114.286 đ/tháng. Xem trước, Quay
+lại, Hủy, Escape hay chốt lại đều không tạo lần ghi mới; chốt lại chỉ thêm một lần lưu lộ trình.
+
 ### Kết quả kiểm thử
 
-- `python -B tools/run_tests.py`: **805 test, 805 đạt, 0 sai**. So với 762, có 43 test mới trong
-  `tests/goal-progress.test.js`; sửa 2 test so `state.goal` (xem trên) và 3 test dùng schema 6 làm "bản mới hơn",
-  nay là 7.
-- Chèn 24 lỗi vào các quy tắc mới: test bắt được 23. Lỗi còn lại là bỏ dòng `request = null` trong hộp ghi nhận;
-  store vẫn chặn ghi trùng theo mã nên không có kết quả sai thấy được.
-- **Trên web, kiểm tra tự động** bằng chuột và phím trên app thật (Edge 158, Chrome 158): **34/34** mỗi trình duyệt.
+- `python -B tools/run_tests.py`: **816 test, 816 đạt, 0 sai** (`f587341` chạy 805).
+  - Ở `f587341`: so với 762, có 43 test mới trong `tests/goal-progress.test.js`; sửa 2 test so `state.goal` (xem
+    trên) và 3 test dùng schema 6 làm "bản mới hơn", nay là 7.
+  - Phần so sánh khi chốt lại thêm 11 test, gồm 5 test so `trackRoute` với `calculateGoal`.
+- Chèn lỗi vào các quy tắc mới:
+  - Ghi nhận và tiến độ: 24 lỗi, bắt được 23. Lỗi còn lại là bỏ dòng `request = null` trong hộp ghi nhận; store vẫn
+    chặn ghi trùng theo mã nên không có kết quả sai thấy được.
+  - So sánh khi chốt lại: 13 lỗi, bắt được cả 13.
+- **Trên web, kiểm tra tự động** bằng chuột và phím trên app thật (Edge 158, Chrome 158): **40/40** mỗi trình duyệt.
   Các bước:
   1. Chốt lộ trình.
   2. Thử rồi chốt khoản mua 800.000 đ.
   3. Ghi nhận rồi Hủy, ghi nhận rồi Escape.
   4. Ghi nhận 2.200.000 đ, bấm đúp Xác nhận.
   5. Tải lại.
-  6. Chốt lại lộ trình.
+  6. Mở lại biểu mẫu:
+     - Tóm tắt, ba thẻ phương án, câu căn cứ và mốc xem trước đúng như bảng trên.
+     - Quay lại, Hủy và Escape: bản lưu không đổi.
+     - Chốt lại lộ trình.
   7. Thử khoản 500.000 đ rồi hủy.
 
   Kiểm thêm: rộng 360 và 320 px không cuộn ngang; Console không lỗi; không gọi ra ngoài.
@@ -103,7 +140,8 @@ Mua xe 30.000.000 đ, đã dành 6.000.000 đ, phương án giảm tổng 1.000.
 - Ngày demo cố định ở 22/12/2026 nên trên web chỉ ghi được cho tháng 1. Tháng sau và tháng bị bỏ lỡ chỉ có test
   bộ tính.
 - Chưa sửa hoặc xóa được lần ghi nhận; chưa có luồng chuyển tiền từ số dư vào mục tiêu.
-- So sánh phương án trong biểu mẫu "Thử lộ trình khác" chưa tính các lần ghi; trang Mục tiêu thì có.
+- Ô "Đã dành" trong biểu mẫu vẫn sửa được. Sửa ô này là sửa số khi lập lộ trình; các lần ghi cộng thêm vào đó.
+- Hộp gửi tiết kiệm chỉ ghi "Hạn mong muốn N tháng", chưa nói rõ N là số tháng còn lại tính từ bây giờ.
 - Khoản mua giảm phần dành theo đúng giá, chưa xét khoản đó có thay một khoản tùy chọn đã khai báo hay không.
 
 ## 02/12/2026 · Chặng 4: Mô phỏng lương về trễ

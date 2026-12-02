@@ -1,7 +1,7 @@
 import { createStore } from '../src/app/store.js';
 import { calculateGoal } from '../src/core/goal.js';
 import {
-  addContribution, assertContributions, goalPurchases, periodOf, trackGoal,
+  addContribution, assertContributions, goalPurchases, periodOf, trackGoal, trackRoute,
 } from '../src/core/goal-progress.js';
 import { createCarGoalTemplate } from '../src/data/sample-car-goal.js';
 import { createStudentPlan } from '../src/data/sample-student.js';
@@ -342,7 +342,7 @@ async function setupGoal(app) {
 
 uiTest('ghi nhận: trang Mục tiêu cho thấy khoản mua làm mốc sang tháng 9, ghi 2.200.000 đ một lần, mở lại vẫn đúng', async (app) => {
   await setupGoal(app);
-  has(app.main('goal-reach'), 'tháng 9, muộn 1 tháng so với lộ trình đã chốt (tháng 8)');
+  has(app.main('goal-reach'), 'tháng 9, muộn 1 tháng so với khi tháng nào cũng dành đủ 3.000.000 đ/tháng (tháng 8)');
   has(app.main('goal-current'), 'Tháng 1: dự kiến dành 2.200.000 đ (3.000.000 đ trừ khoản mua 800.000 đ');
   equal(app.main('goal-saved'), '6.000.000 đ');
 
@@ -408,4 +408,140 @@ uiTest('ghi nhận: bảng thử khoản chi nêu ảnh hưởng lên mục tiê
   await app.click('try');
   await app.type('800.000');
   has(app.$('[data-part="goal-impact"]').textContent, 'tháng 1 đã ghi nhận 3.000.000 đ tiền đã dành, nên khoản này không đổi mốc dự kiến (tháng 8)');
+});
+
+// So sánh khi chốt lại lộ trình: mỗi phương án tính từ các lần ghi nhận và ngày bắt đầu hiện tại
+
+const routeOf = (goal, purchases = []) => trackRoute(goal, { asOf: START, purchases });
+const optionRow = (result, id) => {
+  const option = result.options.find((item) => item.id === id);
+  return ['periods', 'status', 'latePeriods', 'lastAmount', 'shortAtDeadline', 'shortPerPeriod'].map((key) => option[key]);
+};
+
+for (const [label, change] of [
+  ['hạn 8 tháng', {}],
+  ['chưa đặt hạn', { deadline: null }],
+  ['hạn 12 tháng', { deadline: 12 }],
+  ['đã đủ tiền khi lập', { saved: 30_000_000 }],
+  ['mức dành 0 đ', { cashflow: { ...createCarGoalTemplate().cashflow, income: 9_000_000 } }],
+]) {
+  test(`so sánh lộ trình: chưa có lần ghi và khoản mua thêm thì trùng calculateGoal (${label})`, () => {
+    const goal = { ...carGoal(), ...change };
+    const { result } = routeOf(goal);
+    const base = calculateGoal(goal);
+    deepEqual(result.options, base.options);
+    deepEqual([result.saved, result.remaining, result.required, result.extraNeeded, result.currentPerPeriod],
+      [base.saved, base.remaining, base.required, base.extraNeeded, base.currentPerPeriod]);
+  });
+}
+
+test('so sánh lộ trình: đã ghi 2.200.000 đ tháng 1: giảm tổng 9 tháng, giảm ăn ngoài 11, giữ mức chi 12', () => {
+  const contributions = [{ id: 'c1', amount: 2_200_000, date: START }];
+  for (const purchases of [[], purchase800]) {
+    const { result, progress, basis } = routeOf(carGoal({ contributions }), purchases);
+    deepEqual([result.saved, result.remaining, result.contributed, result.monthsLeft, result.required, result.extraNeeded],
+      [8_200_000, 21_800_000, 2_200_000, 7, 3_114_286, 1_114_286]);
+    deepEqual(optionRow(result, 'cut-all'), [9, 'late', 1, 800_000, 800_000, 114_286]);
+    deepEqual(optionRow(result, 'cut-dining'), [11, 'late', 3, 200_000, 5_000_000, 714_286]);
+    deepEqual(optionRow(result, 'keep'), [12, 'late', 4, 1_800_000, 7_800_000, 1_114_286]);
+    // Mỗi phương án dùng chung tháng 1 thực tế, rồi mức của chính nó.
+    deepEqual(Object.values(progress).map((p) => [at(p, 1).kind, at(p, 1).amount, at(p, 2).amount]),
+      [['actual', 2_200_000, 2_000_000], ['actual', 2_200_000, 2_400_000], ['actual', 2_200_000, 3_000_000]]);
+    deepEqual([basis.startDate, basis.contributed, basis.saved, basis.fixedPeriods], [START, 2_200_000, 8_200_000, 1]);
+  }
+});
+
+test('so sánh lộ trình: chưa ghi, có khoản mua 800.000 đ tháng 1: giảm tổng 9 tháng, cần 3.100.000 đ/tháng', () => {
+  const { result } = routeOf(carGoal(), purchase800);
+  deepEqual([result.saved, result.remaining, result.monthsLeft, result.required], [6_000_000, 24_000_000, 8, 3_100_000]);
+  deepEqual(optionRow(result, 'cut-all'), [9, 'late', 1, 800_000, 800_000, 100_000]);
+  deepEqual(optionRow(result, 'keep').slice(0, 2), [13, 'late']);
+  deepEqual(optionRow(result, 'cut-dining').slice(0, 2), [11, 'late']);
+});
+
+test('so sánh lộ trình: các lần ghi đã đủ tiền thì mọi phương án là đã đủ, không chốt lại được', () => {
+  const { result } = routeOf(carGoal({ contributions: [{ id: 'c', amount: 24_000_000, date: START }] }));
+  deepEqual(result.options.map(({ status }) => status), ['reached', 'reached', 'reached']);
+  equal(result.remaining, 0);
+});
+
+function contributedStore() {
+  const ctx = setup();
+  commitGoal(ctx.store);
+  buy(ctx.store, '800.000');
+  ctx.store.recordContribution(ctx.store.startContribution().request, '2.200.000');
+  return ctx;
+}
+
+test('chốt lại lộ trình: biểu mẫu so sánh từ các lần ghi; phương án đang dùng vẫn đạt tháng 9', () => {
+  const { store, storage, open } = contributedStore();
+  const before = structuredClone(store.getState().plan.goal);
+  const writes = storage.writes;
+  store.startGoalDraft();
+  const { evaluation } = store.getState().goalDraft;
+  deepEqual(evaluation.result.options.map(({ id, periods }) => [id, periods]),
+    [['keep', 12], ['cut-dining', 11], ['cut-all', 9]]);
+  deepEqual([evaluation.result.saved, evaluation.result.remaining], [8_200_000, 21_800_000]);
+  equal(store.selectGoalOption('cut-all').status, 'selected');
+  deepEqual(store.getState().goalDraft.evaluation.milestones.map(({ period, kind, amount }) => [period, kind, amount]),
+    [[1, 'actual', 8_200_000], [8, 'expected', 29_200_000], [9, 'expected', 30_000_000]]);
+  // Gửi tiết kiệm cũng tính từ bây giờ: đã dành thực tế, 7 tháng còn lại đến hạn.
+  const { comparison } = store.compareSavings('cut-all', '6');
+  deepEqual([comparison.saved, comparison.deadline, comparison.contribution], [8_200_000, 7, 3_000_000]);
+  // Xem trước rồi hủy: không ghi gì.
+  store.cancelGoal();
+  deepEqual([store.getState().plan.goal, storage.writes], [before, writes]);
+  // Chốt lại: không tạo lần ghi mới, vẫn 8.200.000 đ, đạt tháng 9.
+  store.startGoalDraft();
+  store.selectGoalOption('cut-all');
+  equal(store.commitGoal().status, 'committed');
+  for (const state of [store.getState(), open().getState()]) {
+    deepEqual(state.plan.goal.contributions, before.contributions);
+    deepEqual([state.goal.progress.saved, state.goal.progress.reachedPeriod], [8_200_000, 9]);
+  }
+});
+
+test('chốt lại lộ trình: đã đủ tiền nhờ các lần ghi thì không chọn được phương án', () => {
+  const { store } = setup();
+  commitGoal(store);
+  store.recordContribution(store.startContribution().request, '24.000.000');
+  store.startGoalDraft();
+  equal(store.selectGoalOption('cut-all').status, 'option_unavailable');
+  equal(store.getState().goalDraft.evaluation.result.remaining, 0);
+});
+
+uiTest('chốt lại lộ trình: biểu mẫu, so sánh, xem trước dùng số thực tế; hủy hay chốt lại không tạo lần ghi mới', async (app) => {
+  await setupGoal(app);
+  await contribute(app, '2.200.000');
+  const contributions = JSON.stringify(app.state().plan.goal.contributions);
+  const writes = app.storage.writes;
+
+  await app.click('goal');
+  const summary = app.$('[data-part="goal-summary"]').textContent;
+  for (const part of ['Đã dành thực tế 8.200.000 đ (6.000.000 đ khi lập lộ trình, 2.200.000 đ đã ghi nhận)',
+    'Còn cần tích lũy 21.800.000 đ', 'Để đủ trong hạn 8 tháng, 7 tháng còn lại cần dành 3.114.286 đ/tháng']) has(summary, part);
+  await app.click('simulate');
+  has(app.$('dialog[open] [data-part="goal-basis"]').textContent, 'Đã dành thực tế 8.200.000 đ');
+  const cutAll = app.$('[data-option="cut-all"]').textContent;
+  for (const part of ['Đủ tiền sau 9 tháng · Muộn 1 tháng', 'Đến hạn 8 tháng còn thiếu 800.000 đ', 'Xem kế hoạch 9 tháng']) {
+    has(cutAll, part);
+  }
+  await app.select('cut-all');
+  const preview = app.$('[data-part="goal-preview-milestones"]').textContent;
+  for (const part of ['Tháng 1: 8.200.000 đ (thực tế)', 'Tháng 8: 29.200.000 đ (dự kiến)', 'Tháng 9: 30.000.000 đ, đủ tiền']) {
+    has(preview, part);
+  }
+  // Quay lại, rồi hủy biểu mẫu: không ghi gì.
+  await app.click('goal-preview-back');
+  await app.click('goal-back');
+  await app.click('goal-cancel');
+  equal(app.storage.writes, writes);
+  equal(app.main('goal-saved'), '8.200.000 đ');
+
+  // Chốt lại: một lần lưu lộ trình, các lần ghi giữ nguyên.
+  await app.commitGoal('cut-all');
+  equal(app.storage.writes, writes + 1);
+  equal(JSON.stringify(app.state().plan.goal.contributions), contributions);
+  equal(app.main('goal-saved'), '8.200.000 đ');
+  has(app.main('goal-reach'), 'Dự kiến đủ tiền ở tháng 9');
 });

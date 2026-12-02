@@ -42,11 +42,11 @@ export function assertContributions(goal) {
  * đã nằm trong chi thiết yếu của lộ trình) không tính. Khoản đã trả vẫn tính đúng một lần theo giá.
  * @param {Plan} plan @param {Set<string>} baseIds
  */
-export function goalPurchases(plan, baseIds) {
-  if (!plan.goal) return [];
+export function goalPurchases(plan, baseIds, startDate = plan.goal?.startDate) {
+  if (!startDate) return [];
   return plan.plannedItems
     .filter(({ id, status }) => status !== 'dismissed' && !baseIds.has(id))
-    .map(({ id, name, amount, dueDate }) => ({ id, name, amount, period: periodOf(plan.goal.startDate, dueDate) }));
+    .map(({ id, name, amount, dueDate }) => ({ id, name, amount, period: periodOf(startDate, dueDate) }));
 }
 
 const sumBy = (list, key) => {
@@ -122,6 +122,90 @@ export function trackGoal(goal, { asOf, purchases = [] }) {
     periods,
     contributions: contributions.map(({ id, amount, date, period }) => ({ id, amount, date, period })),
     milestones: progressMilestones(goal, periods, reachedPeriod),
+  };
+}
+
+/** Chia lấy phần nguyên, làm tròn lên, luôn ở số nguyên. */
+function divideUp(amount, by) {
+  const rest = amount % by;
+  return (amount - rest) / by + (rest > 0 ? 1 : 0);
+}
+
+/** Lũy kế cuối tháng n theo tiến độ; sau tháng cuối đã tính thì giữ số cuối. */
+function totalAt(progress, n) {
+  if (n <= 0) return progress.initial;
+  return progress.periods[n - 1]?.total ?? progress.periods.at(-1)?.total ?? progress.initial;
+}
+
+/** Phương án tính lại theo tiến độ: cùng các trường như GoalOption của calculateGoal. */
+function adjustOption(option, progress, deadline, monthsLeft) {
+  if (progress.remaining === 0) {
+    return {
+      ...option, periods: progress.reachedPeriod, status: 'reached', latePeriods: 0, lastAmount: 0,
+      shortPerPeriod: deadline === null ? null : 0, shortAtDeadline: deadline === null ? null : 0,
+    };
+  }
+  const periods = progress.reachedPeriod;
+  let status = 'unreachable';
+  if (periods !== null) {
+    if (deadline === null) status = 'no_deadline';
+    else status = periods <= deadline ? 'on_time' : 'late';
+  }
+  const shortAtDeadline = deadline === null ? null : Math.max(0, progress.target - totalAt(progress, deadline));
+  return {
+    ...option,
+    periods,
+    status,
+    latePeriods: status === 'late' ? periods - deadline : 0,
+    lastAmount: periods > 0 ? progress.target - totalAt(progress, periods - 1) : 0,
+    shortAtDeadline,
+    // Phần thiếu khi đến hạn chia đều cho các tháng chưa ghi nhận còn lại trước hạn.
+    shortPerPeriod: deadline === null ? null : (monthsLeft > 0 ? divideUp(shortAtDeadline, monthsLeft) : shortAtDeadline),
+  };
+}
+
+/**
+ * So sánh các phương án của một lộ trình từ tiến độ thực tế: mỗi phương án dùng các lần ghi nhận đã có, cùng
+ * ngày bắt đầu và cùng các khoản mua thêm, rồi dùng mức dự kiến của chính nó cho các tháng còn lại.
+ * result có cùng dạng với calculateGoal; khi chưa có lần ghi nhận và khoản mua thêm, kết quả trùng calculateGoal.
+ *
+ * @param {Goal} goal  Đầu vào của lộ trình, optionId không cần
+ * @param {{asOf: string, purchases?: {amount: number, period: number}[]}} context
+ */
+export function trackRoute(goal, { asOf, purchases = [] }) {
+  const base = calculateGoal(goal);
+  const progress = Object.fromEntries(base.options.map(({ id }) => (
+    [id, trackGoal({ ...goal, optionId: id }, { asOf, purchases })])));
+  const first = progress[base.options[0].id];
+  // Các tháng đã có số (đã ghi nhận hoặc đã qua) giống nhau ở mọi phương án.
+  const fixed = first.periods.reduce((last, { period, kind }) => (kind === 'expected' ? last : period), 0);
+  const { deadline } = goal;
+  const monthsLeft = deadline === null ? null : Math.max(0, deadline - fixed);
+  const ahead = purchases
+    .filter(({ period }) => period > fixed && (deadline === null || period <= deadline))
+    .reduce((total, { amount }) => total + amount, 0);
+  let required = null;
+  if (deadline !== null && monthsLeft > 0) required = first.remaining === 0 ? 0 : divideUp(first.remaining + ahead, monthsLeft);
+  return {
+    result: {
+      ...base,
+      saved: first.saved,
+      remaining: first.remaining,
+      contributed: first.contributed,
+      monthsLeft,
+      required,
+      extraNeeded: required === null ? null : Math.max(0, required - base.currentPerPeriod),
+      options: base.options.map((option) => adjustOption(option, progress[option.id], deadline, monthsLeft)),
+    },
+    progress,
+    basis: {
+      startDate: goal.startDate,
+      initial: goal.saved,
+      contributed: first.contributed,
+      saved: first.saved,
+      fixedPeriods: fixed,
+      purchases: purchases.reduce((total, { amount }) => total + amount, 0),
+    },
   };
 }
 

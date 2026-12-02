@@ -1,4 +1,5 @@
 import { formatVnd } from '../core/money.js';
+import { formatDate } from './templates.js';
 
 // Mẫu câu cho lộ trình và thiết lập, điền số do bộ tính trả về. Không tính thêm số tiền nào ở đây.
 
@@ -26,9 +27,17 @@ export const GOAL_ERRORS = {
 /** Câu tóm tắt dưới biểu mẫu mục tiêu. @param {import('../core/types.js').GoalResult} result */
 export function describeGoal(result) {
   if (result.remaining === 0) return 'Mục tiêu đã đủ tiền, không cần lập lộ trình.';
-  const lines = [`Còn cần tích lũy ${formatVnd(result.remaining)}.`];
+  const lines = [];
+  // Lộ trình đã có lần ghi nhận: nêu số đã dành thực tế, mức cần dành chỉ tính cho các tháng còn lại.
+  if (result.contributed > 0) {
+    lines.push(`Đã dành thực tế ${formatVnd(result.saved)} (${formatVnd(result.saved - result.contributed)} `
+      + `khi lập lộ trình, ${formatVnd(result.contributed)} đã ghi nhận).`);
+  }
+  lines.push(`Còn cần tích lũy ${formatVnd(result.remaining)}.`);
   if (result.required !== null) {
-    lines.push(`Để đủ trong ${result.deadline} tháng cần dành ${perMonth(result.required)}.`);
+    lines.push(result.monthsLeft === undefined || result.monthsLeft === result.deadline
+      ? `Để đủ trong ${result.deadline} tháng cần dành ${perMonth(result.required)}.`
+      : `Để đủ trong hạn ${result.deadline} tháng, ${result.monthsLeft} tháng còn lại cần dành ${perMonth(result.required)}.`);
   }
   lines.push(`Mức chi hiện tại cho phép dành ${perMonth(result.currentPerPeriod)}.`);
   if (result.extraNeeded !== null) {
@@ -94,14 +103,33 @@ export function describeProgressMilestone({ period, kind, amount, reached }) {
 }
 
 /** Mốc đạt dự kiến so với lộ trình đã chốt. @param {import('../core/types.js').GoalProgress} progress */
-export function describeReach({ reachedPeriod, plannedPeriods, delay }) {
+export function describeReach({ reachedPeriod, plannedPeriods, delay, perPeriod }) {
   if (reachedPeriod === 0) return 'Đã đủ tiền';
   if (reachedPeriod === null) return 'Chưa thể đủ tiền với mức dành hiện tại';
   const base = `Dự kiến đủ tiền ở tháng ${reachedPeriod}`;
-  if (delay === null || delay === 0) return `${base}, đúng như lộ trình đã chốt`;
+  // Mốc so sánh: từ số đã dành khi lập lộ trình, tháng nào cũng dành đủ mức của phương án, không mua thêm.
+  const full = `khi tháng nào cũng dành đủ ${perMonth(perPeriod)}`;
+  if (delay === null || delay === 0) return `${base}, đúng như ${full}`;
   return delay > 0
-    ? `${base}, muộn ${delay} tháng so với lộ trình đã chốt (tháng ${plannedPeriods})`
-    : `${base}, sớm ${-delay} tháng so với lộ trình đã chốt (tháng ${plannedPeriods})`;
+    ? `${base}, muộn ${delay} tháng so với ${full} (tháng ${plannedPeriods})`
+    : `${base}, sớm ${-delay} tháng so với ${full} (tháng ${plannedPeriods})`;
+}
+
+/**
+ * Căn cứ của phần so sánh lộ trình khi đã có lần ghi nhận hoặc khoản mua thêm. Rỗng khi tính như lộ trình mới.
+ * @param {{startDate: string, initial: number, contributed: number, saved: number, purchases: number}} basis
+ */
+export function describeBasis({ startDate, initial, contributed, saved, purchases }) {
+  if (contributed === 0 && purchases === 0) return '';
+  const parts = [`Tính từ ngày bắt đầu lộ trình ${formatDate(startDate)}.`];
+  if (contributed > 0) {
+    parts.push(`Đã dành thực tế ${formatVnd(saved)} (${formatVnd(initial)} khi lập lộ trình, `
+      + `${formatVnd(contributed)} đã ghi nhận); tháng đã ghi nhận dùng số thực góp.`);
+  }
+  parts.push(purchases > 0
+    ? `Các tháng còn lại dùng mức dành của từng phương án, trừ khoản mua thêm ${formatVnd(purchases)} trong tháng đến hạn.`
+    : 'Các tháng còn lại dùng mức dành của từng phương án.');
+  return parts.join(' ');
 }
 
 /** Phần dành của kỳ hiện tại: đã ghi nhận, hoặc dự kiến sau khi trừ khoản mua trong kỳ. */

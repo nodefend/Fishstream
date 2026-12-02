@@ -9,6 +9,7 @@ Hiện có, chạy với dữ liệu minh họa:
 - **Chi ăn uống và Thực đơn:** từ Lịch sử, ghi tên, ngày và số tiền đã chi. Thực đơn lấy số đã chi trong kỳ từ sổ giao dịch, giữ nguyên bữa đã ăn và cho xem trước đề xuất xếp lại trước khi áp dụng.
 - **Khoản quá hạn:** khoản chưa trả mang nhãn “Quá hạn, chưa trả tiền”. Phần còn phải trả vẫn được tính trong tổng phải trả.
 - **Mục tiêu:** tạo mục tiêu, so sánh các lộ trình, xem trước, chốt.
+- **Tiết kiệm thực tế:** ở trang Mục tiêu, ghi nhận số tiền bạn đã để riêng cho mục tiêu (xem trước rồi xác nhận). Trang hiện tổng đã dành, số còn thiếu và tháng dự kiến đủ tiền. Tháng đã ghi nhận dùng số thực góp; các tháng khác dùng mức dành của phương án, trừ khoản mua thêm trong tháng đó. Tiền đã để riêng nằm ngoài số dư nên số dư không đổi; app không chuyển tiền. Khi thử lộ trình khác, mỗi phương án được so sánh từ số đã dành thực tế và ngày bắt đầu hiện tại. Chốt lại lộ trình hay thử khoản chi không tự thêm tiền đã dành.
 - **So sánh khi gửi tiết kiệm:** xem một lộ trình khi không tính lãi, lãi đơn và lãi kép, theo lãi suất giả định tự nhập. Chỉ để xem, không lưu.
 - **Thiết lập:** số dư khai báo và quỹ dự phòng muốn giữ.
 
@@ -47,7 +48,7 @@ Lệnh này tự mở trình duyệt Chromium tương thích ở chế độ ẩ
 
 ## Dữ liệu
 
-Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Ứng dụng đọc bản lưu phiên bản 1–5. Bản lưu có chi ăn uống hoặc thực đơn dùng phiên bản 5. Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
+Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Ứng dụng đọc bản lưu phiên bản 1–6. Bản lưu có chi ăn uống hoặc thực đơn dùng phiên bản 5; bản lưu có tiền đã dành được ghi nhận cho mục tiêu dùng phiên bản 6. Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
 
 ## Thư mục
 

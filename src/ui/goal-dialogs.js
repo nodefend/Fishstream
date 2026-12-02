@@ -1,7 +1,7 @@
 import { formatVnd } from '../core/money.js';
 import {
-  CONTRIBUTION_NOTE, describeAdjustment, describeDifference, describeGoal, describeMilestone,
-  describeOption, GOAL_ERRORS, optionTitle,
+  CONTRIBUTION_NOTE, describeAdjustment, describeBasis, describeDifference, describeGoal, describeMilestone,
+  describeOption, describeProgressMilestone, GOAL_ERRORS, optionTitle,
 } from '../explain/goal-templates.js';
 import { dialogEl, el, renderNotices, setText } from './dom.js';
 
@@ -85,11 +85,12 @@ export function createGoalForm({ onChange, onSimulate, onClose, onReload }) {
 export function createGoalCompare({ onSelect, onSavings, onClose }) {
   const subtitle = el('p', { class: 'muted' });
   const summary = el('p', { class: 'strong' });
+  const basis = el('p', { 'data-part': 'goal-basis' });
   const cards = el('div', { class: 'stack', 'data-part': 'goal-cards' });
   const node = el('dialog', { class: 'panel', 'aria-labelledby': 'goal-compare-title', onclose: onClose },
     el('header', { class: 'panel-head' },
       el('h2', { id: 'goal-compare-title', ...FOCUS_AT_TOP }, 'So sánh lộ trình'), subtitle),
-    summary, cards,
+    summary, basis, cards,
     el('p', { class: 'muted' }, 'Thời gian dự kiến theo số tiền thực sự để dành mỗi tháng.'),
     el('div', { class: 'actions' }, el('button', {
       type: 'button', class: 'button', 'data-action': 'goal-back',
@@ -123,9 +124,12 @@ export function createGoalCompare({ onSelect, onSavings, onClose }) {
 
   return {
     node,
-    open({ result }) {
+    open({ result, basis: route }) {
       setText(subtitle, `Cùng một mục tiêu ${formatVnd(result.target)}`);
       setText(summary, describeGoal(result));
+      const text = route ? describeBasis(route) : '';
+      basis.hidden = !text;
+      setText(basis, text);
       cards.replaceChildren(...result.options.map((option) => card(option, result)));
       node.showModal();
     },
@@ -151,15 +155,17 @@ export function createGoalPreview({ onCommit, onClose }) {
 
   return {
     node,
-    open({ draft, evaluation: { result, selected, milestones } }) {
+    open({ draft, evaluation: { result, selected, milestones, basis } }) {
       const text = describeOption(selected, result);
+      const basisText = basis ? describeBasis(basis) : '';
       setText(title, draft.texts.name.trim());
       body.replaceChildren(
         el('section', { class: 'card stack' },
           el('p', { class: 'strong' }, `Dành ${text.saving}`),
           el('p', {}, text.time),
           ...(text.gap ? [el('p', {}, text.gap)] : []),
-          el('p', { 'data-part': 'goal-difference' }, describeDifference(selected, result))),
+          el('p', { 'data-part': 'goal-difference' }, describeDifference(selected, result)),
+          ...(basisText ? [el('p', { 'data-part': 'goal-basis' }, basisText)] : [])),
         el('section', { class: 'card stack' },
           el('h3', {}, 'Khoản cần điều chỉnh mỗi tháng'),
           selected.adjustments.length === 0
@@ -167,7 +173,8 @@ export function createGoalPreview({ onCommit, onClose }) {
             : el('ul', {}, ...selected.adjustments.map((item) => el('li', {}, describeAdjustment(item))))),
         el('section', { class: 'card stack' },
           el('h3', {}, 'Mốc dự kiến'),
-          el('ul', {}, ...milestones.map((milestone) => el('li', {}, describeMilestone(milestone))))),
+          el('ul', { 'data-part': 'goal-preview-milestones' }, ...milestones.map((milestone) => el('li', {},
+            milestone.kind ? describeProgressMilestone(milestone) : describeMilestone(milestone))))),
         el('p', {}, 'Chốt chỉ lưu lộ trình dự kiến. Số dư và số đã dành thực tế không đổi.'),
         el('p', { class: 'muted' }, CONTRIBUTION_NOTE),
       );
