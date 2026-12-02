@@ -7,6 +7,52 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
+## 03/12/2026 · Mục 4.2: Hồ sơ Minh, Lan và làm quen
+
+Nhánh `feature/demo-profiles-onboarding` tách từ
+`c9da6c21be6b4c69b05425aec804474fc2b138f0`, commit Khẩu phần vừa ngân sách trên
+`feature/affordable-meal-catalog`. SHA trong yêu cầu thiếu đoạn `804`.
+
+- Hồ sơ mới trả lời bốn câu một chạm, có thể quay lại sửa đáp án, rồi chọn Minh hoặc Lan.
+  Câu cuối chọn cách giải thích ngân sách ngắn gọn hoặc từng bước. Câu hỏi trực tiếp về cách
+  tính vẫn hiện các bước. Các câu trả lời là sở thích giao tiếp của phiên chọn hồ sơ.
+- Minh dùng số dư mẫu **10.800.000 đ**, Lan **4.500.000 đ**. Kỳ mẫu của cả hai là
+  **01–31/12/2026**. Thu nhập **12.000.000 đ/tháng** của Minh là số tham khảo.
+  Với số dư tự nhập, chi phí dự kiến vẫn là dữ liệu mẫu. Tổng quan, Lịch sử và các trang
+  khác đều có nhãn hồ sơ và **Dữ liệu mẫu**. Lịch sử mẫu của mỗi hồ sơ chỉ phục vụ
+  nhận diện và giải thích khoản lặp. Sổ giao dịch mới bắt đầu trống.
+- **Thiết lập → Đổi hồ sơ**. Hồ sơ đã có bản lưu mở lại kế hoạch đang dùng và giữ
+  số dư đã lưu. `fishstream:active-demo:v1` lưu hồ sơ chọn gần nhất, mốc và bốn câu
+  trả lời. Bản lưu kế hoạch, giao dịch, thực đơn và phản hồi khoản lặp dùng khóa
+  `fishstream:v1:<hồ sơ>:<mốc>`. Khi trình duyệt chặn ghi, app báo chỉ giữ trong phiên
+  và giữ riêng dữ liệu từng hồ sơ khi đổi qua lại.
+- **Mở demo 4.000.000 đ** ở đầu làm quen hoặc bước chọn hồ sơ để chạy lại ca cũ.
+  Demo giữ mốc **22/12/2026** và khóa cũ. Nếu trình duyệt đã có bản lưu demo cũ
+  và chưa chọn hồ sơ mới, app mở lại kế hoạch đó.
+
+### Chạy lại trên web
+
+1. Chạy `python -B tools/serve.py`, mở app bằng hồ sơ thử mới. Trả lời hai câu,
+   bấm **Quay lại**, sửa câu 2 rồi trả lời đủ bốn câu. Chọn **Minh**. Thử ô trống,
+   số âm, số lẻ, ký tự và **1.000.000.001 đ**. App báo lỗi và chưa ghi bản lưu.
+   Nhập **0**; sau tải lại vẫn thấy **0 đ**.
+2. Trong **Thiết lập**, lưu **9.000.000 đ**. Ở Tổng quan, bỏ khoản **Chợ cuối tuần**
+   đến hạn **07/12**. Lập thực đơn 3 ngày, hai bữa mỗi ngày, từ **01/12**, rồi ghi
+   một khoản chi ăn uống **100.000 đ** ở Lịch sử. Minh còn **8.900.000 đ**.
+3. Đổi sang Lan, dùng số dư mẫu **4.500.000 đ** và tải lại. Lan giữ số dư mẫu, sổ
+   trống, chưa lập thực đơn và khoản Chợ cuối tuần của Lan vẫn là đề xuất **155.000 đ**.
+   Đổi lại Minh bằng **Mở kế hoạch**. Số dư **8.900.000 đ**, một giao dịch, sáu bữa và
+   phản hồi **Đã bỏ** của Minh đều khôi phục. Hai bản lưu giữ nguyên khi chuyển hồ sơ.
+
+### Kết quả kiểm thử
+
+- `python -B tools/run_tests.py` đạt **914/914**, gồm 5 test mới cho làm quen và hồ sơ.
+- **Chromium headless** đã chạy đủ ba bước, kiểm sở thích trả lời ngắn và cách tính
+  theo yêu cầu, mở lại demo **4.000.000 đ** sau tải lại và kiểm form ở **320/360 px**.
+- **Hồi quy trên web** FS-05 bỏ, tải lại, khôi phục giữ đúng dự kiến, số dư và Lịch sử.
+  Đổi món Hủy giữ bản lưu, Áp dụng rồi tải lại chỉ đổi bữa đã chọn. Đề xuất cũ vẫn bị
+  chặn khi tab khác bỏ một khoản lặp. Chưa kiểm tay hoặc trên thiết bị thật.
+
 ## 03/12/2026 · Chặng 5: Đổi món cho một bữa (FS-07)
 
 Nhánh `feature/swap-single-meal` tạo từ `667b8f81b59a971d52b67a9e0066a17a2f397927`.

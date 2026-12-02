@@ -31,7 +31,7 @@ import { createSimulator } from './simulator.js';
 import { createTrial7Page } from './trial7-page.js';
 
 /** Nối màn hình với store. Trả hàm gỡ app. */
-export function mountApp(root, { store, sampleItemIds }) {
+export function mountApp(root, { store, sampleItemIds, profileName, profileSessionOnly, communication, onSwitchProfile }) {
   /** Các giá đã chọn đem so sánh trong lần thử này, kèm kết quả store trả về. */
   let compared = [];
   let editedItemId = null;
@@ -421,6 +421,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   });
 
   const settings = createSettings({
+    onSwitchProfile,
     onPreview: (texts) => store.previewSettings(texts),
     onSave(texts) {
       dropClosedDrafts();
@@ -432,6 +433,8 @@ export function mountApp(root, { store, sampleItemIds }) {
   });
 
   const shell = createShell({
+    profileName,
+    profileSessionOnly,
     pages: [
       { id: 'overview', label: 'Tổng quan', page: overview },
       { id: 'goal', label: 'Mục tiêu', page: goalPage },
@@ -543,6 +546,7 @@ export function mountApp(root, { store, sampleItemIds }) {
 
   // Trợ lý mở trang hoặc xem trước; ghi dữ liệu vẫn qua các bước xác nhận hiện có.
   const chatbox = createChatbox({
+    communication,
     getTrial7: () => trial7Page.getSubmission(),
     onAction(action) {
       chatbox.close();

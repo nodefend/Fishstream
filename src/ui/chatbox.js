@@ -6,7 +6,7 @@ const GREETING = 'Chào bạn! Tôi là trợ lý Fishstream. Tôi giải thích
   + 'Bạn có thể hỏi mức chi mỗi ngày, thử một khoản mua, xem lộ trình mục tiêu hoặc xếp lại bữa theo ngân sách 7 ngày.';
 
 /** Hội thoại chỉ giữ trong bộ nhớ của lần mount app này. */
-export function createChatbox({ onAction, getTrial7 }) {
+export function createChatbox({ onAction, getTrial7, communication }) {
   let state = null;
   let chipSignature = '';
 
@@ -96,7 +96,7 @@ export function createChatbox({ onAction, getTrial7 }) {
   function submit(text) {
     const question = text.trim().slice(0, 240);
     if (!question || !state) return;
-    const answer = answerUserQuery(question, state, { trial7: getTrial7() });
+    const answer = answerUserQuery(question, state, { trial7: getTrial7(), communication });
     const response = bubble('assistant', answer.text);
     if (answer.metrics) {
       const description = describeBudget(answer.metrics);

@@ -4,7 +4,7 @@ import { describeBudget, formatPerDay } from '../explain/templates.js';
 import { el, setText } from './dom.js';
 
 /** Trang Thiết lập: số dư khai báo và dự phòng giữ lại. onPreview chỉ đọc, onSave mới lưu. */
-export function createSettings({ onPreview, onSave }) {
+export function createSettings({ onPreview, onSave, onSwitchProfile }) {
   const field = (name, label, hint) => {
     const input = el('input', {
       id: `settings-${name}`, type: 'text', inputmode: 'numeric', autocomplete: 'off',
@@ -29,6 +29,9 @@ export function createSettings({ onPreview, onSave }) {
 
   const node = el('section', { class: 'page' },
     el('h1', {}, 'Thiết lập'),
+    ...(onSwitchProfile ? [el('div', {}, el('button', {
+      type: 'button', class: 'button', 'data-action': 'switch-profile', onclick: onSwitchProfile,
+    }, 'Đổi hồ sơ'))] : []),
     el('form', { class: 'card stack', onsubmit: (event) => { event.preventDefault(); onSave(texts()); } },
       balance.node, reserve.node, result, el('div', {}, save)));
 

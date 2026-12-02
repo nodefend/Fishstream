@@ -364,7 +364,7 @@ function mealReplanAnswer(scope, menu, trial7) {
  * chọn một trong nhiều mức giá.
  * metrics giữ số nguyên từ bộ tính; mọi số tiền trong text dùng formatVnd.
  */
-export function answerUserQuery(question, state, { trial7 = null } = {}) {
+export function answerUserQuery(question, state, { trial7 = null, communication = 'detailed' } = {}) {
   const reply = (intent, result) => ({ intent, ...result, suggestions: suggestions(state) });
   // Xét mục đích của cả câu trước mọi từ khóa: lời trích trong ngoặc ("đề bài có câu ‘mua 3 quyển vở hết 45k’")
   // không phải khoản của người dùng, nên tên, giá và từ khóa chỉ đọc từ phần còn lại.
@@ -495,7 +495,7 @@ export function answerUserQuery(question, state, { trial7 = null } = {}) {
     if (amount.error === 'unclear') return reply('budget', { text: amount.message, error: amount.error });
     const b = state.budget;
     const answer = budgetAnswer(b);
-    const steps = [
+    const steps = communication === 'brief' && !/cach tinh|tung buoc/.test(query) ? [] : [
       `Số dư thực tế: ${formatVnd(b.balance)}`,
       `Trừ dự kiến trong kỳ: ${formatVnd(b.expected)}`,
       `Còn trước dự phòng: ${formatVnd(b.beforeReserve)}`,
@@ -505,7 +505,7 @@ export function answerUserQuery(question, state, { trial7 = null } = {}) {
       `Mức mỗi ngày, làm tròn xuống, thấp nhất ${formatVnd(0)}: ${formatPerDay(b.perDay)}`,
     ];
     return reply('budget', {
-      ...answer, text: `${answer.text}\n${steps.join('\n')}`,
+      ...answer, text: [answer.text, ...steps].join('\n'),
       action: { type: 'NAVIGATE', page: 'overview', label: 'Về trang Tổng quan' },
     });
   }

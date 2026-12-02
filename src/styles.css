@@ -24,11 +24,17 @@ h3 { font-size: 1rem; }
 /* Khung: máy tính có menu trái, điện thoại một cột */
 .shell { display: grid; grid-template: auto 1fr / 220px minmax(0, 1fr); min-height: 100vh; }
 .brand { grid-column: 1 / -1; padding: 14px 24px; background: var(--plum-soft); color: var(--plum); font-weight: 700; }
+.brand-profile { display: inline-block; margin-inline-start: 14px; color: var(--muted); font-size: .875rem; font-weight: 600; }
 .menu { display: grid; gap: 6px; align-content: start; padding: 24px 16px; background: #fff; border-right: 1px solid var(--line); }
 .menu-item { padding: 10px 14px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
 .menu-item[aria-current] { background: var(--plum-soft); color: var(--plum); font-weight: 700; }
 main { display: grid; gap: 20px; align-content: start; max-width: 1120px; padding: 28px 32px; }
 .page, .tool-page { display: grid; gap: 20px; }
+.onboarding { width: min(100%, 680px); margin: auto; }
+.onboarding .card { padding: clamp(18px, 4vw, 32px); }
+.onboarding-choices { display: grid; gap: 10px; }
+.onboarding-choices .button { display: grid; gap: 3px; text-align: start; }
+.onboarding-choices [aria-pressed="true"] { border-color: var(--plum); background: var(--plum-soft); }
 .strong { font-weight: 700; }
 .card ul:not(.items) { padding-left: 1.2em; }
 .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
