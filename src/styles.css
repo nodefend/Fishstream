@@ -106,6 +106,7 @@ fieldset.choice legend { margin-bottom: 8px; color: var(--muted); }
 .review { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0; }
 .review dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .menu-meals li > .button { grid-column: 1 / -1; justify-self: start; margin-top: 5px; }
+.menu-meals .item-actions { justify-content: flex-start; margin-top: 5px; }
 [data-action="menu-replan"] { margin-top: 14px; }
 [data-part="menu-error"]:empty { display: none; }
 .tools-nav { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -283,7 +283,20 @@ export function mountApp(root, { store, sampleItemIds }) {
       }
       return result;
     },
+    onSwap(mealId) {
+      dropClosedDrafts();
+      const result = store.previewMealSwap(mealId);
+      if (!result.meal) {
+        menuPage.showError(result);
+        return;
+      }
+      menuPreviewSource = 'swap';
+      swapMealId = mealId;
+      menuPreview.openSwap(result);
+    },
   });
+  /** Bữa đang mở hộp Đổi món, để trả tiêu điểm khi hộp đóng. */
+  let swapMealId = null;
   const trial7Page = createTrial7Page({
     getPlan: () => store.getState().plan,
     onPreview(input) {
@@ -328,7 +341,8 @@ export function mountApp(root, { store, sampleItemIds }) {
     onApply() {
       const result = store.applyMenuReplan();
       if (result.status === 'committed') {
-        shell.showMessage(result.persisted ? 'Đã lưu thực đơn mới.' : 'Thực đơn mới chỉ giữ trong phiên này.');
+        const done = menuPreviewSource === 'swap' ? 'Đã đổi món cho bữa đã chọn.' : 'Đã lưu thực đơn mới.';
+        shell.showMessage(result.persisted ? done : `${done} Dữ liệu chỉ giữ trong phiên này.`);
       } else if (menuPreviewSource === 'trial7') {
         trial7Page.showReplanError(result.status === 'conflict'
           ? 'Dữ liệu đã đổi ở tab khác. Tải bản mới rồi tính lại đề xuất.'
@@ -336,7 +350,9 @@ export function mountApp(root, { store, sampleItemIds }) {
       } else if (result.status !== 'conflict') menuPage.showError(result);
     },
     onClose() {
+      if (menuPreviewSource === 'swap') menuPage.focusSwap(swapMealId);
       menuPreviewSource = null;
+      swapMealId = null;
       store.cancelMenuReplan();
     },
   });

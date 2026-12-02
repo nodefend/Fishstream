@@ -12,10 +12,12 @@ function showResult(result) {
   if (result.status === 'invalid_menu') return 'Kiểm tra ngày bắt đầu, số ngày và chọn ít nhất một bữa.';
   if (result.status === 'no_dish') return 'Danh mục chưa có món phù hợp cho các bữa đã chọn.';
   if (result.status === 'stale_proposal') return 'Kế hoạch đã thay đổi. Hãy xem đề xuất mới.';
+  if (result.status === 'draft_in_progress') return 'Hãy đóng bản nháp đang mở rồi thử lại.';
+  if (result.status === 'meal_not_found') return 'Không còn bữa này trong thực đơn. Hãy tải lại.';
   return 'Chưa thể cập nhật thực đơn.';
 }
 
-export function createMenuPage({ onCreate, onFoodEntry, onPreview }) {
+export function createMenuPage({ onCreate, onFoodEntry, onPreview, onSwap = () => {} }) {
   const budget = el('input', { id: 'menu-budget', inputmode: 'numeric', value: '3.000.000' });
   const start = el('input', { id: 'menu-start', type: 'date' });
   const days = el('input', { id: 'menu-days', type: 'number', min: 1, max: MAX_MENU_DAYS, value: 30 });
@@ -88,14 +90,25 @@ export function createMenuPage({ onCreate, onFoodEntry, onPreview }) {
       list.replaceChildren(...menu.meals.map((meal) => el('li', { 'data-meal-id': meal.id },
         el('span', { class: 'entry-name' }, `${formatDate(meal.date)} · ${MEAL_LABELS[meal.slot]} · ${meal.name}`),
         el('span', { class: 'item-amount' }, formatVnd(meal.actualCost ?? meal.cost)),
+        // Chỉ bữa chưa thực hiện mới có Đổi món và Ghi bữa đã ăn.
         meal.status === 'planned'
-          ? el('button', {
-            type: 'button', class: 'button small', 'data-action': 'meal-eaten',
-            'aria-label': `Ghi bữa đã ăn: ${meal.name}, ${MEAL_LABELS[meal.slot]}, ${formatDate(meal.date)}`,
-            onclick: () => onFoodEntry(meal.id),
-          }, 'Ghi bữa đã ăn')
+          ? el('div', { class: 'item-actions' },
+            el('button', {
+              type: 'button', class: 'button small', 'data-action': 'meal-swap', 'data-meal-swap': meal.id,
+              'aria-label': `Đổi món: ${meal.name}, ${MEAL_LABELS[meal.slot]}, ${formatDate(meal.date)}`,
+              onclick: (event) => { if (event.detail <= 1) onSwap(meal.id); },
+            }, 'Đổi món'),
+            el('button', {
+              type: 'button', class: 'button small', 'data-action': 'meal-eaten',
+              'aria-label': `Ghi bữa đã ăn: ${meal.name}, ${MEAL_LABELS[meal.slot]}, ${formatDate(meal.date)}`,
+              onclick: () => onFoodEntry(meal.id),
+            }, 'Ghi bữa đã ăn'))
           : el('span', { class: 'muted' }, meal.status === 'eaten' ? 'Đã ăn' : 'Đã bỏ'),
       )));
+    },
+    focusSwap(mealId) {
+      const button = [...list.querySelectorAll('[data-meal-swap]')].find((b) => b.dataset.mealSwap === mealId);
+      (button ?? replan).focus();
     },
   };
 }
@@ -114,10 +127,26 @@ export function createMenuPreview({ onApply, onClose }) {
       onApply();
     },
   }, 'Áp dụng');
+  const title = el('h2', { id: 'menu-preview-title' }, 'Đề xuất xếp lại thực đơn');
   const node = dialogEl({ class: 'panel', 'aria-labelledby': 'menu-preview-title', onclose: onClose },
-    el('header', { class: 'panel-head' }, el('h2', { id: 'menu-preview-title' }, 'Đề xuất xếp lại thực đơn')),
+    el('header', { class: 'panel-head' }, title),
     summary, changes,
     el('div', { class: 'actions' }, cancel, apply));
+
+  /** Lý do không có phương án đổi riêng một bữa. */
+  function describeSwap({ status, shortage, others }) {
+    if (status === 'needs_other_changes') {
+      return `Không có phương án đổi riêng bữa này trong ngân sách còn lại: muốn đổi, Fishstream phải đổi thêm ${others} bữa khác. `
+        + 'Giữ món hiện tại, hoặc dùng Xem đề xuất xếp lại để xếp lại các bữa chưa thực hiện.';
+    }
+    if (status === 'over_budget') {
+      return `Không có món thay thế vừa ngân sách: phương án rẻ nhất cho các bữa chưa thực hiện vẫn thiếu ${formatVnd(shortage)}.`;
+    }
+    if (status === 'no_dish') return 'Danh mục chưa có món khác phù hợp với bữa này và các món cần tránh.';
+    if (status === 'unknown_terms') return 'Hãy kiểm tra lại sở thích hoặc món cần tránh trong Thực đơn.';
+    if (status === 'meal_locked') return 'Bữa này đã ăn hoặc đã bỏ nên không đổi món được.';
+    return 'Chưa thể đổi món cho bữa này.';
+  }
 
   function show(rows, scoped = false) {
     apply.hidden = scoped && rows.length === 0;
@@ -182,7 +211,26 @@ export function createMenuPreview({ onApply, onClose }) {
 
   return {
     node,
+    /** Đổi món cho một bữa: chỉ đọc số do store trả về. Không có phương án thì ẩn Áp dụng. */
+    openSwap(result) {
+      setText(title, 'Đổi món cho một bữa');
+      const { meal, proposal } = result;
+      const when = `${formatDate(meal.date)} · ${MEAL_LABELS[meal.slot]}`;
+      const change = proposal?.changes[0];
+      summary.replaceChildren(el('div', { class: 'stack' },
+        el('p', { 'data-part': 'swap-meal' }, `Bữa: ${when}`),
+        ...(change ? [
+          el('p', { 'data-part': 'swap-before' }, `Món cũ: ${change.before.name} · ${formatVnd(change.before.cost)}`),
+          el('p', { 'data-part': 'swap-after' }, `Món thay thế: ${change.after.name} · ${formatVnd(change.after.cost)}`),
+          el('p', { 'data-part': 'swap-difference' }, `Chênh lệch: ${change.difference > 0 ? '+' : ''}${formatVnd(change.difference)}`),
+          el('p', { 'data-part': 'swap-total' }, `Tổng dự kiến cả kỳ: ${formatVnd(proposal.totalBefore)} → ${formatVnd(proposal.totalAfter)}`
+            + ` · ngân sách ${formatVnd(proposal.spent + proposal.committed + proposal.remaining)}`),
+          el('p', { class: 'muted' }, 'Chỉ đổi bữa này. Các bữa khác, Lịch sử và số dư giữ nguyên.'),
+        ] : [el('p', { class: 'strong', 'data-part': 'swap-reason' }, describeSwap(result))])));
+      show(change ? [change] : [], true);
+    },
     open(proposal) {
+      setText(title, 'Đề xuất xếp lại thực đơn');
       summary.replaceChildren(
         el('p', {}, `Đã chi ${formatVnd(proposal.spent)} · Còn lại ${formatVnd(proposal.remaining)}`),
         el('p', {}, `Chi phí các bữa chưa thực hiện: ${formatVnd(proposal.plannedBefore)} → ${formatVnd(proposal.plannedAfter)}`),
@@ -192,6 +240,7 @@ export function createMenuPreview({ onApply, onClose }) {
       show(proposal.changes);
     },
     openTrial7(result) {
+      setText(title, 'Đề xuất xếp lại thực đơn');
       const { details, proposal } = result;
       const reason = describeTrial7(result);
       summary.replaceChildren(el('div', { class: 'stack' },

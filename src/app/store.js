@@ -10,7 +10,7 @@ import {
 } from '../core/ledger.js';
 import {
   applyMenuProposal, foodExpenses, menuWithLedger, pickStoredMenu, planMenu, recordMeal, reopenMeal, replanMenu,
-  summarizeMenu,
+  summarizeMenu, swapMeal,
 } from '../core/menu.js';
 import { parseVnd } from '../core/money.js';
 import { parseName } from '../core/name.js';
@@ -441,6 +441,35 @@ export function createStore({
         menuPreview = { revision: plan.revision, proposal: result.proposal, scope };
       }
       return structuredClone(result);
+    },
+
+    /**
+     * Đề xuất đổi món cho đúng một bữa chưa thực hiện. Chỉ đọc; Áp dụng đi qua applyMenuReplan như đề xuất xếp lại.
+     * Bộ tính giữ món các bữa khác; nếu không vừa ngân sách nó phải xếp lại cả kỳ, khi đó trả needs_other_changes
+     * thay vì đề xuất. Đề xuất mang scope chỉ gồm bữa đã chọn, nên áp dụng không đổi được bữa nào khác.
+     */
+    previewMealSwap(mealId) {
+      menuPreview = null;
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      const menu = currentMenu();
+      if (!menu) return { status: 'no_menu' };
+      const meal = menu.meals.find(({ id }) => id === mealId);
+      if (!meal) return { status: 'meal_not_found' };
+      const shown = { id: meal.id, date: meal.date, slot: meal.slot, name: meal.name, cost: meal.cost };
+      if (meal.status !== 'planned') return { status: 'meal_locked', meal: shown };
+      const result = swapMeal(menu, dishes, { mealId });
+      if (result.status !== 'proposed') return structuredClone({ ...result, meal: shown });
+      const { changes } = result.proposal;
+      const own = changes.find((change) => change.mealId === mealId);
+      if (!own || changes.length > 1) {
+        return { status: 'needs_other_changes', meal: shown, others: changes.filter((change) => change.mealId !== mealId).length };
+      }
+      menuPreview = {
+        revision: plan.revision,
+        proposal: result.proposal,
+        scope: { mealIds: new Set([mealId]), limit: own.after.cost },
+      };
+      return structuredClone({ status: 'proposed', proposal: result.proposal, meal: shown });
     },
 
     cancelMenuReplan() { menuPreview = null; },
