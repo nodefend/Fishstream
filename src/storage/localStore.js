@@ -2,12 +2,14 @@
 import { calculateBudget } from '../core/budget.js';
 import { toUtcDay } from '../core/dates.js';
 import { assertLedger } from '../core/ledger.js';
+import { assertStoredMenu, pickStoredMenu } from '../core/menu.js';
 import { canCommit, evaluateGoal } from '../simulation/goal-draft.js';
 
 // 1: Chặng 1, chưa có lộ trình. 2: thêm plan.goal. 3: thêm plan.transactions và trạng thái 'paid'.
 // 4: một khoản có thể có nhiều giao dịch. Cùng các trường với bản 3, nhưng app bản 3 coi khoản trả một phần
 // là dữ liệu hỏng, nên phải tăng số để app đó không đọc và không ghi đè.
-const SCHEMA_VERSION = 4;
+// 5: giao dịch Ăn uống độc lập và thực đơn. Bản chỉ có dữ liệu cũ tiếp tục ghi theo bản 4.
+const SCHEMA_VERSION = 5;
 
 function pickGoal({ name, target, saved, deadline, optionId, startDate, cashflow }) {
   return {
@@ -41,10 +43,12 @@ function pickPlan(plan) {
     plannedItems: plan.plannedItems.map(({ id, name, amount, dueDate, status }) => (
       { id, name, amount, dueDate, status }
     )),
-    transactions: plan.transactions.map(({ id, type, name, amount, date, plannedItemId }) => (
-      { id, type, name, amount, date, plannedItemId }
+    transactions: plan.transactions.map(({ id, type, name, amount, date, plannedItemId, category, mealId }) => (
+      { id, type, name, amount, date, ...(plannedItemId !== undefined && { plannedItemId }),
+        ...(category !== undefined && { category }), ...(mealId !== undefined && { mealId }) }
     )),
     goal: plan.goal ? pickGoal(plan.goal) : null,
+    ...(plan.menu && { menu: pickStoredMenu(plan.menu) }),
   };
 }
 
@@ -74,6 +78,7 @@ function readPlan(data, profileId, stageId) {
   }
   calculateBudget(plan);
   assertLedger(plan);
+  assertStoredMenu(plan.menu, plan.transactions);
   if (plan.goal) assertGoal(plan.goal);
   return plan;
 }
@@ -122,7 +127,7 @@ export function createPlanStorage({ profileId, stageId, getStorage = () => globa
           writable = false;
           return { status: 'unsupported' };
         }
-        if (![1, 2, 3, SCHEMA_VERSION].includes(data.schemaVersion)) throw new Error('Sai schemaVersion');
+        if (![1, 2, 3, 4, SCHEMA_VERSION].includes(data.schemaVersion)) throw new Error('Sai schemaVersion');
         return { status: 'loaded', plan: readPlan(data, profileId, stageId) };
       } catch {
         try {
@@ -149,9 +154,8 @@ export function createPlanStorage({ profileId, stageId, getStorage = () => globa
       try {
         const storage = getStorage();
         if (storage.getItem(key) !== knownRaw) return 'conflict';
-        const raw = JSON.stringify({
-          schemaVersion: SCHEMA_VERSION, profileId, stageId, plan: pickPlan(plan),
-        });
+        const schemaVersion = plan.menu || plan.transactions.some(({ category }) => category) ? SCHEMA_VERSION : 4;
+        const raw = JSON.stringify({ schemaVersion, profileId, stageId, plan: pickPlan(plan) });
         storage.setItem(key, raw);
         knownRaw = raw;
         return 'saved';

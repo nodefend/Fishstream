@@ -10,14 +10,16 @@
  * @property {string} dueDate
  * @property {ItemStatus} status
  *
- * Giao dịch chi đã xảy ra, liên kết với một khoản. Một khoản có thể có nhiều giao dịch (trả nhiều lần).
+ * Giao dịch chi đã xảy ra. Một khoản dự kiến có thể có nhiều giao dịch (trả nhiều lần).
  * @typedef {Object} Transaction
  * @property {string} id
  * @property {'expense'} type
  * @property {string} name            Tên khoản lúc ghi nhận
  * @property {number} amount
  * @property {string} date
- * @property {string} plannedItemId
+ * @property {string} [plannedItemId]  Có khi thanh toán khoản dự kiến
+ * @property {'food'} [category]      Danh mục cho khoản chi Ăn uống phát sinh
+ * @property {string} [mealId]         Bữa đã ăn, nếu khoản chi được ghi từ Thực đơn
  *
  * Một lần thanh toán người dùng đang nhập. id sẽ là mã giao dịch, nên gửi lại cùng lần này không ghi thêm.
  * @typedef {Object} PaymentRequest
@@ -40,6 +42,7 @@
  * @property {PlannedItem[]} plannedItems
  * @property {Transaction[]} transactions  Theo thứ tự ghi
  * @property {Goal | null} [goal]   Lộ trình đã chốt
+ * @property {StoredMenu} [menu]
  *
  * @typedef {'ok' | 'short_reserve' | 'short_cost'} BudgetStatus
  *
@@ -171,6 +174,7 @@
  * @property {number | null} actualCost
  *
  * @typedef {Required<MenuInput> & {version: number, meals: Meal[]}} Menu
+ * @typedef {Omit<Menu, 'spent' | 'committed' | 'meals'> & {meals: Omit<Meal, 'actualCost'>[]}} StoredMenu
  *
  * @typedef {Object} MenuChange
  * @property {string} mealId

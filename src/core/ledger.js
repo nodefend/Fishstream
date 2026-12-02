@@ -2,10 +2,25 @@
 import { toUtcDay } from './dates.js';
 import { assertVnd, parseVnd } from './money.js';
 
+export const FOOD_CATEGORY = 'food';
+export const FOOD_LABEL = 'Ăn uống';
+
+/** Khoản chi phát sinh dùng cùng sổ với thanh toán khoản dự kiến. */
+export function addFoodExpense(plan, { id, name, amount, date, mealId }) {
+  assertVnd(amount, 'Số tiền đã chi');
+  if (amount === 0 || amount > plan.balance) throw new RangeError('Số tiền đã chi không hợp lệ');
+  if (plan.transactions.some((transaction) => transaction.id === id)) throw new Error('Giao dịch đã được ghi');
+  toUtcDay(date);
+  const transaction = { id, type: 'expense', category: FOOD_CATEGORY, name, amount, date };
+  if (mealId !== undefined) transaction.mealId = mealId;
+  return { ...plan, balance: plan.balance - amount, transactions: [...plan.transactions, transaction] };
+}
+
 /** Tổng giao dịch theo mã khoản. @param {Transaction[]} transactions @returns {Map<string, number>} */
 export function sumPayments(transactions) {
   const sums = new Map();
   for (const { plannedItemId, amount } of transactions) {
+    if (plannedItemId === undefined) continue;
     sums.set(plannedItemId, (sums.get(plannedItemId) ?? 0) + amount);
   }
   return sums;
@@ -73,13 +88,15 @@ export function assertLedger({ plannedItems, transactions }) {
   const items = new Map(plannedItems.map((item) => [item.id, item]));
   const ids = new Set();
   const linked = new Set();
-  for (const { id, type, name, amount, date, plannedItemId } of transactions) {
+  for (const { id, type, name, amount, date, plannedItemId, category, mealId } of transactions) {
     if (typeof id !== 'string' || id === '' || ids.has(id)) throw new Error('Sai mã giao dịch');
     ids.add(id);
     if (type !== 'expense') throw new Error('Sai loại giao dịch');
     if (typeof name !== 'string') throw new Error('Sai tên giao dịch');
     assertVnd(amount, 'Số tiền giao dịch');
     toUtcDay(date);
+    if (plannedItemId === undefined && category === FOOD_CATEGORY && amount > 0 && name.trim()) continue;
+    if (category !== undefined || mealId !== undefined) throw new Error('Sai danh mục hoặc liên kết giao dịch');
     const item = items.get(plannedItemId);
     if (!item) throw new Error('Giao dịch của khoản không có');
     // Bản lưu 3 cho phép trả đủ một khoản giá 0 đ bằng đúng một giao dịch 0 đ.

@@ -92,10 +92,15 @@ input + .muted { margin-top: 6px; }
 .stack { display: grid; gap: 12px; margin-bottom: 12px; }
 #confirm-body { display: grid; gap: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.menu-slot { display: inline-flex; gap: 6px; align-items: center; margin: 0 14px 0 0; }
+.menu-slot input { width: auto; }
+.menu-meals li > .button { grid-column: 1 / -1; justify-self: start; margin-top: 5px; }
+[data-action="menu-replan"] { margin-top: 14px; }
+[data-part="menu-error"]:empty { display: none; }
 
 @media (max-width: 760px) {
   .shell { grid-template: auto 1fr / minmax(0, 1fr); }
-  .menu { position: fixed; inset: auto 0 0; z-index: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px; border-right: 0; border-top: 1px solid var(--line); }
+  .menu { position: fixed; inset: auto 0 0; z-index: 1; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px; border-right: 0; border-top: 1px solid var(--line); }
   .menu-item { padding: 10px 2px; font-size: .875rem; text-align: center; }
   main { padding: 20px 16px 88px; gap: 14px; }
   .page { gap: 14px; }

@@ -543,10 +543,14 @@ test('chọn bữa: giữ thứ tự sáng, trưa, tối, chỉ lập bữa đư
 
 test('đầu vào sai bị từ chối', () => {
   for (const key of ['budget', 'spent', 'committed']) {
-    for (const value of [-1, 1.5, NaN, '1', 1_000_000_001]) {
+    for (const value of [-1, 1.5, NaN, '1']) {
       throws(() => planMenu(input({ [key]: value }), DISHES), /VND nguyên/);
     }
   }
+  for (const key of ['budget', 'committed']) {
+    throws(() => planMenu(input({ [key]: 1_000_000_001 }), DISHES), /VND nguyên/);
+  }
+  throws(() => planMenu(input({ spent: Number.MAX_SAFE_INTEGER + 1 }), DISHES), /VND nguyên/);
   for (const value of [0, -1, 1.5, 32, NaN, '3']) throws(() => planMenu(input({ days: value }), DISHES), /Số ngày/);
   for (const value of [0, -1, 1.5, 21, NaN]) throws(() => planMenu(input({ people: value }), DISHES), /Số người/);
   throws(() => planMenu(input({ startDate: '2026-02-30' }), DISHES), /Ngày không hợp lệ/);
@@ -556,6 +560,12 @@ test('đầu vào sai bị từ chối', () => {
   for (const change of [{ spent: -1 }, { committed: 1.5 }]) {
     throws(() => replanMenu(plan(), DISHES, change), /VND nguyên/);
   }
+});
+
+test('tổng thực chi trong kỳ có thể vượt giới hạn của một khoản nhập', () => {
+  const result = planMenu(input({ spent: 1_000_000_001 }), DISHES);
+  equal(result.status, 'over_budget');
+  equal(result.shortage > 0, true);
 });
 
 test('danh mục sai bị từ chối', () => {

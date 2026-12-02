@@ -1,6 +1,10 @@
 /** @import { Draft, GoalDraft, PaymentRequest, Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
-import { addPayment, hasPayments, parsePayment, summarizePayments } from '../core/ledger.js';
+import { addDays, toUtcDay } from '../core/dates.js';
+import { addFoodExpense, addPayment, hasPayments, parsePayment, summarizePayments } from '../core/ledger.js';
+import {
+  applyMenuProposal, foodExpenses, menuWithLedger, pickStoredMenu, planMenu, recordMeal, replanMenu, summarizeMenu,
+} from '../core/menu.js';
 import { parseVnd } from '../core/money.js';
 import { parseName } from '../core/name.js';
 import { compareSavings, parseRate } from '../core/savings.js';
@@ -11,6 +15,7 @@ import {
   applyGoal, canCommit, evaluateGoal, evaluateGoalDraft, setGoalField, startGoal,
 } from '../simulation/goal-draft.js';
 import { createPlanStorage } from '../storage/localStore.js';
+import { createSampleDishes } from '../data/sample-dishes.js';
 
 const DEFAULT_NAME = 'Khoản muốn mua';
 
@@ -34,6 +39,7 @@ export function createStore({
     profileId: base.profileId, stageId: base.asOf, getStorage,
   });
   const listeners = new Set();
+  const dishes = createSampleDishes();
 
   let plan;
   /** 'sample' | 'saved' | 'session' */
@@ -50,6 +56,9 @@ export function createStore({
   let removed = null;
   /** @type {GoalDraft | null} */
   let goalDraft = null;
+  let menuPreview = null;
+
+  const currentMenu = () => plan.menu ? menuWithLedger(plan.menu, plan.transactions) : null;
 
   function loadPlan() {
     const loaded = planStorage.load();
@@ -65,13 +74,16 @@ export function createStore({
     autoName = null;
     confirmation = null;
     goalDraft = null;
+    menuPreview = null;
   }
 
   const hasDraft = () => draft !== null || goalDraft !== null;
 
   function getState() {
+    const menu = currentMenu();
     return structuredClone({
       plan,
+      menu: menu && { ...menu, summary: summarizeMenu(menu) },
       budget: calculateBudget(plan),
       // Đã trả và còn phải trả theo mã khoản, luôn tính lại từ giao dịch.
       payments: summarizePayments(plan),
@@ -185,10 +197,100 @@ export function createStore({
     remaining: summarizePayments(plan)[itemId].remaining, balance: plan.balance,
   });
 
+  function foodEntry(request, { nameText, amountText, date }) {
+    const meal = plan.menu?.meals.find(({ id }) => id === request.mealId);
+    if (request.mealId !== undefined && meal?.status !== 'planned') return { status: 'meal_locked' };
+    const name = parseName(nameText);
+    if (!name.ok) return { status: 'invalid_name' };
+    const amount = parseVnd(amountText);
+    if (!amount.ok) return { status: 'invalid_amount', error: amount.error };
+    if (amount.value === 0 && !meal) return { status: 'invalid_amount', error: 'zero' };
+    if (amount.value > plan.balance) return { status: 'invalid_amount', error: 'over_balance' };
+    try {
+      toUtcDay(date);
+    } catch {
+      return { status: 'invalid_date' };
+    }
+    if (meal && (date < plan.menu.startDate || date > addDays(plan.menu.startDate, plan.menu.days - 1))) {
+      return { status: 'outside_menu_period' };
+    }
+    return { status: 'valid', entry: { id: request.id, name: name.value, amount: amount.value, date, mealId: meal?.id } };
+  }
+
   loadPlan();
 
   return {
     getState,
+
+    startFoodExpense(mealId) {
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      const meal = plan.menu?.meals.find(({ id }) => id === mealId);
+      if (mealId !== undefined && meal?.status !== 'planned') return { status: 'meal_locked' };
+      return {
+        status: 'ready',
+        request: {
+          id: createId(), planRevision: plan.revision, mealId, name: meal?.name ?? '',
+          date: meal?.date ?? plan.asOf, balance: plan.balance,
+        },
+      };
+    },
+
+    recordFoodExpense(request, fields) {
+      if (plan.transactions.some(({ id }) => id === request.id)) return { status: 'already_recorded' };
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      if (request.planRevision !== plan.revision) return { status: 'plan_changed' };
+      const result = foodEntry(request, fields);
+      if (result.status !== 'valid') return result;
+      const { entry } = result;
+      const candidate = entry.amount > 0 ? addFoodExpense(plan, entry) : { ...plan };
+      if (entry.mealId !== undefined) {
+        const menu = menuWithLedger(plan.menu, candidate.transactions);
+        const recorded = recordMeal(menu, { mealId: entry.mealId, status: 'eaten', actualCost: entry.amount });
+        if (recorded.status !== 'recorded') return recorded;
+        candidate.menu = pickStoredMenu(recorded.menu);
+      }
+      return persist(candidate, { amount: entry.amount });
+    },
+
+    createMenu({ budgetText, startDate, days, slots }) {
+      if (plan.menu) return { status: 'menu_exists' };
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      const budget = parseVnd(budgetText);
+      if (!budget.ok || budget.value === 0) return { status: 'invalid_budget' };
+      let result;
+      try {
+        const spent = foodExpenses(plan.transactions, { startDate, days })
+          .reduce((total, { amount }) => total + amount, 0);
+        result = planMenu({ budget: budget.value, startDate, days, people: 1, slots, spent }, dishes);
+      } catch (error) {
+        return { status: 'invalid_menu', error: error.message };
+      }
+      if (result.status !== 'planned') return result;
+      return persist({ ...plan, menu: pickStoredMenu(result.menu) });
+    },
+
+    previewMenuReplan() {
+      menuPreview = null;
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      const menu = currentMenu();
+      if (!menu) return { status: 'no_menu' };
+      const result = replanMenu(menu, dishes);
+      if (result.status === 'proposed') {
+        menuPreview = { revision: plan.revision, proposal: result.proposal };
+      }
+      return structuredClone(result);
+    },
+
+    cancelMenuReplan() { menuPreview = null; },
+
+    applyMenuReplan() {
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      if (!menuPreview || menuPreview.revision !== plan.revision) return { status: 'stale_proposal' };
+      const result = applyMenuProposal(currentMenu(), menuPreview.proposal);
+      menuPreview = null;
+      if (result.status !== 'applied') return result;
+      return persist({ ...plan, menu: pickStoredMenu(result.menu) });
+    },
 
     /** Gọi listener sau mỗi thay đổi. Trả hàm hủy đăng ký. */
     subscribe(listener) {

@@ -6,6 +6,7 @@ Hiện có, chạy với dữ liệu minh họa:
 
 - **Thử khoản chi:** xem kế hoạch, thử giá, so sánh, chốt hoặc hủy. Đặt tên (để trống thì dùng tên tự động), sửa hoặc xóa khoản đã chốt. Xóa phải xác nhận, xóa xong có nút Hoàn tác.
 - **Ghi nhận thanh toán:** ghi sổ số tiền bạn đã trả cho một khoản mua đã chốt, trả hết hoặc từng phần. Số dư giảm đúng số đã trả, mỗi lần là một giao dịch ở trang Lịch sử. App không chuyển tiền.
+- **Chi ăn uống và Thực đơn:** từ Lịch sử, ghi tên, ngày và số tiền đã chi. Thực đơn lấy số đã chi trong kỳ từ sổ giao dịch, giữ nguyên bữa đã ăn và cho xem trước đề xuất xếp lại trước khi áp dụng.
 - **Khoản quá hạn:** khoản chưa trả mang nhãn “Quá hạn, chưa trả tiền”. Phần còn phải trả vẫn được tính trong tổng phải trả.
 - **Mục tiêu:** tạo mục tiêu, so sánh các lộ trình, xem trước, chốt.
 - **So sánh khi gửi tiết kiệm:** xem một lộ trình khi không tính lãi, lãi đơn và lãi kép, theo lãi suất giả định tự nhập. Chỉ để xem, không lưu.
@@ -46,7 +47,7 @@ Lệnh này tự mở trình duyệt Chromium tương thích ở chế độ ẩ
 
 ## Dữ liệu
 
-Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Bản lưu phiên bản 1, 2 và 3 mở được; lần lưu tiếp theo chuyển sang `schemaVersion: 4`. Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
+Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Ứng dụng đọc bản lưu phiên bản 1–5. Bản lưu có chi ăn uống hoặc thực đơn dùng phiên bản 5. Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
 
 ## Thư mục
 

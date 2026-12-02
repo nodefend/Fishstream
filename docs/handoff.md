@@ -4,6 +4,60 @@
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
+## 02/12/2026 · Ghi chi ăn uống và xếp lại thực đơn
+
+Nhánh làm việc `feature/food-expense-menu-replan` tách từ
+`3686abf674298ebf66bd55a00c39a3caeb175b77`, đầu nhánh `feature/ai-chat-integration`
+lúc bắt đầu. Yêu cầu ghi commit nền dưới dạng placeholder nên đã dùng SHA này.
+Các ghi chú AI-1 bên dưới mô tả những mốc trước đó.
+
+### Thay đổi
+
+- **Lịch sử → Ghi chi ăn uống** nhận tên, ngày và số tiền. Xác nhận ghi một giao dịch
+  Ăn uống và giảm số dư trong cùng lần lưu. Gửi lại cùng mã xác nhận không tạo giao dịch thứ hai.
+- **Thực đơn** dùng lại bộ lập và bộ xếp lại món. Tổng đã chi lấy từ các giao dịch Ăn uống
+  trong kỳ, tính cả ngày đầu và cuối. Khoản dự kiến ở bản demo chưa có danh mục nên không
+  được quy thành cam kết Ăn uống. Có thể ghi từ một bữa đã ăn, hoặc nhập 0 đ nếu bữa đó
+  không phát sinh chi phí mới. Chi phí liên kết với bữa được đọc từ sổ giao dịch.
+- **Xem đề xuất xếp lại** hiển thị các món thay đổi, chênh lệch và tổng dự kiến mới.
+  Bữa đã thực hiện được giữ nguyên. Hủy hoặc Escape bỏ đề xuất. Áp dụng chỉ lưu kế hoạch
+  món. Đề xuất hết hiệu lực nếu bản lưu thay đổi. Bản có thực đơn hoặc chi ăn uống dùng
+  schema 5 và vẫn đọc được bản lưu phiên bản 1–4.
+
+### Kết quả kiểm thử
+
+- `python -B tools/run_tests.py` chạy **756 test, 756 đạt, 0 sai**, gồm hồi quy AI-1, trả một
+  phần và hộp thoại xác nhận. Trên máy đám mây, Chromium cần wrapper tạm bên ngoài repo
+  thêm `--no-sandbox` do sandbox Chromium mặc định không khởi động được.
+- Đã mở và kiểm thử tự động trên trang app thật bằng Chromium headless và `localStorage`
+  thật, không cần API key. Với **3.000.000 đ**, ghi **1.200.000 đ**, bấm xác nhận lặp
+  vẫn chỉ có một giao dịch. Đề xuất giảm phần chưa thực hiện từ **2.337.000 đ** xuống
+  **1.799.000 đ**, trong **1.800.000 đ** còn lại. Đã kiểm tra Hủy, Áp dụng và tải lại trang.
+  Bữa đã ăn được giữ nguyên, số dư sau khi ghi là **2.800.000 đ**, số giao dịch vẫn là một.
+- Ca tự động thứ hai dùng ngân sách **1.000.000 đ** và cộng các khoản trong kỳ thành
+  **460.000 đ**. Hai khoản ngoài kỳ và một khoản thanh toán không thuộc danh mục Ăn uống
+  bị loại. Đề xuất dùng hạn mức còn lại **540.000 đ**.
+
+### Các bước Claude chạy lại trên web
+
+1. Chạy `python -B tools/serve.py` từ thư mục gốc và mở `http://127.0.0.1:8000/`
+   bằng hồ sơ trình duyệt thử mới.
+2. Chọn **Thực đơn**, giữ **3.000.000 đ**, ngày bắt đầu **01/12/2026**, **30 ngày**,
+   bữa **Trưa** và **Tối**, rồi bấm **Lưu thực đơn**. Chọn **Ghi bữa đã ăn** ở bữa đầu,
+   nhập **0**, bấm **Xác nhận** và ghi lại tên món có trạng thái **Đã ăn**.
+3. Chọn **Lịch sử → Ghi chi ăn uống**. Nhập **Mua thực phẩm**, **1.200.000** và
+   **22/12/2026**, rồi bấm **Xác nhận**. Kiểm tra Lịch sử có đúng một dòng **Ăn uống**.
+4. Bấm **Xem thực đơn → Xem đề xuất xếp lại**. Kiểm tra số còn lại **1.800.000 đ**,
+   chi phí các bữa chưa thực hiện sau xếp lại **1.799.000 đ** và bấm **Hủy**.
+   Kiểm tra thực đơn cũ và Lịch sử vẫn giữ nguyên.
+5. Mở lại đề xuất, bấm **Áp dụng** rồi tải lại trang. Mở **Thực đơn** và kiểm tra
+   **1.799.000 đ** cùng tên món và trạng thái của bữa đầu. Kiểm tra lại một giao dịch
+   ở **Lịch sử** và số dư **2.800.000 đ** ở **Tổng quan**.
+
+AI-1 xử lý ở lượt riêng. Các giới hạn đã ghi nhận gồm nhận nhầm câu hỏi số dư kỳ sau
+thành yêu cầu dời khoản, tên trong ngoặc chứa từ “mua”, “bán”, “hết” bị xem là lời trích
+và giá viết hoàn toàn bằng chữ chưa được đọc. Xem mục AI-1 lượt 2 bên dưới để chạy lại các ca.
+
 ## Cập nhật trợ lý AI
 
 - **Đặc tả đã vào kho (02/12/2026):** [FS-03, FS-07, FS-12 và các ca nghiệm thu](product-spec.md#trợ-lý-ai-tài-chính), cùng "Cập nhật phạm vi trợ lý AI" trong [project-plan.md](project-plan.md).

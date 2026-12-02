@@ -11,6 +11,7 @@ try {
   await import('./chat-assistant.test.js');
   await import('./assistant.test.js');
   const { runMenuCases } = await import('./menu.test.js');
+  await import('./food-menu.test.js');
   await import('./store.test.js');
   await import('./item.test.js');
   await import('./payment.test.js');

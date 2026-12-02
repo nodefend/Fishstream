@@ -1,5 +1,6 @@
 /** @import { Dish, DishFilter, Meal, Menu, MenuInput, MenuProposal } from './types.js' */
 import { addDays, toUtcDay } from './dates.js';
+import { FOOD_CATEGORY } from './ledger.js';
 import { assertVnd } from './money.js';
 
 export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner'];
@@ -14,6 +15,11 @@ function assertCount(value, max, label) {
   if (!Number.isInteger(value) || value < 1 || value > max) {
     throw new RangeError(`${label} phải là số nguyên từ 1 đến ${max}`);
   }
+}
+
+// Tổng sổ có thể vượt giới hạn nhập của một giao dịch.
+function assertSpent(value) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError('Số đã chi phải là VND nguyên không âm');
 }
 
 /** @param {Dish[]} dishes */
@@ -39,7 +45,7 @@ function readInput({
   budget, spent = 0, committed = 0, startDate, days, people, slots, likes = {}, avoid = {},
 }) {
   assertVnd(budget, 'Ngân sách ăn');
-  assertVnd(spent, 'Số đã chi');
+  assertSpent(spent);
   assertVnd(committed, 'Cam kết chưa trả');
   assertCount(days, MAX_MENU_DAYS, 'Số ngày');
   assertCount(people, MAX_PEOPLE, 'Số người');
@@ -163,7 +169,7 @@ const plannedOf = (meals) => meals.filter(({ status }) => status === 'planned');
  */
 function propose(menu, dishes, { spent, committed, fresh = false, target = null }) {
   assertDishes(dishes);
-  assertVnd(spent, 'Số đã chi');
+  assertSpent(spent);
   assertVnd(committed, 'Cam kết chưa trả');
   const terms = findUnknown(menu, dishes);
   if (terms.length > 0) return { status: 'unknown_terms', terms };
@@ -256,7 +262,7 @@ export function swapMeal(menu, dishes, { mealId, dishId = null }) {
 export function recordMeal(menu, { mealId, status, actualCost = 0, spent = menu.spent, committed = menu.committed }) {
   if (status !== 'eaten' && status !== 'skipped') throw new TypeError('Trạng thái bữa không hợp lệ');
   assertVnd(actualCost, 'Chi phí bữa ăn');
-  assertVnd(spent, 'Số đã chi');
+  assertSpent(spent);
   assertVnd(committed, 'Cam kết chưa trả');
   if (status === 'skipped' && actualCost !== 0) throw new RangeError('Bữa đã bỏ không có chi phí');
   const meal = menu.meals.find(({ id }) => id === mealId);
@@ -308,4 +314,70 @@ export function summarizeMenu(menu) {
       cost: sum(menu.meals.filter((meal) => meal.date === date).map((meal) => meal.actualCost ?? meal.cost)),
     })),
   };
+}
+
+/** Chỉ lấy giao dịch Ăn uống trong kỳ, tính cả ngày đầu và ngày cuối. */
+export function foodExpenses(transactions, { startDate, days }) {
+  const endDate = addDays(startDate, days - 1);
+  return transactions.filter(({ category, date }) => (
+    category === FOOD_CATEGORY && date >= startDate && date <= endDate
+  ));
+}
+
+/** Ghép trạng thái bữa đã lưu với số liệu từ sổ giao dịch. */
+export function menuWithLedger(menu, transactions) {
+  const expenses = foodExpenses(transactions, menu);
+  const mealCosts = new Map(expenses.map(({ mealId, amount }) => [mealId, amount]));
+  return {
+    ...menu,
+    spent: sum(expenses.map(({ amount }) => amount)),
+    // Hiện các khoản dự kiến chưa có danh mục, nên chưa có cam kết được phân loại Ăn uống.
+    committed: 0,
+    meals: menu.meals.map((meal) => ({
+      ...meal,
+      actualCost: meal.status === 'planned' ? null : (mealCosts.get(meal.id) ?? 0),
+    })),
+  };
+}
+
+/** Lưu món và trạng thái bữa; tiền thực chi chỉ lưu trong sổ giao dịch. */
+export function pickStoredMenu({ budget, startDate, days, people, slots, likes, avoid, version, meals }) {
+  return {
+    budget, startDate, days, people, slots, likes, avoid, version,
+    meals: meals.map(({ id, date, slot, status, dishId, name, cost }) => (
+      { id, date, slot, status, dishId, name, cost }
+    )),
+  };
+}
+
+export function assertStoredMenu(menu, transactions) {
+  const linked = transactions.filter(({ mealId }) => mealId !== undefined);
+  if (!menu) {
+    if (linked.length) throw new Error('Thiếu thực đơn của giao dịch');
+    return;
+  }
+
+  const { slots, startDate, days } = readInput(menu);
+  if (!Number.isSafeInteger(menu.version) || menu.version < 1 || menu.meals.length !== days * slots.length) {
+    throw new Error('Sai phiên bản hoặc số bữa của thực đơn');
+  }
+  const meals = new Map();
+  for (const [index, meal] of menu.meals.entries()) {
+    const date = addDays(startDate, Math.floor(index / slots.length));
+    const slot = slots[index % slots.length];
+    if (meal.id !== `${date}:${slot}` || meal.date !== date || meal.slot !== slot
+      || !['planned', 'eaten', 'skipped'].includes(meal.status)
+      || typeof meal.name !== 'string' || !meal.name || typeof meal.dishId !== 'string' || !meal.dishId
+      || !Number.isSafeInteger(meal.cost) || meal.cost <= 0 || meal.cost > menu.budget) {
+      throw new Error('Bữa trong thực đơn không hợp lệ');
+    }
+    meals.set(meal.id, meal);
+  }
+  const endDate = addDays(startDate, days - 1);
+  for (const { mealId, date } of linked) {
+    if (meals.get(mealId)?.status !== 'eaten' || date < startDate || date > endDate) {
+      throw new Error('Giao dịch không khớp bữa đã ăn');
+    }
+    meals.delete(mealId);
+  }
 }

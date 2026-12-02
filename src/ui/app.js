@@ -5,10 +5,12 @@ import {
 import { createChatbox } from './chatbox.js';
 import { createCompare } from './compare.js';
 import { createConfirm } from './confirm.js';
+import { createFoodExpenseDialog } from './food-expense.js';
 import { createGoalCompare, createGoalForm, createGoalPreview } from './goal-dialogs.js';
 import { createGoalPage } from './goal-page.js';
 import { createHistory } from './history.js';
 import { createItemConfirm } from './item-confirm.js';
+import { createMenuPage, createMenuPreview } from './menu-page.js';
 import { createOverview } from './overview.js';
 import { createPayDialog } from './pay-dialog.js';
 import { createSavingsDialog } from './savings-dialog.js';
@@ -80,6 +82,8 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   function reload() {
+    menuPreview.node.close();
+    foodDialog.node.close();
     store.reload();
     settings.fill(store.getState());
     finish('Đã tải bản kế hoạch mới.');
@@ -179,7 +183,54 @@ export function mountApp(root, { store, sampleItemIds }) {
     onCancel: (itemId) => overview.focusRemove(itemId),
   });
 
-  const history = createHistory();
+  function openFoodEntry(mealId) {
+    dropClosedDrafts();
+    const result = store.startFoodExpense(mealId);
+    if (result.status === 'ready') foodDialog.open(result.request);
+  }
+
+  const history = createHistory({ onFoodEntry: openFoodEntry });
+  const foodDialog = createFoodExpenseDialog({
+    onRecord(request, fields) {
+      const result = store.recordFoodExpense(request, fields);
+      if (result.status === 'committed') {
+        const message = result.amount > 0 ? 'Đã ghi chi ăn uống.' : 'Đã ghi nhận bữa đã ăn.';
+        const note = result.persisted ? message : `${message} Dữ liệu chỉ giữ trong phiên này.`;
+        const menu = store.getState().menu;
+        shell.showMessage(note, request.mealId === undefined && menu ? {
+          id: 'view-menu',
+          label: 'Xem thực đơn',
+          onClick() { openPage('menu'); menuPage.focusReplan(); },
+        } : null);
+        if (request.mealId !== undefined) queueMicrotask(() => menuPage.focusReplan());
+      }
+      return result;
+    },
+  });
+
+  const menuPage = createMenuPage({
+    onCreate(fields) {
+      dropClosedDrafts();
+      return store.createMenu(fields);
+    },
+    onFoodEntry: openFoodEntry,
+    onPreview() {
+      dropClosedDrafts();
+      const result = store.previewMenuReplan();
+      if (result.status === 'proposed') menuPreview.open(result.proposal);
+      return result;
+    },
+  });
+
+  const menuPreview = createMenuPreview({
+    onApply() {
+      const result = store.applyMenuReplan();
+      if (result.status === 'committed') {
+        shell.showMessage(result.persisted ? 'Đã lưu thực đơn mới.' : 'Thực đơn mới chỉ giữ trong phiên này.');
+      } else if (result.status !== 'conflict') menuPage.showError(result);
+    },
+    onClose: () => store.cancelMenuReplan(),
+  });
 
   const goalPage = createGoalPage({ onStart: startGoal });
 
@@ -198,6 +249,7 @@ export function mountApp(root, { store, sampleItemIds }) {
     pages: [
       { id: 'overview', label: 'Tổng quan', page: overview },
       { id: 'goal', label: 'Mục tiêu', page: goalPage },
+      { id: 'menu', label: 'Thực đơn', page: menuPage },
       { id: 'history', label: 'Lịch sử', page: history },
       { id: 'settings', label: 'Thiết lập', page: settings },
     ],
@@ -313,6 +365,7 @@ export function mountApp(root, { store, sampleItemIds }) {
     overview.render(state);
     goalPage.render(state);
     history.render(state);
+    menuPage.render(state);
     chatbox.render(state);
     if (state.trial) simulator.render(state);
     if (state.goalDraft) goalForm.render(state);
@@ -320,7 +373,7 @@ export function mountApp(root, { store, sampleItemIds }) {
 
   root.replaceChildren(
     shell.node, simulator.node, compare.node, confirm.node, payDialog.node, removeConfirm.node,
-    goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node,
+    goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node, foodDialog.node, menuPreview.node,
   );
   const unsubscribe = store.subscribe(render);
   render(store.getState());
