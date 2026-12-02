@@ -2,7 +2,7 @@ import { formatVnd } from '../core/money.js';
 import {
   describeAutoName, describeBudget, formatChange, formatPerDay, NAME_ERRORS, PRICE_ERRORS,
 } from '../explain/templates.js';
-import { el, renderNotices, setText } from './dom.js';
+import { dialogEl, el, renderNotices, setText } from './dom.js';
 
 function planColumn(title, name) {
   const perDay = el('p', { class: 'per-day' });
@@ -54,7 +54,7 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onClose,
     type: 'submit', class: 'button primary', 'data-action': 'commit',
   }, 'Chốt kế hoạch');
 
-  const node = el('dialog', { class: 'panel', 'aria-labelledby': 'trial-title', onclose: onClose },
+  const node = dialogEl({ class: 'panel', 'aria-labelledby': 'trial-title', onclose: onClose },
     el('form', { onsubmit: (event) => { event.preventDefault(); onCommit(); } },
       el('header', { class: 'panel-head' }, title, el('p', { class: 'muted' }, 'Khoản muốn mua')),
       notices,
@@ -81,6 +81,7 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onClose,
       input.focus();
       input.select();
     },
+    get isOpen() { return node.open; },
     close() { if (node.open) node.close(); },
     focusPrice() { input.focus(); },
     render(state) {

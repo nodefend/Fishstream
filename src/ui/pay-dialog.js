@@ -1,6 +1,6 @@
 import { formatVnd } from '../core/money.js';
 import { describePaymentError } from '../explain/templates.js';
-import { el, setText } from './dom.js';
+import { dialogEl, el, setText } from './dom.js';
 
 /** Ghi nhận một lần thanh toán, một phần hoặc trả hết. Escape hay nút Hủy đều là không ghi. */
 export function createPayDialog({ onCheck, onAccept, onCancel }) {
@@ -23,11 +23,10 @@ export function createPayDialog({ onCheck, onAccept, onCancel }) {
   }, 'Xác nhận thanh toán');
 
   // Không dùng form: Enter trong ô tiền không được ghi sổ khi người dùng chưa bấm nút xác nhận.
-  const node = el('dialog', {
+  const node = dialogEl({
     class: 'panel narrow', 'aria-labelledby': 'pay-title',
     onclose() {
-      // close của lần mở trước có thể đến khi hộp đã mở lại; bỏ qua để không hủy nhầm lần mới.
-      if (node.open || request === null) return;
+      if (request === null) return;
       const { itemId } = request;
       request = null;
       onCancel(itemId);

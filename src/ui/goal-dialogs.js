@@ -3,7 +3,7 @@ import {
   CONTRIBUTION_NOTE, describeAdjustment, describeDifference, describeGoal, describeMilestone,
   describeOption, GOAL_ERRORS, optionTitle,
 } from '../explain/goal-templates.js';
-import { el, renderNotices, setText } from './dom.js';
+import { dialogEl, el, renderNotices, setText } from './dom.js';
 
 // Màn dài: đặt tiêu điểm ở tiêu đề để mở ra từ đầu, không cuộn tới nút ở cuối.
 const FOCUS_AT_TOP = { tabindex: '-1', autofocus: true };
@@ -33,7 +33,7 @@ export function createGoalForm({ onChange, onSimulate, onClose, onReload }) {
     type: 'submit', class: 'button primary', 'data-action': 'simulate',
   }, 'Mô phỏng lộ trình');
 
-  const node = el('dialog', { class: 'panel', 'aria-labelledby': 'goal-title', onclose: onClose },
+  const node = dialogEl({ class: 'panel', 'aria-labelledby': 'goal-title', onclose: onClose },
     el('form', { onsubmit: (event) => { event.preventDefault(); onSimulate(); } },
       el('header', { class: 'panel-head' }, title, el('p', { class: 'muted' }, 'Dữ liệu minh họa, sửa được')),
       notices,
@@ -57,6 +57,7 @@ export function createGoalForm({ onChange, onSimulate, onClose, onReload }) {
       node.showModal();
       fields[0].input.focus();
     },
+    get isOpen() { return node.open; },
     close() { if (node.open) node.close(); },
     focus() { simulate.focus(); },
     render(state) {

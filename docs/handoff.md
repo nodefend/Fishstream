@@ -1,6 +1,6 @@
 # Bàn giao Fishstream
 
-Đối chiếu ngày 02/12/2026 với bản làm việc trên nền commit `f73b25d` (mã ứng dụng giống `ad520d9`). Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
+Đối chiếu ngày 02/12/2026 với bản làm việc trên nền commit `2fca150`. Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
@@ -15,20 +15,21 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 
 > **Đọc trước**
 >
-> - Commit `ad520d9` (ghi nhận đã thanh toán) và `f73b25d` (handoff) **đã push**; nhánh và remote trùng nhau lúc đối chiếu.
-> - **Đặc tả AI đã ghép vào tài liệu, chưa commit.** `product-spec.md` và `project-plan.md` áp từ patch, rồi sửa trạng thái trợ lý cho đúng thực tế; `handoff.md` ghép tay. Mã trợ lý chưa có (xem mục trên). Câu "trả một phần chưa triển khai" trong patch đã cũ nên không ghép.
-> - **Chưa commit:** G7 (khoản quá hạn), trả một phần, lõi thực đơn và tài liệu. Bản làm việc chạy **555 test**; clone từ remote chạy 427 test.
-> - **Bản sửa chung cho sự kiện `close` đến muộn KHÔNG có trong mã nguồn** (đã tìm ở HEAD, bản làm việc, mọi nhánh, stash, worktree). Chỉ hộp thanh toán mới tự bảo vệ. Các hộp khác vẫn như mô tả ở mục 2.
-> - Bộ test **từng có lượt sai 1–2 test giao diện** (9/21 lượt lúc 17:02–17:10 ngày 01/12/2026). Chạy lại sau đó trên Edge 157 và 158 thì không tái hiện, nguyên nhân chưa chốt. Xem "Sự cố: test giao diện không ổn định" ở mục 2 trước khi tin một lượt chạy đơn lẻ.
+> - Commit `2fca150` (G7, trả một phần, lõi thực đơn, đặc tả AI) **có ở máy cục bộ, chưa push** lúc đối chiếu; remote ở `f73b25d`.
+> - **Đặc tả AI đã ghép vào tài liệu.** `product-spec.md` và `project-plan.md` áp từ patch, rồi sửa trạng thái trợ lý cho đúng thực tế; `handoff.md` ghép tay. Mã trợ lý chưa có (xem mục trên). Câu "trả một phần chưa triển khai" trong patch đã cũ nên không ghép.
+> - **Chưa commit:** bản sửa sự kiện `close` đến muộn, test hồi quy và tài liệu này. Bản làm việc chạy **580 test**; `2fca150` chạy 555; clone từ remote chạy 427.
+> - **Sự kiện `close` đến muộn đã sửa** ở mọi hộp có lỗi (mục 2). Test chờ đúng sự kiện thay vì chờ 20 ms.
+> - Bộ test **từng có lượt sai 1–2 test giao diện** ngày 01/12/2026; xem "Sự cố: test giao diện không ổn định" ở mục 2.
+> - **Mã thoát 2 khi máy thiếu RAM:** bộ chạy giới hạn 60 giây. Lúc máy còn 0,4 GB trống, một lượt chạm giới hạn này ("Trình duyệt không trả kết quả test"). Đó là không chạy được, không phải test sai; đóng bớt ứng dụng rồi chạy lại.
 
 | | |
 |---|---|
 | Remote | `https://github.com/nodefend/Fishstream.git` |
 | Nhánh | `feature/spending-simulation` |
-| Commit nền | `f73b25d` (handoff) trên `ad520d9` (ghi nhận đã thanh toán); gồm Chặng 1, 2, gửi tiết kiệm, đặt tên, xóa khoản và ghi nhận thanh toán |
+| Commit nền | `2fca150`, đi trước remote 1 commit; gồm Chặng 1, 2, gửi tiết kiệm, đặt tên, xóa khoản, thanh toán đủ và một phần, G7, lõi thực đơn, đặc tả AI |
 | Nhánh trên remote | `f73b25d` (đối chiếu bằng `git ls-remote`) |
 | `main` trên remote | `f6dd076`, chỉ có tài liệu |
-| Chưa commit | G7 (có sẵn trước lượt này: `budget.js`, `overview.js`, test, `README.md`, `roadmap.md`), trả một phần và lõi thực đơn (`src/`, `tests/`), đặc tả AI và tài liệu. Tệp mới: `src/core/menu.js`, `src/data/sample-dishes.js`, `tests/menu.test.js`, `src/ui/pay-dialog.js`, `tests/partial-payment.test.js`, `tests/partial-payment-ui.test.js` |
+| Chưa commit | `src/ui/`: `app.js`, `confirm.js`, `dom.js`, `goal-dialogs.js`, `item-confirm.js`, `pay-dialog.js`, `simulator.js`; `tests/`: `run.js`, `ui-helper.js`, `dialog-close.test.js` (mới); tệp này |
 
 **Đang ở:** Chặng 3, xong ghi nhận trả đủ, G7 và trả một phần cho khoản mua đã chốt (một phần của việc 3.1 và 3.2). Chặng 2, ba phần nhóm yêu cầu ngoài kế hoạch gốc và hạng mục này **chưa có ghi nhận người kiểm tra tay theo danh sách**. Chặng 1 đã được một người tự kiểm đủ 14 bước (mục 5); thành viên khác chưa chạy lại, và trong kho không có ghi nhận nghiệm thu của cả nhóm.
 
@@ -159,7 +160,44 @@ python -B tools/run_tests.py    # test tự động; mã thoát 0 đạt, 1 có 
 | `tests/run.js`, `tests/*.test.js` | Bộ test; tệp test mới phải thêm vào `run.js` |
 | `tools/serve.py`, `tools/run_tests.py` | Máy chủ cục bộ, chạy test |
 
-### Kết quả mới nhất: lõi thực đơn (02/12/2026, bản làm việc trên `f73b25d`)
+### Kết quả mới nhất: sự kiện `close` đến muộn (02/12/2026, bản làm việc trên `2fca150`)
+
+**Lỗi:** `close` của `<dialog>` đến không đồng bộ. Chốt lượt A rồi mở lượt B ngay, `close` của A đến sau và `onClose` hủy nháp đang mở, tức nháp của B.
+
+| Hộp | Trước khi sửa (test giữ rồi phát `close`) | Cách sửa |
+|---|---|---|
+| Màn thử (`simulator.js`) | Mất nháp B | `dialogEl`: bỏ qua `close` khi hộp đã mở lại |
+| Cảnh báo thiếu tiền (`confirm.js`) | Cảnh báo mới bị từ chối nhầm; giành tiêu điểm của B | `dialogEl`, và chỉ xử lý trong đúng lượt đã mở nó (`inSession`) |
+| Xác nhận xóa (`item-confirm.js`) | Hộp mới còn mở nhưng bấm xóa không có tác dụng | `dialogEl` |
+| Biểu mẫu mục tiêu (`goal-dialogs.js`) | Mất nháp lộ trình B | `dialogEl` |
+| So sánh giá, So sánh lộ trình | Không phá nháp; có thể giành tiêu điểm của lượt khác | `inSession` |
+| Thanh toán (`pay-dialog.js`) | Không lỗi, đã có chốt riêng | Chuyển sang `dialogEl` |
+| Xem trước lộ trình, gửi tiết kiệm | Không lỗi, không có việc khi đóng | Giữ nguyên |
+
+**Lỗi liên quan, cùng sửa:** bấm Hủy rồi mở lượt khác, thanh toán, lưu thiết lập hay mở mục tiêu ngay thì thao tác bị nuốt, vì nháp cũ chỉ được bỏ khi `close` tới. Nay `dropClosedDrafts` trong `app.js` bỏ nháp của hộp đã đóng trước khi bắt đầu thao tác mới.
+
+| Ca nghiệm thu | Kết quả |
+|---|---|
+| 1. Chốt A, mở B ngay, chờ `close` của A | Đạt: B vẫn mở, giữ nháp và chốt được (cả khi A có cảnh báo, cả mục tiêu) |
+| 2. Hủy, Escape | Đạt: chỉ nháp của lượt đó bị bỏ; tiêu điểm về nút Sửa, Thử khoản chi hoặc Tạo mục tiêu |
+| 3. Từ chối cảnh báo | Đạt: hộp đóng, nháp còn, sửa giá và chốt lại được |
+| 4. Xóa, thanh toán một phần | Đạt: bấm đúp chỉ thực hiện một lần, kể cả khi `close` cũ đến muộn |
+
+**Test hồi quy** (`tests/dialog-close.test.js`): `holdCloses` giữ sự kiện `close` thật rồi phát lại đúng thứ tự, không dùng thời gian chờ. `tick` trong `ui-helper.js` chờ từng sự kiện `close` đang đợi (mức 10 giây chỉ để báo lỗi). Không test cũ nào phải đổi nội dung.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Test mới trên mã chưa sửa | 17/24 sai; 555 test cũ đều đạt |
+| `python -B tools/run_tests.py` sau khi sửa | 579/579, ba lượt; thêm 1 test rồi **580/580** |
+| Lặp cả bộ (579 test) trên bản sao, giới hạn giờ nới thành 240 giây | 10/10 lượt đạt, kể cả một lượt 91 giây |
+| Ép mọi `close` trễ 60 ms, 250 ms (bản sao) | 579/579 ở cả hai mức (trước khi sửa, 60 ms làm 31 test sai) |
+| App thật, `close` trễ 600 ms, chuột và Escape thật | Bản `2fca150`: 16/29, có lỗi Console. Sau khi sửa: **29/29 Edge, 29/29 Chrome** |
+| Chạy lại: đặt tên và xóa; trả một phần; gửi tiết kiệm; Chặng 2; Chặng 1 | 53/53, 50/50, 33/33, 68/68, 45/45 trên mỗi trình duyệt |
+| Chèn 32 lỗi vào bản sửa | Lọt 3: hai đã thêm test và bắt được, một tương đương (không bấm được nút ngoài khi hộp đang mở) |
+
+Một lượt Chặng 1 trên Chrome dừng khi đóng trình duyệt (tiến trình không thoát trong 90 giây, máy thiếu RAM), không tính; chạy lại đạt. Các kịch bản app thật nằm ngoài kho. Chưa có người thật kiểm.
+
+### Kết quả lõi thực đơn (02/12/2026, mã nay ở `2fca150`)
 
 `python -B tools/run_tests.py`, Edge: 499/499 trước khi sửa; **555/555** sau khi thêm 56 test thực đơn. Không sửa nội dung test cũ; `tests/run.js` chỉ thêm phần nạp và in ca thực đơn. Không chạy lại thao tác trình duyệt, vì không màn hình, store hay bản lưu nào đổi.
 
@@ -276,7 +314,9 @@ Bản lưu hỏng và bản lưu của phiên bản mới hơn chỉ được ki
 
 **Lỗi tìm được khi xem ảnh chụp, đã sửa:** màn So sánh lộ trình mở ra ở cuối trang vì tiêu điểm nằm ở nút Quay lại. Nay tiêu điểm ở tiêu đề và có test.
 
-### Sự cố: test giao diện không ổn định (01/12/2026, chưa tái hiện lại, chưa sửa)
+### Sự cố: test giao diện không ổn định (01/12/2026)
+
+> **Cập nhật 02/12/2026:** lỗi `close` đến muộn đã được tái hiện chắc chắn và sửa ở cả app lẫn cách chờ của test (xem "Kết quả mới nhất" ở mục 2). Lỗi này **khớp với kiểu sai** của 8 test dưới đây, và sau khi sửa không lượt nào sai kể cả khi ép trễ. Vì các lượt sai ngày 01/12 không có stack nên **vẫn không chứng minh được** đó là nguyên nhân duy nhất. Phần dưới là ghi nhận tại thời điểm 01/12, câu "giữ nguyên code và test" không còn áp dụng.
 
 **Đã thấy** lúc 17:02–17:10 ngày 01/12/2026 bằng `python -B tools/run_tests.py`, trên **Edge** (bộ chạy luôn chọn Edge trước; lúc đó máy có 157.0.4341.60, log không ghi phiên bản). 9 trong 21 lượt sai, tổng cộng 10 lần test sai ở 8 test. Test bộ tính, store và bản lưu không sai lượt nào.
 
@@ -451,16 +491,21 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 1. **Kiểm tra tay bước 18–20** ở bảng dưới, ghi kết quả thật. Kiểm tra tự động trên app thật đã đạt (mục 2); **người thật chưa làm.**
 2. **Kiểm tra nâng cấp bằng bản lưu v2 do app cũ tạo:** đã đạt bằng kiểm tra tự động trên app thật, với `5198752` và `35c6f42` (mục 2).
 3. **G7 và trả một phần:** đã làm, chưa commit. Cần người thật làm bước 18–24.
-4. **Thứ tự mới theo đặc tả AI (kế hoạch được duyệt 02/12/2026):** (1) lõi thực đơn, đã làm; (2) sửa chung `close` đến muộn cho các hộp; (3) màn Thực đơn và lưu; (4) trợ lý Naive Bayes mở bản nháp mua; (5) ghi khoản chi phát sinh có danh mục và ngày; (6) ghi bữa ăn bằng giao dịch, xếp lại theo số thật; (7) trợ lý cho thực đơn; (8) dự báo tiền ăn tuần; (9) dự báo chi tháng. Bước 1–4, 7 và khung của 8 dùng được dữ liệu mẫu; 5, 6, kết luận của 8 và bước 9 cần giao dịch thực tế. Sửa hoặc đảo giao dịch và góp tiết kiệm xếp sau bước 5.
+4. **Thứ tự mới theo đặc tả AI (kế hoạch được duyệt 02/12/2026):** (1) lõi thực đơn, đã làm; (2) sửa `close` đến muộn cho các hộp, đã làm; (3) màn Thực đơn và lưu; (4) trợ lý Naive Bayes mở bản nháp mua; (5) ghi khoản chi phát sinh có danh mục và ngày; (6) ghi bữa ăn bằng giao dịch, xếp lại theo số thật; (7) trợ lý cho thực đơn; (8) dự báo tiền ăn tuần; (9) dự báo chi tháng. Bước 1–4, 7 và khung của 8 dùng được dữ liệu mẫu; 5, 6, kết luận của 8 và bước 9 cần giao dịch thực tế. Sửa hoặc đảo giao dịch và góp tiết kiệm xếp sau bước 5.
 
-**Sự cố test giao diện:** đã khoanh vùng, chưa tái hiện nên chưa sửa (mục 2). Hộp thanh toán mới đã bỏ qua `close` đến muộn; các hộp khác thì chưa. Nếu một lượt test sai thì đối chiếu với danh sách 8 test ở đó trước khi kết luận.
+**Bước kế tiếp: nối màn Thực đơn vào bộ lập kế hoạch hiện có** (`planMenu`, `swapMeal`, `replanMenu`, `recordMeal`, `applyMenuProposal`, `summarizeMenu` trong `src/core/menu.js`). Giao diện chỉ hiển thị và gửi thao tác; số tiền do bộ tính trả về. Cho nhập ngân sách, số ngày, số người, bữa, sở thích, món cần tránh; xem trước món trước và sau, chênh lệch và tổng mới rồi Áp dụng hoặc Bỏ. Hộp mới tạo bằng `dialogEl` (`src/ui/dom.js`) và gọi `dropClosedDrafts` trước thao tác mở. Hai ca phải giữ, theo [đặc tả](product-spec.md#trợ-lý-ai-tài-chính):
+
+1. **3.000.000 đ cho 30 ngày:** tổng giá ước tính không vượt ngân sách; ngày 80.000 đ và ngày 120.000 đ đều được nếu tổng cả kỳ trong hạn mức; món cần tránh không xuất hiện.
+2. **Đã chi 1.200.000 đ, còn 1.800.000 đ** (chưa có cam kết chi ăn uống khác): chỉ xếp lại các bữa chưa thực hiện trong phần còn lại; bữa đã ăn và lịch sử giao dịch giữ nguyên.
+
+**Sự cố test giao diện:** lỗi `close` đến muộn đã sửa (mục 2). Nếu một lượt test vẫn sai, giữ toàn bộ đầu ra rồi đối chiếu với danh sách 8 test ở đó.
 
 ### Danh sách kiểm tra tay: Chặng 2, các phần thêm và thanh toán
 
 **Chuẩn bị**
 
 1. Kéo nhánh: `git fetch`, `git switch feature/spending-simulation`, `git pull`.
-2. Làm theo [README.md](../README.md): `python -B tools/run_tests.py` (bản làm việc cần 555 đạt, 0 sai; bản trên remote 427; nếu có test giao diện sai, xem sự cố ở mục 2), rồi `python tools/serve.py`.
+2. Làm theo [README.md](../README.md): `python -B tools/run_tests.py` (bản làm việc cần 580 đạt, 0 sai; `2fca150` 555; bản trên remote 427; nếu có test giao diện sai, xem sự cố ở mục 2), rồi `python tools/serve.py`.
 3. Mở `http://127.0.0.1:8000/`, mở DevTools. Xóa dữ liệu trang, **trừ bước 1** nếu trình duyệt đang có bản lưu Chặng 1.
 
 | # | Thao tác | Cần thấy | Kết quả | Ghi chú |

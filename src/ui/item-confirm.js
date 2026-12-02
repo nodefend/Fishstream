@@ -1,12 +1,12 @@
 import { formatVnd } from '../core/money.js';
-import { el, setText } from './dom.js';
+import { dialogEl, el, setText } from './dom.js';
 
-/** Hỏi trước khi xóa một khoản.Escape hay nút Hủy đều là không làm. */
+/** Hỏi trước khi xóa một khoản. Escape hay nút Hủy đều là không làm. */
 export function createItemConfirm({ id, title, note, acceptLabel, onAccept, onCancel }) {
   /** Khoản đang hỏi; null khi đã trả lời. */
   let itemId = null;
   const text = el('p', { 'data-part': `${id}-item` });
-  const node = el('dialog', {
+  const node = dialogEl({
     class: 'panel narrow', role: 'alertdialog',
     'aria-labelledby': `${id}-title`, 'aria-describedby': `${id}-body`,
     onclose() {

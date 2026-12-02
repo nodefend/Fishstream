@@ -5,8 +5,65 @@ import { mountApp } from '../src/ui/app.js';
 import { createFakeStorage } from './fake-storage.js';
 import { equal, test } from './harness.js';
 
-// Sự kiện close của dialog đến sau, nên chờ một nhịp sau mỗi thao tác.
-export const tick = () => new Promise((resolve) => { setTimeout(resolve, 20); });
+// Sự kiện close của dialog đến sau lời gọi close(). Theo dõi từng lần đóng để chờ đúng sự kiện đó,
+// thay vì chờ một khoảng thời gian.
+const pendingCloses = [];
+const watched = new WeakSet();
+/** Sự kiện close của một hộp đến theo đúng thứ tự các lần đóng hộp đó. */
+function markArrived(dialog) {
+  const index = pendingCloses.findIndex((pending) => pending.dialog === dialog);
+  if (index !== -1) pendingCloses.splice(index, 1)[0].resolve();
+}
+const { close: nativeClose } = HTMLDialogElement.prototype;
+HTMLDialogElement.prototype.close = function close(...args) {
+  if (this.open) {
+    if (!watched.has(this)) {
+      watched.add(this);
+      // Gắn sau handler của app nên chạy sau cùng: lúc báo thì app đã xử lý xong.
+      this.addEventListener('close', (event) => { if (event.isTrusted) markArrived(this); });
+    }
+    const pending = { dialog: this };
+    pending.arrived = new Promise((resolve) => { pending.resolve = resolve; });
+    pendingCloses.push(pending);
+  }
+  return nativeClose.apply(this, args);
+};
+
+/** Chờ mọi sự kiện close đang đợi tới nơi. 10 giây chỉ là mức báo lỗi, không phải thời gian chờ. */
+export async function tick() {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Sự kiện close không tới sau 10 giây')), 10_000);
+  });
+  try {
+    while (pendingCloses.length > 0) {
+      await Promise.race([Promise.all(pendingCloses.map(({ arrived }) => arrived)), late]);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Giữ sự kiện close thật lại trước khi app nhận, rồi phát lại khi release(). Dùng để dựng đúng thứ tự
+ * "hộp cũ đóng, hộp mới mở, close của hộp cũ mới tới".
+ */
+export function holdCloses() {
+  const held = [];
+  const hold = (event) => {
+    event.stopImmediatePropagation();
+    held.push(event.target);
+    markArrived(event.target);
+  };
+  document.addEventListener('close', hold, true);
+  return {
+    get count() { return held.length; },
+    release() {
+      document.removeEventListener('close', hold, true);
+      for (const dialog of held.splice(0)) dialog.dispatchEvent(new Event('close'));
+    },
+  };
+}
 
 async function withApp(run, { storage = createFakeStorage() } = {}) {
   const root = document.createElement('div');

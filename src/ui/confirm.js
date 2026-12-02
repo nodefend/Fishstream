@@ -1,6 +1,6 @@
 import { formatVnd } from '../core/money.js';
 import { describeConfirmation } from '../explain/templates.js';
-import { el, setText } from './dom.js';
+import { dialogEl, el, setText } from './dom.js';
 
 /** Đóng bằng Escape, nút từ chối hay cách khác đều là từ chối. */
 export function createConfirm({ onAccept, onClose }) {
@@ -9,7 +9,7 @@ export function createConfirm({ onAccept, onClose }) {
   const headline = el('p', { class: 'headline', 'data-part': 'warning' });
   const detail = el('p', { 'data-part': 'warning-detail' });
   const box = el('div', { class: 'card result' }, headline, detail);
-  const node = el('dialog', {
+  const node = dialogEl({
     class: 'panel narrow', role: 'alertdialog',
     'aria-labelledby': 'confirm-title', 'aria-describedby': 'confirm-body', onclose: onClose,
   },

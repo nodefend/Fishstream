@@ -20,6 +20,7 @@ try {
   await import('./payment-ui.test.js');
   await import('./partial-payment-ui.test.js');
   await import('./goal-ui.test.js');
+  await import('./dialog-close.test.js');
   await import('./savings-ui.test.js');
   report.results = await runAll();
 

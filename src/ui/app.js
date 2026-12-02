@@ -21,6 +21,30 @@ export function mountApp(root, { store, sampleItemIds }) {
   let compared = [];
   let editedItemId = null;
   let currentPage = 'overview';
+  /** Số của lượt thử hoặc lượt lập mục tiêu đang mở. */
+  let session = 0;
+
+  /**
+   * Bỏ nháp của hộp đã đóng mà sự kiện close chưa tới. Gọi trước thao tác mới, để thao tác không bị nháp cũ
+   * chặn và close đến sau không còn gì để bỏ.
+   */
+  function dropClosedDrafts() {
+    const { trial, goalDraft } = store.getState();
+    if (trial && !simulator.isOpen) store.cancelTrial();
+    if (goalDraft && !goalForm.isOpen) store.cancelGoal();
+  }
+
+  /** Hộp con của một lượt: close đến khi lượt đã khác thì không còn việc gì để làm. */
+  function inSession(dialog, run) {
+    let openedIn = 0;
+    return {
+      open(...args) {
+        openedIn = session;
+        dialog().open(...args);
+      },
+      onClose() { if (openedIn === session) run(); },
+    };
+  }
 
   function openPage(id) {
     currentPage = id;
@@ -31,6 +55,7 @@ export function mountApp(root, { store, sampleItemIds }) {
 
   function openTrial(result) {
     if (result.status !== 'started') return;
+    session += 1;
     compared = [];
     shell.showMessage('');
     simulator.open(store.getState());
@@ -45,7 +70,7 @@ export function mountApp(root, { store, sampleItemIds }) {
     if (result.status === 'committed') {
       finish(describeCommitted(result.persisted));
     } else if (result.status === 'needs_confirmation') {
-      confirm.open(store.getState().trial.draft.item, result.confirmation);
+      confirmStep.open(store.getState().trial.draft.item, result.confirmation);
     } else {
       // conflict: thông báo hiện trong màn thử, nháp vẫn còn.
       confirm.close();
@@ -76,7 +101,9 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   function startGoal() {
+    dropClosedDrafts();
     if (store.startGoalDraft().status !== 'started') return;
+    session += 1;
     if (currentPage !== 'goal') openPage('goal');
     shell.showMessage('');
     goalForm.open(store.getState());
@@ -85,19 +112,25 @@ export function mountApp(root, { store, sampleItemIds }) {
   const overview = createOverview({
     sampleItemIds,
     onTry() {
+      dropClosedDrafts();
       editedItemId = null;
       openTrial(store.startNewTrial({ name: suggestName() }));
     },
     onEdit(itemId) {
+      dropClosedDrafts();
       editedItemId = itemId;
       openTrial(store.startEditTrial(itemId));
     },
     onPay(itemId) {
+      dropClosedDrafts();
       const result = store.startPayment(itemId);
       if (result.status !== 'ready') return;
       payDialog.open(result.request);
     },
-    onRemove: (item) => removeConfirm.open(item),
+    onRemove(item) {
+      dropClosedDrafts();
+      removeConfirm.open(item);
+    },
     onGoal() {
       if (store.getState().goal) openPage('goal');
       else startGoal();
@@ -152,6 +185,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   const settings = createSettings({
     onPreview: (texts) => store.previewSettings(texts),
     onSave(texts) {
+      dropClosedDrafts();
       const result = store.saveSettings(texts);
       if (result.status !== 'committed') return;
       settings.fill(store.getState());
@@ -180,7 +214,7 @@ export function mountApp(root, { store, sampleItemIds }) {
         compared.push({ amount, result: trial.evaluation.trial });
         compared.sort((a, b) => a.amount - b.amount);
       }
-      compare.open(trial.evaluation.current, compared);
+      compareStep.open(trial.evaluation.current, compared);
     },
     onCommit: () => handleCommit(store.requestCommit()),
     onClose() {
@@ -190,22 +224,24 @@ export function mountApp(root, { store, sampleItemIds }) {
     onReload: reload,
   });
 
-  const compare = createCompare({ onClose: () => simulator.focusPrice() });
+  const compareStep = inSession(() => compare, () => simulator.focusPrice());
+  const compare = createCompare({ onClose: compareStep.onClose });
 
+  const confirmStep = inSession(() => confirm, () => {
+    const { trial } = store.getState();
+    if (trial?.confirmation) store.rejectCommit();
+    if (trial) simulator.focusPrice();
+  });
   const confirm = createConfirm({
     onAccept: (shown) => handleCommit(store.confirmCommit(shown)),
-    onClose() {
-      const { trial } = store.getState();
-      if (trial?.confirmation) store.rejectCommit();
-      if (trial) simulator.focusPrice();
-    },
+    onClose: confirmStep.onClose,
   });
 
   const goalForm = createGoalForm({
     onChange: (field, text) => store.changeGoal(field, text),
     onSimulate() {
       const { evaluation } = store.getState().goalDraft;
-      if (evaluation && evaluation.result.remaining > 0) goalCompare.open(evaluation);
+      if (evaluation && evaluation.result.remaining > 0) goalCompareStep.open(evaluation);
     },
     onClose() {
       if (store.getState().goalDraft) store.cancelGoal();
@@ -214,13 +250,16 @@ export function mountApp(root, { store, sampleItemIds }) {
     onReload: reload,
   });
 
+  const goalCompareStep = inSession(() => goalCompare, () => {
+    if (store.getState().goalDraft) goalForm.focus();
+  });
   const goalCompare = createGoalCompare({
     onSelect(optionId) {
       if (store.selectGoalOption(optionId).status !== 'selected') return;
       goalPreview.open(store.getState().goalDraft);
     },
     onSavings: (optionId, title) => savings.open(optionId, title),
-    onClose() { if (store.getState().goalDraft) goalForm.focus(); },
+    onClose: goalCompareStep.onClose,
   });
 
   const savings = createSavingsDialog({

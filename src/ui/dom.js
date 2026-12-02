@@ -12,6 +12,16 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+/**
+ * Tạo dialog. Sự kiện close đến sau lúc đóng, có thể đến khi hộp đã mở lại cho lượt khác; khi đó onclose
+ * không được gọi, để lượt cũ không phá lượt mới.
+ */
+export function dialogEl({ onclose, ...props }, ...children) {
+  const node = el('dialog', props, ...children);
+  node.addEventListener('close', () => { if (!node.open) onclose(); });
+  return node;
+}
+
 /** Chỉ ghi khi đổi, để vùng aria-live không đọc lại câu cũ. */
 export function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
