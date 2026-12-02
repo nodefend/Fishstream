@@ -63,7 +63,7 @@ export function createMenuPage({ onCreate, onFoodEntry, onPreview }) {
         el('dt', {}, 'Dự kiến cho các bữa chưa thực hiện'), metrics[3]),
       replan),
     el('section', { class: 'card' }, el('h2', {}, 'Các bữa trong kỳ'), list));
-  const node = el('section', { class: 'page' },
+  const node = el('section', { class: 'tool-page' },
     el('h1', { tabindex: '-1' }, 'Thực đơn'), form, message, content);
   let displayedMenu;
 

@@ -4,6 +4,53 @@
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
+## 02/12/2026 · Mục 5.2: Thử ngân sách 7 ngày (FS-11)
+
+Nhánh `feature/budget-trial-7d-ui` tách từ `986c92d17937b83e0cc3d4873f9992927d263b43`
+trên `integration/savings-and-budget-trial` (822 test ở mốc nền).
+
+### Cách mở và dữ liệu demo
+
+1. Chạy `python -B tools/serve.py` tại thư mục gốc và mở app bằng hồ sơ trình duyệt thử mới.
+   Trong **Công cụ → Thực đơn**, lập thực đơn 7 ngày từ **18/12/2026**. Chọn bữa đầu,
+   bấm **Ghi bữa đã ăn**, nhập **200.000 đ** và xác nhận.
+2. Trong **Lịch sử → Ghi chi ăn uống**, ghi **250.000 đ** ngày **24/12/2026**. Để kiểm bộ lọc,
+   ghi thêm **10.000 đ** ngày **17/12**, **15.000 đ** ngày **25/12**, và thanh toán một
+   khoản mua đã chốt **100.000 đ**. Ca này có năm dòng Lịch sử và số dư **3.425.000 đ**.
+3. Mở **Công cụ → Thử ngân sách 7 ngày**, nhập **630.000 đ** và **18/12/2026**, bấm **Thử**.
+   Kỳ **18–24/12** có **450.000 đ** đã chi, **180.000 đ** còn lại và mức tham khảo
+   **90.000 đ/ngày**. Ngày tham chiếu của app **22/12** là **Ngày 5 trên 7**, còn **2 ngày sau hôm nay**.
+4. Mở **Xem giao dịch trong kỳ**. Danh sách có đúng hai dòng **200.000 đ** và **250.000 đ**.
+   Đổi hạn mức xuống **400.000 đ** rồi bấm **Thử**. Kết quả vượt **50.000 đ**, tổng chi và hai
+   giao dịch đối chiếu giữ nguyên. Rời màn hoặc tải lại rồi mở lại để thấy biểu mẫu trống.
+
+Bộ tính cộng mọi giao dịch Ăn uống đã ghi từ ngày 1 đến hết ngày 7. Ngày tham chiếu chỉ tính
+tiến độ, nên giao dịch đã ghi vào ngày 7 vẫn có mặt khi app đang ở ngày 5. Mức chi tham khảo
+chia phần còn lại cho số ngày sau ngày tham chiếu, làm tròn xuống. Lượt thử giữ trong bộ nhớ
+của màn hình và chỉ đọc kế hoạch cùng sổ giao dịch.
+
+### Kết quả kiểm thử
+
+- `python -B tools/run_tests.py` chạy **827 test, 827 đạt, 0 sai**. Có thêm hai test bộ tính
+  và ba test giao diện FS-11. Chromium trên máy đám mây dùng wrapper tạm thêm `--no-sandbox`.
+- **Web trên Chromium headless:** đã chạy dữ liệu demo qua giao diện thật. Dùng Tab, Shift+Tab
+  và Enter để chuyển từ Công cụ đến màn thử, gửi biểu mẫu, xem giao dịch và thử hạn mức khác.
+  Tại **320 và 360 px**, không cuộn ngang và các nút chính nhận được thao tác. Đã kiểm đầu vào
+  âm, ngày trống, ngày không lập đủ kỳ, hạn mức 0 đ hoặc vừa đủ, kỳ trống, kỳ chưa bắt đầu và
+  kỳ kết thúc. Sau khi rời màn và tải lại, giá trị `localStorage`, Lịch sử, số dư và bữa đã ăn
+  giữ nguyên.
+- **Hồi quy trên web:** Tiết kiệm thực tế vẫn giữ **8.200.000 đ** và đạt **tháng 9** sau tải lại.
+  Thực đơn vẫn áp dụng đề xuất **1.799.000 đ** sau khi ghi **1.200.000 đ**. Lịch lương trễ vẫn
+  thiếu **300.000 đ** ngày 5 và về **1.700.000 đ** ngày 8.
+
+### Quyết định còn mở và phần chưa kiểm
+
+- Ngưỡng vàng theo nhịp chi (K13/G9) chưa chốt. Quy tắc đề xuất là xanh khi chi không vượt
+  nhịp tương ứng với số ngày đã qua, vàng khi vượt nhịp nhưng còn trong hạn mức, đỏ khi vượt
+  hạn mức. Hiện chỉ dùng xanh cho **Còn trong hạn mức** và đỏ cho **Vượt hạn mức**.
+- Chưa kiểm bằng trình đọc màn hình, trình duyệt có giao diện hoặc thiết bị cảm ứng thật.
+  Đề xuất đổi món và áp dụng sang Thực đơn thuộc FS-12.
+
 ## 02/12/2026 · Mục 3.3: Tiết kiệm thực tế
 
 Nhánh `feature/savings-progress` tạo từ `677fffb79d8d1c0eb67457012995fb2a8832b029`

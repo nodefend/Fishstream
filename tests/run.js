@@ -14,6 +14,7 @@ try {
   const { runMenuCases } = await import('./menu.test.js');
   await import('./food-menu.test.js');
   await import('./trial7.test.js');
+  await import('./trial7-ui.test.js');
   await import('./store.test.js');
   await import('./item.test.js');
   await import('./payment.test.js');

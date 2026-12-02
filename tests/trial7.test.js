@@ -17,6 +17,7 @@ test('thử 7 ngày: đã chi 450.000 đ trong hạn mức 630.000 đ, còn 180.
   ];
   deepEqual(calculateTrial7({ ...period, transactions }), {
     ...period, endDate: '2027-01-03', spent: 450_000, remaining: 180_000, overLimit: 0,
+    transactions, progress: null,
   });
 });
 
@@ -35,6 +36,7 @@ test('thử 7 ngày: tính ngày 1 và 7, loại khoản ngoài kỳ và khoản
   ];
   const result = calculateTrial7({ ...period, transactions });
   deepEqual([result.spent, result.remaining, result.overLimit], [110_000, 520_000, 0]);
+  deepEqual(result.transactions.map(({ id }) => id), ['day-1', 'day-7']);
 });
 
 test('thử 7 ngày: đã chi 700.000 đ thì vượt 70.000 đ', () => {
@@ -92,4 +94,27 @@ test('thử 7 ngày: dùng quy tắc VND nguyên và ngày ISO của dự án', 
   throws(() => calculateTrial7({
     ...input, transactions: [expense('invalid', '2026-12-28', -10_000)],
   }), /VND nguyên/);
+});
+
+test('thử 7 ngày: ngày 5 còn hai ngày sau hôm nay và chi tham khảo 90.000 đ/ngày', () => {
+  const transactions = [expense('first', '2026-12-28', 200_000), expense('last', '2027-01-03', 250_000)];
+  const result = calculateTrial7({ ...period, transactions, asOf: '2027-01-01' });
+  deepEqual(result.progress, { phase: 'active', day: 5, totalDays: 7, daysLeft: 2, perDay: 90_000 });
+  equal(result.spent, 450_000);
+  deepEqual(result.transactions, transactions);
+});
+
+test('thử 7 ngày: phân biệt trước kỳ, ngày cuối và sau kỳ; cuối kỳ vẫn tính đủ tiền', () => {
+  const transactions = [expense('last', '2027-01-03', 250_000)];
+  for (const [asOf, phase, day, daysLeft] of [
+    ['2026-12-27', 'upcoming', 0, 7],
+    ['2027-01-03', 'active', 7, 0],
+    ['2027-01-04', 'ended', 7, 0],
+  ]) {
+    const result = calculateTrial7({ ...period, transactions, asOf });
+    deepEqual(result.progress, { phase, day, totalDays: 7, daysLeft, perDay: null });
+    equal(result.spent, 250_000);
+  }
+  const result = calculateTrial7({ ...period, limit: 10_000, transactions, asOf: '2027-01-01' });
+  equal(result.progress.perDay, null);
 });

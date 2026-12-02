@@ -6,6 +6,7 @@ import { createChatbox } from './chatbox.js';
 import { createCompare } from './compare.js';
 import { createConfirm } from './confirm.js';
 import { createContributionDialog } from './contribution-dialog.js';
+import { el } from './dom.js';
 import { createFoodExpenseDialog } from './food-expense.js';
 import { createGoalCompare, createGoalForm, createGoalPreview } from './goal-dialogs.js';
 import { createGoalPage } from './goal-page.js';
@@ -19,6 +20,7 @@ import { createSavingsDialog } from './savings-dialog.js';
 import { createSettings } from './settings.js';
 import { createShell } from './shell.js';
 import { createSimulator } from './simulator.js';
+import { createTrial7Page } from './trial7-page.js';
 
 /** Nối màn hình với store. Trả hàm gỡ app. */
 export function mountApp(root, { store, sampleItemIds }) {
@@ -52,10 +54,13 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   function openPage(id) {
+    if (currentPage === 'trial7' && id !== 'trial7') trial7Page.reset();
     currentPage = id;
     shell.showMessage('');
     if (id === 'settings') settings.fill(store.getState());
-    shell.show(id);
+    if (id === 'menu' || id === 'trial7') showTool(id);
+    shell.show(id === 'trial7' ? 'menu' : id);
+    if (id === 'trial7') trial7Page.focus();
   }
 
   function openTrial(result) {
@@ -87,6 +92,7 @@ export function mountApp(root, { store, sampleItemIds }) {
     menuPreview.node.close();
     foodDialog.node.close();
     contribution.node.close();
+    trial7Page.reset();
     store.reload();
     settings.fill(store.getState());
     finish('Đã tải bản kế hoạch mới.');
@@ -224,6 +230,30 @@ export function mountApp(root, { store, sampleItemIds }) {
       return result;
     },
   });
+  const trial7Page = createTrial7Page({ getPlan: () => store.getState().plan });
+  const tools = [
+    { id: 'menu', label: 'Thực đơn', page: menuPage },
+    { id: 'trial7', label: 'Thử ngân sách 7 ngày', page: trial7Page },
+  ].map(({ id, label, page }) => ({
+    id, page, button: el('button', {
+      type: 'button', class: 'button small', 'data-tool': id, onclick: () => openPage(id),
+    }, label),
+  }));
+  const toolsPage = {
+    node: el('section', { class: 'page', 'aria-label': 'Công cụ' },
+      el('nav', { class: 'tools-nav', 'aria-label': 'Công cụ' }, ...tools.map(({ button }) => button)),
+      ...tools.map(({ page }) => page.node)),
+  };
+
+  function showTool(id) {
+    for (const tool of tools) {
+      const active = tool.id === id;
+      tool.page.node.hidden = !active;
+      tool.button.classList.toggle('primary', active);
+      if (active) tool.button.setAttribute('aria-current', 'page');
+      else tool.button.removeAttribute('aria-current');
+    }
+  }
 
   const menuPreview = createMenuPreview({
     onApply() {
@@ -269,11 +299,14 @@ export function mountApp(root, { store, sampleItemIds }) {
     pages: [
       { id: 'overview', label: 'Tổng quan', page: overview },
       { id: 'goal', label: 'Mục tiêu', page: goalPage },
-      { id: 'menu', label: 'Thực đơn', page: menuPage },
+      { id: 'menu', label: 'Công cụ', page: toolsPage },
       { id: 'history', label: 'Lịch sử', page: history },
       { id: 'settings', label: 'Thiết lập', page: settings },
     ],
-    onOpen: openPage,
+    onOpen(id) {
+      openPage(id);
+      if (id === 'menu') tools[0].button.focus();
+    },
     onReload: reload,
   });
 
