@@ -13,6 +13,7 @@ import { createItemConfirm } from './item-confirm.js';
 import { createMenuPage, createMenuPreview } from './menu-page.js';
 import { createOverview } from './overview.js';
 import { createPayDialog } from './pay-dialog.js';
+import { createSalaryDelayDialog } from './salary-delay.js';
 import { createSavingsDialog } from './savings-dialog.js';
 import { createSettings } from './settings.js';
 import { createShell } from './shell.js';
@@ -65,7 +66,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   function finish(message) {
-    for (const dialog of [confirm, simulator, savings, goalPreview, goalCompare, goalForm]) dialog.close();
+    for (const dialog of [confirm, simulator, salaryDelay, savings, goalPreview, goalCompare, goalForm]) dialog.close();
     shell.showMessage(message);
   }
 
@@ -270,11 +271,21 @@ export function mountApp(root, { store, sampleItemIds }) {
       compareStep.open(trial.evaluation.current, compared);
     },
     onCommit: () => handleCommit(store.requestCommit()),
+    onSalaryDelay() {
+      if (!simulator.isOpen || store.getState().trial?.draft.mode !== 'add') return;
+      simulator.close();
+      store.cancelTrial();
+      salaryDelay.open(store.getState().plan);
+    },
     onClose() {
       if (store.getState().trial) store.cancelTrial();
-      overview.focus(editedItemId);
+      if (!salaryDelay.isOpen) overview.focus(editedItemId);
     },
     onReload: reload,
+  });
+
+  const salaryDelay = createSalaryDelayDialog({
+    onClose() { if (currentPage === 'overview' && !simulator.isOpen) overview.focus(); },
   });
 
   const compareStep = inSession(() => compare, () => simulator.focusPrice());
@@ -372,7 +383,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   root.replaceChildren(
-    shell.node, simulator.node, compare.node, confirm.node, payDialog.node, removeConfirm.node,
+    shell.node, simulator.node, salaryDelay.node, compare.node, confirm.node, payDialog.node, removeConfirm.node,
     goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node, foodDialog.node, menuPreview.node,
   );
   const unsubscribe = store.subscribe(render);

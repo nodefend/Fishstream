@@ -17,14 +17,14 @@ function assertItem(item) {
   toUtcDay(item.dueDate);
 }
 
-/** Tổng khoản còn phải trả đến hết kỳ, kể cả khoản quá hạn. Mỗi id tính một lần. */
-function sumExpected(items, transactions, periodEnd) {
+/** Khoản còn phải trả đến hết kỳ, kể cả khoản quá hạn. Mỗi id tính một lần. */
+export function outstandingItemsInPeriod({ plannedItems, transactions = [], periodEnd }) {
   const lastDay = toUtcDay(periodEnd);
   const payments = sumPayments(transactions);
   const seen = new Map();
-  let total = 0;
+  const outstanding = [];
 
-  for (const item of items) {
+  for (const item of plannedItems) {
     assertItem(item);
     const previous = seen.get(item.id);
     if (previous) {
@@ -37,12 +37,13 @@ function sumExpected(items, transactions, periodEnd) {
     seen.set(item.id, item);
 
     if (item.status === 'dismissed' || item.status === 'paid') continue;
-    const dueDay = toUtcDay(item.dueDate);
-    if (dueDay <= lastDay) total += Math.max(0, item.amount - (payments.get(item.id) ?? 0));
+    const remaining = item.amount - (payments.get(item.id) ?? 0);
+    if (remaining > 0 && toUtcDay(item.dueDate) <= lastDay) {
+      outstanding.push({ id: item.id, name: item.name, dueDate: item.dueDate, remaining });
+    }
   }
 
-  if (!Number.isSafeInteger(total)) throw new RangeError('Tổng dự kiến quá lớn');
-  return total;
+  return outstanding;
 }
 
 /**
@@ -56,7 +57,9 @@ export function calculateBudget({
   assertVnd(reserve, 'Dự phòng');
 
   const days = daysRemaining(asOf, periodEnd);
-  const expected = sumExpected(plannedItems, transactions, periodEnd);
+  const expected = outstandingItemsInPeriod({ plannedItems, transactions, periodEnd })
+    .reduce((total, { remaining }) => total + remaining, 0);
+  if (!Number.isSafeInteger(expected)) throw new RangeError('Tổng dự kiến quá lớn');
   const beforeReserve = balance - expected;
   const available = beforeReserve - reserve;
 

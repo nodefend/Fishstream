@@ -4,6 +4,61 @@
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
+## 02/12/2026 · Chặng 4: Mô phỏng lương về trễ
+
+Nhánh `feature/salary-delay-simulation` tách từ
+`a905eb4f4d8d80c9f1085217a303e52cc891511b` trên `feature/food-expense-menu-replan`.
+Kỳ mô phỏng lấy từ `asOf` đến `periodEnd`, tính cả hai ngày. Hai lịch cùng đọc số dư hiện
+tại và các khoản còn phải trả trong kỳ. Khoản quá hạn được đưa vào ngày đầu. Thu và chi trong
+cùng ngày được cộng trừ trước khi xét số dư âm hoặc hụt dự phòng. Tiền lương ngoài kỳ được
+ghi chú riêng và không cộng vào số dư cuối kỳ.
+
+Mở **Tổng quan → Thử khoản chi → Thử lương về trễ**. Ngày nhận dự kiến phải từ ngày đầu kỳ
+trở đi và ngày nhận trễ phải sau ngày dự kiến. Mô phỏng chỉ giữ dữ liệu trong hộp thoại.
+Đổi ngày rồi bấm **So sánh lịch** để thử lại. **Hủy** quay về Tổng quan.
+
+### Nghiệm thu trên web
+
+1. Chạy `python -B tools/serve.py` từ thư mục gốc. Mở app tại `http://127.0.0.1:8000/`
+   bằng hồ sơ trình duyệt thử mới. Trong DevTools Console của hồ sơ thử, nhập dữ liệu sau
+   và tải lại. Ca này dùng các ngày thứ 4, 5, 8 của kỳ demo 22–31/12/2026.
+
+   ```js
+   const profileId = 'demo-student';
+   const asOf = '2026-12-22';
+   localStorage.setItem(`fishstream:v1:${profileId}:${asOf}`, JSON.stringify({
+     schemaVersion: 5, profileId, stageId: asOf,
+     plan: {
+       profileId, asOf, periodEnd: '2026-12-31', revision: 1,
+       balance: 500_000, reserve: 300_000, goal: null, transactions: [],
+       plannedItems: [{
+         id: 'bill', name: 'Hóa đơn', amount: 800_000, dueDate: '2026-12-26', status: 'confirmed',
+       }],
+     },
+   }));
+   ```
+
+2. Chọn **Thử khoản chi → Thử lương về trễ**. Nhập **2.000.000 đ**, ngày dự kiến
+   **25/12/2026** và ngày trễ **29/12/2026**, rồi bấm **So sánh lịch**. Lịch gốc đủ trả
+   hóa đơn ngày **26/12**. Lịch trễ thiếu **300.000 đ** hôm đó, có **1.700.000 đ**
+   cuối ngày **29/12** và cuối kỳ.
+3. Đổi ngày trễ sang **01/01/2027** rồi so sánh lại. Lịch trễ hiện **Thu nhập ngoài kỳ**
+   và số dư cuối kỳ **-300.000 đ**. Bấm **Hủy**, kiểm tra Tổng quan vẫn **500.000 đ**
+   và Lịch sử trống. Mở mô phỏng lần nữa, nhập thử rồi tải lại. Hộp đóng và bản lưu giữ nguyên.
+
+### Kết quả kiểm thử
+
+- `python -B tools/run_tests.py` chạy **762 test, 762 đạt, 0 sai**. Bộ test gồm ca chính,
+  lương và hóa đơn cùng ngày, khoản trả một phần hoặc đã trả đủ, khoản quá hạn, hụt
+  dự phòng, thu ngoài kỳ và hồi quy ghi chi ăn uống, xếp lại thực đơn, đọc schema 5.
+- Đã tự động chạy ca chính trên trang app thật bằng Chromium headless với `localStorage`
+  thật. Đã đối chiếu số dư và bản lưu sau Hủy và tải lại, kiểm Lịch sử và thử ngày
+  nhận ngoài kỳ. Demo chạy không cần API key. Chromium trên máy đám mây dùng wrapper
+  tạm thêm `--no-sandbox`.
+- Đã chạy lại trên web luồng ghi chi ăn uống **1.200.000 đ**, Hủy rồi Áp dụng đề xuất
+  thực đơn **1.799.000 đ**, và tải lại bản lưu schema 5. Lịch sử vẫn có một giao dịch.
+- Chưa kiểm tra thủ công trên trình duyệt có giao diện hoặc bằng trình đọc màn hình.
+
 ## 02/12/2026 · Ghi chi ăn uống và xếp lại thực đơn
 
 Nhánh làm việc `feature/food-expense-menu-replan` tách từ

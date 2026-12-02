@@ -79,6 +79,10 @@ dialog.wide { width: min(960px, calc(100vw - 24px)); }
 .compare-table tbody th .muted { display: block; font-weight: 400; }
 .compare-table .one-line { white-space: nowrap; }
 .compare-table .one-line::before { white-space: normal; }
+.salary-table caption { text-align: left; font-weight: 700; }
+.salary-table td { overflow-wrap: anywhere; }
+.salary-table [data-cashflow-status="short_cost"] { color: var(--bad); background: var(--bad-bg); }
+.salary-table [data-cashflow-status="short_reserve"] { color: var(--warn); background: var(--warn-bg); }
 [data-part="savings-input"] { margin-bottom: 12px; }
 dialog::backdrop { background: rgb(33 33 48 / 45%); }
 .panel-head { padding: 16px 20px; margin: 0 -20px 16px; background: var(--plum-soft); }

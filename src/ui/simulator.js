@@ -29,7 +29,7 @@ function planColumn(title, name) {
   };
 }
 
-export function createSimulator({ onName, onPrice, onCompare, onCommit, onClose, onReload }) {
+export function createSimulator({ onName, onPrice, onCompare, onCommit, onSalaryDelay, onClose, onReload }) {
   const title = el('h2', { id: 'trial-title' }, 'Thử phương án');
   const notices = el('div', { role: 'status', 'data-part': 'notices' });
   const name = el('input', {
@@ -53,6 +53,9 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onClose,
   const commit = el('button', {
     type: 'submit', class: 'button primary', 'data-action': 'commit',
   }, 'Chốt kế hoạch');
+  const salaryDelay = el('button', {
+    type: 'button', class: 'button', 'data-action': 'try-salary-delay', onclick: onSalaryDelay,
+  }, 'Thử lương về trễ');
 
   const node = dialogEl({ class: 'panel', 'aria-labelledby': 'trial-title', onclose: onClose },
     el('form', { onsubmit: (event) => { event.preventDefault(); onCommit(); } },
@@ -65,7 +68,7 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onClose,
       live,
       el('p', { class: 'muted' }, 'Chốt chỉ lưu vào kế hoạch dự kiến, chưa trừ số dư.'),
       el('div', { class: 'actions' },
-        commit, compare,
+        commit, compare, salaryDelay,
         el('button', {
           type: 'button', class: 'button', 'data-action': 'cancel', onclick: () => node.close(),
         }, 'Hủy, giữ kế hoạch hiện tại'))));
@@ -87,6 +90,7 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onClose,
     render(state) {
       const { draft, priceError, nameError, autoName, evaluation } = state.trial;
       setText(title, draft.mode === 'edit' ? 'Sửa khoản đã chốt' : 'Thử phương án');
+      salaryDelay.hidden = draft.mode === 'edit';
       renderNotices(notices, state, onReload);
 
       setText(error, priceError ? PRICE_ERRORS[priceError] : '');
