@@ -4,6 +4,43 @@
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
+## 02/12/2026 · AI-2 — Nghiệm thu chat xếp lại bữa theo kỳ thử 7 ngày
+
+Nhánh `feature/ai-meal-replan`, commit đã kiểm
+`79b7e05c328b9e0327b772a4cb7978363ea3dd8a` (tách từ `f8082be`, FS-12).
+Dữ liệu thử lấy từ mục 5.3 bên dưới.
+
+### Kết quả
+
+**Đạt nghiệm thu.**
+
+- **Web:** lượt cuối đạt **42/42** bước kiểm tự động trên Microsoft Edge 158.0.4370.45
+  headless, hồ sơ trình duyệt thử mới. Câu hỏi được gõ bằng bàn phím và bấm đúng nút
+  trong từng tin nhắn. Chưa có người dùng kiểm tay.
+- **Bộ test:** `python -B tools/run_tests.py` đạt **845/845**.
+
+### Bốn ca đã đạt
+
+1. **Thiếu dữ liệu.** Có Thực đơn nhưng chưa bấm Thử ở kỳ thử: chat nói cần kỳ thử 7 ngày
+   và chỉ đưa nút **Mở Thử ngân sách 7 ngày**. Có kỳ thử nhưng chưa có Thực đơn: chat nói
+   cần lập Thực đơn và chỉ đưa nút **Mở Thực đơn**. Cả hai ca không mở hộp xem trước và
+   không ghi bản lưu.
+2. **Câu mơ hồ.** “Đổi món giúp mình” nhận câu hỏi lại về phạm vi (một bữa cụ thể hay các
+   bữa còn lại theo kỳ thử 7 ngày). Câu trả lời không có nút và chưa mở hộp xem trước.
+3. **Nút cũ.** Sau khi đổi kỳ thử, nút trong tin nhắn cũ hết hiệu lực: không mở đề xuất cũ
+   hay đề xuất của kỳ mới, bản lưu giữ nguyên. Gửi lại yêu cầu thì nút mới mở đúng kỳ
+   hiện tại. Nút cũng hết hiệu lực khi bấm Thử lại cùng giá trị hoặc khi rời màn thử.
+4. **Luồng chính.** “Xếp lại các bữa còn lại cho vừa ngân sách 7 ngày” mở đúng hộp FS-12:
+   đề xuất **159.000 đ** trong trần **160.000 đ**. Hủy giữ nguyên bản lưu. Áp dụng chỉ đổi
+   `menu` và `revision`. Sau khi tải lại, Lịch sử vẫn **2 dòng** và số dư **3.500.000 đ**.
+
+### Phạm vi còn lại
+
+- Chat chưa hỗ trợ tiếp yêu cầu đổi một bữa cụ thể, dù câu hỏi lại có nêu lựa chọn này.
+- Chưa kiểm: kiểm tay; bàn phím trong chat và trong hộp xem trước; trình đọc màn hình;
+  trình duyệt có giao diện; thiết bị cảm ứng; ca tab khác sửa dữ liệu khi hộp được mở
+  từ chat.
+
 ## 02/12/2026 · Mục 5.3: Điều chỉnh bữa còn lại từ kỳ thử 7 ngày (FS-12)
 
 Nhánh `feature/trial7-meal-replan` tách từ `b8bd5e8c1d63a08d9302f3b8ecef633ca95aed45`
