@@ -13,6 +13,7 @@ import { createContributionDialog, createContributionRemove } from './contributi
 import { createCorrectionDialog } from './correction-dialog.js';
 import { el } from './dom.js';
 import { createEntryDialog } from './entry-dialog.js';
+import { createExpenseReductionDialog } from './expense-reduction.js';
 import { createFoodExpenseDialog } from './food-expense.js';
 import { createGoalCompare, createGoalForm, createGoalPreview } from './goal-dialogs.js';
 import { createGoalPage } from './goal-page.js';
@@ -80,7 +81,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   function finish(message) {
-    for (const dialog of [confirm, simulator, salaryDelay, purchaseDelay, savings, goalPreview, goalCompare, goalForm]) {
+    for (const dialog of [confirm, simulator, ...cashflowTrials, savings, goalPreview, goalCompare, goalForm]) {
       dialog.close();
     }
     shell.showMessage(message);
@@ -440,19 +441,22 @@ export function mountApp(root, { store, sampleItemIds }) {
     onCommit: () => handleCommit(store.requestCommit()),
     onSalaryDelay: () => openCashflowTrial(salaryDelay),
     onPurchaseDelay: () => openCashflowTrial(purchaseDelay),
+    onExpenseReduction: () => openCashflowTrial(expenseReduction),
     onClose() {
       if (store.getState().trial) store.cancelTrial();
-      if (!salaryDelay.isOpen && !purchaseDelay.isOpen) overview.focus(editedItemId);
+      if (!cashflowTrials.some((dialog) => dialog.isOpen)) overview.focus(editedItemId);
     },
     onReload: reload,
   });
 
   function restoreCashflowFocus() {
-    if (currentPage === 'overview' && !simulator.isOpen && !salaryDelay.isOpen && !purchaseDelay.isOpen) overview.focus();
+    if (currentPage === 'overview' && !simulator.isOpen && !cashflowTrials.some((dialog) => dialog.isOpen)) overview.focus();
   }
 
   const salaryDelay = createSalaryDelayDialog({ onClose: restoreCashflowFocus });
   const purchaseDelay = createPurchaseDelayDialog({ protectedIds: sampleItemIds, onClose: restoreCashflowFocus });
+  const expenseReduction = createExpenseReductionDialog({ protectedIds: sampleItemIds, onClose: restoreCashflowFocus });
+  const cashflowTrials = [salaryDelay, purchaseDelay, expenseReduction];
 
   const compareStep = inSession(() => compare, () => simulator.focusPrice());
   const compare = createCompare({ onClose: compareStep.onClose });
@@ -554,7 +558,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   }
 
   root.replaceChildren(
-    shell.node, simulator.node, salaryDelay.node, purchaseDelay.node,
+    shell.node, simulator.node, ...cashflowTrials.map((dialog) => dialog.node),
     compare.node, confirm.node, payDialog.node, removeConfirm.node,
     goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node, foodDialog.node, menuPreview.node,
     contribution.node, contributionRemove.node, entryDialog.node, correction.node,

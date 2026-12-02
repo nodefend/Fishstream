@@ -6,7 +6,7 @@ import { dialogEl, el, setText } from './dom.js';
 
 export function createPurchaseDelayDialog({ protectedIds, onClose }) {
   let plan = null;
-  const purchase = el('select', { id: 'purchase-delay-item', class: 'purchase-delay-select', 'aria-describedby': 'purchase-delay-error' });
+  const purchase = el('select', { id: 'purchase-delay-item', class: 'cashflow-select', 'aria-describedby': 'purchase-delay-error' });
   const date = el('input', { id: 'purchase-delay-date', type: 'date', 'aria-describedby': 'purchase-delay-error' });
   const period = el('p', { class: 'muted' });
   const error = el('p', { class: 'error', role: 'status', id: 'purchase-delay-error' });

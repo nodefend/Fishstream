@@ -1,6 +1,6 @@
 import { outstandingItemsInPeriod } from './budget.js';
 import { addDays, daysRemaining, toUtcDay } from './dates.js';
-import { hasPayments } from './ledger.js';
+import { hasPayments, ITEM_CATEGORIES } from './ledger.js';
 import { parseVnd } from './money.js';
 
 function validDate(date) {
@@ -41,16 +41,16 @@ function groupDueItems(items, asOf) {
 const sumDue = (items) => items.reduce((total, item) => total + item.remaining, 0);
 
 /** Hai lịch độc lập, cùng số dư đầu kỳ và quy tắc tính số dư cuối ngày. */
-function compareDays(plan, count, { items, shiftedItems = items, salary = 0, expectedDate, delayedDate }) {
+function compareDays(plan, count, { items, scenarioItems = items, salary = 0, expectedDate, delayedDate }) {
   const dueByDate = groupDueItems(items, plan.asOf);
-  const shiftedDue = items === shiftedItems ? dueByDate : groupDueItems(shiftedItems, plan.asOf);
+  const scenarioDue = items === scenarioItems ? dueByDate : groupDueItems(scenarioItems, plan.asOf);
   let originalBalance = plan.balance;
   let delayedBalance = plan.balance;
   const days = [];
   for (let index = 0; index < count; index += 1) {
     const date = addDays(plan.asOf, index);
     const due = dueByDate.get(date) ?? [];
-    const delayedDue = shiftedDue.get(date) ?? [];
+    const delayedDue = scenarioDue.get(date) ?? [];
     const original = closeDay(originalBalance, date === expectedDate ? salary : 0, sumDue(due), plan.reserve);
     const delayed = closeDay(delayedBalance, date === delayedDate ? salary : 0, sumDue(delayedDue), plan.reserve);
     days.push({ date, due, delayedDue, original, delayed });
@@ -103,13 +103,53 @@ export function simulatePurchaseDelay(plan, { itemId, delayedDate }, protectedId
   if (!validDate(delayedDate) || delayedDate <= effectiveDate) return { status: 'invalid_delayed_date' };
 
   const shiftedItems = items.map((item) => item.id === itemId ? { ...item, dueDate: delayedDate } : item);
-  const days = compareDays(plan, count, { items, shiftedItems });
+  const days = compareDays(plan, count, { items, scenarioItems: shiftedItems });
   return {
     status: 'compared',
     days,
     purchase,
     delayedDate,
     outsidePeriod: delayedDate > plan.periodEnd,
+    original: summarize(days, 'original'),
+    delayed: summarize(days, 'delayed'),
+  };
+}
+
+const basicExpenseIds = Object.keys(ITEM_CATEGORIES);
+
+function reductionChoices(plan, items, protectedIds) {
+  return purchaseChoices(plan, items, protectedIds).filter(({ dueDate }) => dueDate >= plan.asOf);
+}
+
+/** Khoản tùy chọn đã chốt, chưa trả và đến hạn từ hôm nay đến hết kỳ. */
+export function reducibleExpenses(plan, protectedIds = basicExpenseIds) {
+  if (daysRemaining(plan.asOf, plan.periodEnd) === 0) return [];
+  return reductionChoices(plan, outstandingItemsInPeriod(plan), protectedIds);
+}
+
+/** Chỉ giảm số tiền của khoản đã chọn trong lịch mô phỏng. */
+export function simulateExpenseReduction(plan, { itemId, reductionText }, protectedIds = basicExpenseIds) {
+  const count = daysRemaining(plan.asOf, plan.periodEnd);
+  if (count === 0) return { status: 'period_ended' };
+
+  const items = outstandingItemsInPeriod(plan);
+  const expense = reductionChoices(plan, items, protectedIds).find(({ id }) => id === itemId);
+  if (!expense) return { status: 'invalid_expense' };
+
+  const reduction = parseVnd(reductionText);
+  if (!reduction.ok || reduction.value === 0) return { status: 'invalid_reduction' };
+  if (reduction.value > expense.remaining) return { status: 'reduction_exceeds_price', maximum: expense.remaining };
+
+  const reducedAmount = expense.remaining - reduction.value;
+  const reducedItems = items.map((item) => item.id === itemId ? { ...item, remaining: reducedAmount } : item)
+    .filter(({ remaining }) => remaining > 0);
+  const days = compareDays(plan, count, { items, scenarioItems: reducedItems });
+  return {
+    status: 'compared',
+    days,
+    expense,
+    reduction: reduction.value,
+    reducedAmount,
     original: summarize(days, 'original'),
     delayed: summarize(days, 'delayed'),
   };

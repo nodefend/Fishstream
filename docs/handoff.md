@@ -81,9 +81,10 @@ Chạy `python -B tools/serve.py`, mở `http://127.0.0.1:8000/` bằng hồ sơ
   150.000 đ, số dư 3.850.000 đ, còn phải trả 250.000 đ; tải lại hai lần không trừ tiền lần nữa. Kịch bản FS-11
   và trả một phần cũ bấm nút `[data-pay]` đầu tiên, nay là nút của tiền trọ, nên chạy bản sao chỉ rõ khoản
   mua thêm.
+- **Hai tab cùng sửa một giao dịch:** **15/15** bước tự động đạt trên Edge headless tại commit
+  `df763f4`. Tab giữ bản cũ bị chặn khi xác nhận. Chưa kiểm tay.
 - **Chưa kiểm:** kiểm tay của người dùng; trình đọc màn hình; trình duyệt có giao diện; thiết bị cảm ứng;
-  bàn phím trong các hộp Sửa, Đảo và Ghi khoản thu chi; hai tab cùng sửa một giao dịch (có test tự động,
-  chưa chạy trên web).
+  bàn phím trong các hộp Sửa, Đảo và Ghi khoản thu chi.
 
 ### Việc còn mở
 
@@ -427,6 +428,42 @@ lại, Hủy, Escape hay chốt lại đều không tạo lần ghi mới; chố
 - Ô "Đã dành" trong biểu mẫu vẫn sửa được. Sửa ô này là sửa số khi lập lộ trình; các lần ghi cộng thêm vào đó.
 - Hộp gửi tiết kiệm chỉ ghi "Hạn mong muốn N tháng", chưa nói rõ N là số tháng còn lại tính từ bây giờ.
 - Khoản mua giảm phần dành theo đúng giá, chưa xét khoản đó có thay một khoản tùy chọn đã khai báo hay không.
+
+## 03/12/2026 · Chặng 4: Thử giảm chi theo ngày
+
+Nhánh `feature/expense-reduction-simulation` tách từ
+`df763f4f26a329f13f7a60a47b342c993c9b5352` trên `integration/stage3-purchase-delay`.
+
+Mở **Tổng quan → Thử khoản chi → Thử giảm chi**. Danh sách nhận các khoản tùy chọn đã chốt,
+đến hạn từ ngày tham chiếu đến hết kỳ và chưa từng ghi thanh toán, theo cùng quy tắc khóa khoản
+của Hoãn mua. Tiền trọ và tiền ăn cơ bản được giữ nguyên trong lịch. Khoản quá hạn và phần còn nợ
+của khoản trả một phần vẫn tính vào dòng tiền. Nhập số tiền giảm nguyên dương, tối đa bằng giá
+khoản, rồi bấm **So sánh lịch**. Lịch thử giữ nguyên ngày đến hạn và giảm chi phí của khoản chọn.
+
+### Cách thử lại trên web
+
+1. Chạy `python -B tools/serve.py` và dùng bản lưu mẫu ở mục Hoãn mua bên dưới. Số dư hiện tại
+   **500.000 đ**, khoản tùy chọn **300.000 đ** ngày **26/12/2026**, hóa đơn **400.000 đ** ngày
+   **27/12/2026**. Hai ngày này là ngày thứ 5 và thứ 6 của kỳ demo.
+2. Thử giảm **150.000 đ**. Lịch gốc thiếu **200.000 đ** ngày **27/12** và cuối kỳ **−200.000 đ**.
+   Lịch giảm chi thiếu **50.000 đ** ngày đó và cuối kỳ **−50.000 đ**. Đổi mức giảm thành
+   **200.000 đ** thì đủ trả các khoản trong kỳ và cuối kỳ **0 đ**. Giảm toàn bộ **300.000 đ**
+   thì khoản đó không còn chi phí trong lịch thử và cuối kỳ còn **100.000 đ**.
+3. Thử để trống, nhập **0**, số âm, sai định dạng hoặc **300.001 đ**. Kiểm thông báo lỗi.
+   Với hồ sơ chỉ có khoản thiết yếu, hộp giải thích vì sao chưa có khoản phù hợp.
+4. Bấm **Hủy**, rồi mở lại, chạy so sánh và tải lại khi hộp còn mở. Đối chiếu bản lưu,
+   Lịch sử và số dư **500.000 đ**. Có thể nạp thêm một giao dịch mẫu để kiểm Lịch sử
+   giữ đúng giao dịch đó.
+
+### Kết quả kiểm thử
+
+- `python -B tools/run_tests.py` đạt **888/888**, gồm **5** test mới.
+- **Chromium headless:** ca chính, giảm bằng giá khoản, dữ liệu sai, danh sách rỗng, Hủy và tải lại
+  đều đạt. Trong ca có một giao dịch mẫu, bản lưu giữ nguyên từng byte, Lịch sử vẫn có đúng giao dịch
+  đó và số dư thực tế vẫn **500.000 đ**. Hộp so sánh không cuộn ngang ở **320/360 px**.
+- **Hồi quy trên web:** Hoãn mua vẫn dời ngày thiếu **200.000 đ** từ **27/12** sang **29/12**.
+  Lương về trễ vẫn thiếu **300.000 đ** ngày **26/12** và lên **1.700.000 đ** ngày **29/12**.
+  Hủy và tải lại ở cả hai luồng giữ nguyên bản lưu.
 
 ## 03/12/2026 · Chặng 4: Thử hoãn mua và kiểm tích hợp với Chặng 3
 
