@@ -90,6 +90,31 @@ localStorage.setItem(`fishstream:v1:${plan.profileId}:${plan.asOf}`, JSON.string
 - Chưa kiểm trực tiếp trên thiết bị cảm ứng, trình đọc màn hình hoặc bằng trình duyệt
   có giao diện. Chưa có dữ liệu bữa được hỗ trợ hoặc thực phẩm sẵn để điều chỉnh giá.
 
+### Nghiệm thu
+
+**Đạt nghiệm thu** luồng xếp lại bữa từ kỳ thử 7 ngày tại commit
+`f8082beefc2c683fa462982a2077503d7ea6c6e5`.
+
+- **Web:** **47/47** bước đạt bằng thao tác tự động trên Microsoft Edge 158.0.4370.45
+  headless, hồ sơ trình duyệt thử mới, dữ liệu nạp theo đoạn mã ở trên. Chưa có người
+  dùng kiểm tay.
+- **Bộ test:** `python -B tools/run_tests.py` đạt **838/838**.
+- **Hồi quy trên web:** FS-11 đạt **57/57**. Xếp lại cả kỳ từ màn Thực đơn sau khi ghi
+  chi ăn uống đạt **26/26**.
+- **Ca chính:** trần áp dụng **160.000 đ**. Bốn bữa ngày **23–24/12** nằm trong phạm vi
+  tính, gồm ba bữa đổi món và một bữa giữ nguyên (23/12 trưa, 50.000 đ). Tổng cả bốn
+  bữa giảm từ **200.000 đ** xuống **159.000 đ**. Hộp xem trước hiện ba dòng, ứng với
+  ba bữa đổi món, mỗi dòng có giá trước/sau.
+- **Các ca khác đã đạt:** vượt hạn mức **50.000 đ** thì không có nút Áp dụng. Hủy và
+  Escape giữ nguyên bản lưu. Bấm đúp Áp dụng chỉ lưu một lần. Tải lại giữ đúng đề xuất
+  đã xem, hai giao dịch và số dư **3.500.000 đ**. Đề xuất cũ bị từ chối khi tab khác
+  đổi dữ liệu, cả khi ghi thêm giao dịch và khi đổi trạng thái bữa.
+- **Cảnh báo mềm:** với một người trong 30 ngày, **300.000 đ** không cảnh báo.
+  **270.000 đ** có cảnh báo và vẫn áp dụng được đề xuất hợp lệ.
+- **Chưa kiểm:** kiểm tay; điều hướng bằng bàn phím bên trong hộp xem trước, ngoài
+  Escape; trình đọc màn hình; trình duyệt có giao diện; thiết bị cảm ứng.
+- Chat nhận yêu cầu đổi món bằng tiếng Việt thuộc phạm vi **AI-2**, được theo dõi riêng.
+
 ## 02/12/2026 · Mục 5.2: Thử ngân sách 7 ngày (FS-11)
 
 Nhánh `feature/budget-trial-7d-ui` tách từ `986c92d17937b83e0cc3d4873f9992927d263b43`
