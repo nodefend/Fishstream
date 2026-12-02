@@ -1,6 +1,6 @@
 # Bàn giao Fishstream
 
-Đối chiếu ngày 02/12/2026 với bản làm việc trên nhánh `feature/ai-chat-integration`, nền commit `03a72e5`. Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
+Đối chiếu ngày 02/12/2026 với bản làm việc trên nhánh `feature/ai-chat-integration`, nền commit `e261443`. Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
@@ -8,7 +8,8 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 
 - **Đặc tả đã vào kho (02/12/2026):** [FS-03, FS-07, FS-12 và các ca nghiệm thu](product-spec.md#trợ-lý-ai-tài-chính), cùng "Cập nhật phạm vi trợ lý AI" trong [project-plan.md](project-plan.md).
 - **Chatbox "Hỏi Fishstream"** đã vào `03a72e5`. Xem "Trợ lý Hỏi Fishstream" ở mục 1.
-- **AI-1, Naive Bayes trong chat: đã ghép, chưa commit.** Bộ phân loại lấy từ gói `Fishstream-Tro-ly-AI` (`src/assistant/intent.js`), chạy trong trình duyệt, không cần khóa API. Xem "AI-1" ở mục 1.
+- **AI-1, Naive Bayes trong chat:** đã vào `e261443`. Bộ phân loại lấy từ gói `Fishstream-Tro-ly-AI` (`src/assistant/intent.js`), chạy trong trình duyệt, không cần khóa API. Xem "AI-1" ở mục 1.
+- **AI-1 lượt 2, sửa theo 8 ca thử trên web: chưa commit.** Chặn câu dời khoản sang kỳ sau và câu đề bài, lời trích; đọc trọn giá nhiều phần ("6 triệu rưỡi"); sửa tên trong câu nhiều giá. Xem "AI-1 lượt 2" ở mục 1.
 - **Chặng 5 (thực đơn):** phần lõi đã làm, xem "Lõi thực đơn" ở mục 1. Các bữa đã ăn và giao dịch đã ghi được giữ khi tính lại phần chưa thực hiện.
 - **Dự báo:** giữ thử nghiệm tiền ăn tuần tới và mốc trung vị bốn tuần có dữ liệu đầy đủ. Dự báo chi tháng tới là hạng mục mở rộng, dùng kỳ kiểm thử và MAE riêng. Chưa có mã.
 
@@ -16,9 +17,9 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 
 > **Đọc trước**
 >
-> - **Nhánh:** `feature/ai-chat-integration` = `03a72e5` (chat ghép trên `523b0c6`), đã push, trùng remote. `feature/spending-simulation` trên remote nay là `963125d` (OpenAI agent của thành viên, trên `25efb4f`), còn ở máy là `523b0c6`: hai bên đã tách, push nhánh này sẽ bị từ chối; không dùng `--force`. Cách hợp nhất cần nhóm chọn.
+> - **Nhánh:** `feature/ai-chat-integration` = `e261443` (Naive Bayes trên `03a72e5`, chat ghép trên `523b0c6`), đã push, trùng remote. `feature/spending-simulation` trên remote nay là `963125d` (OpenAI agent của thành viên, trên `25efb4f`), còn ở máy là `523b0c6`: hai bên đã tách, push nhánh này sẽ bị từ chối; không dùng `--force`. Cách hợp nhất cần nhóm chọn.
 > - `963125d` gọi OpenAI và tự mở thao tác (`autoExecute`). Lượt AI-1 **chỉ đọc để đối chiếu**, không lấy mã nào từ commit đó.
-> - **Chưa commit:** AI-1 (Naive Bayes). Bản làm việc chạy **699 test**; `03a72e5` chạy 666.
+> - **Chưa commit:** AI-1 lượt 2. Bản làm việc chạy **750 test**; `e261443` chạy 699; `03a72e5` chạy 666.
 > - **Sự kiện `close` đến muộn đã sửa** ở mọi hộp có lỗi (mục 2). Test chờ đúng sự kiện thay vì chờ 20 ms.
 > - Bộ test **từng có lượt sai 1–2 test giao diện** ngày 01/12/2026; xem "Sự cố: test giao diện không ổn định" ở mục 2.
 > - **Mã thoát 2 khi máy thiếu RAM:** bộ chạy giới hạn 60 giây. Lúc máy còn 0,4 GB trống, một lượt chạm giới hạn này ("Trình duyệt không trả kết quả test"). Đó là không chạy được, không phải test sai; đóng bớt ứng dụng rồi chạy lại.
@@ -27,10 +28,10 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 |---|---|
 | Remote | `https://github.com/nodefend/Fishstream.git` |
 | Nhánh | `feature/ai-chat-integration`, tạo từ `feature/spending-simulation` ở `523b0c6` |
-| Commit nền | `03a72e5` "Integrate Hoi Fishstream chat assistant..." trên `523b0c6`; gồm Chặng 1, 2, gửi tiết kiệm, đặt tên, xóa khoản, thanh toán đủ và một phần, G7, lõi thực đơn, đặc tả AI, sửa `close` đến muộn, chatbox |
-| Nhánh trên remote | `feature/ai-chat-integration` = `03a72e5`; `feature/spending-simulation` = `963125d`. Đối chiếu bằng `git ls-remote` ngày 02/12/2026 |
+| Commit nền | `e261443` "Integrate local Naive Bayes into Fishstream chat" trên `03a72e5` (chatbox) và `523b0c6`; gồm Chặng 1, 2, gửi tiết kiệm, đặt tên, xóa khoản, thanh toán đủ và một phần, G7, lõi thực đơn, đặc tả AI, sửa `close` đến muộn, chatbox, Naive Bayes |
+| Nhánh trên remote | `feature/ai-chat-integration` = `e261443`; `feature/spending-simulation` = `963125d`. Đối chiếu bằng `git ls-remote` ngày 02/12/2026 |
 | `main` trên remote | `f6dd076`, chỉ có tài liệu |
-| Chưa commit | Mới: `src/assistant/intent.js`, `tests/assistant.test.js`. Sửa: `src/explain/chat-assistant.js`, `tests/run.js`, `README.md`, tệp này |
+| Chưa commit | Sửa: `src/assistant/intent.js`, `src/explain/chat-assistant.js`, `tests/assistant.test.js`, tệp này |
 
 **Đang ở:** Chặng 3, xong ghi nhận trả đủ, G7 và trả một phần cho khoản mua đã chốt (một phần của việc 3.1 và 3.2). Chặng 2, ba phần nhóm yêu cầu ngoài kế hoạch gốc và hạng mục này **chưa có ghi nhận người kiểm tra tay theo danh sách**. Chặng 1 đã được một người tự kiểm đủ 14 bước (mục 5); thành viên khác chưa chạy lại, và trong kho không có ghi nhận nghiệm thu của cả nhóm.
 
@@ -71,7 +72,7 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 | 3.2 Lịch sử | Trang Lịch sử chỉ đọc | Ghi khoản phát sinh, danh mục |
 | 3.3 Tiết kiệm thực tế | – | Toàn bộ: góp tiền, tiến độ, khoản mua làm lùi mốc |
 
-### AI-1: Naive Bayes trong chat (FS-03, FS-12; 02/12/2026, chưa commit)
+### AI-1: Naive Bayes trong chat (FS-03, FS-12; 02/12/2026, commit `e261443`)
 
 **Nguồn:** thư mục `Downloads\Fishstream-Tro-ly-AI` chỉ có `Fishstream-Tro-ly-AI.patch`. Không áp nguyên patch. Đã lấy:
 
@@ -99,6 +100,55 @@ Nhờ mô hình, các câu như "Tôi định chi cho một chiếc bàn 2 tri�
 - "tôi có thiếu tiền không", "mua bánh mì sáng nay" bị trả `other`. Câu thứ hai vẫn thành thử chi nhờ từ khóa "mua".
 
 Vì vậy từ khóa cũ được giữ làm đường song song. Thêm câu mẫu, hoặc đổi sang bộ phân loại khác, thì phải giữ các test ranh giới trong `tests/assistant.test.js`.
+
+### AI-1 lượt 2: sửa theo 8 ca thử trên web (02/12/2026, chưa commit)
+
+**Lỗi ở `e261443`** (dò lại bằng chính `answerUserQuery` trong trình duyệt trước khi sửa):
+
+| Câu | Trước | Nguyên nhân |
+|---|---|---|
+| "Dời khoản mua máy xay 720k sang tháng sau giúp mình." | Mô phỏng mua ngay máy xay 720.000 đ, có nút | Naive Bayes trả `other` nhưng từ khóa "mua" và giá vẫn đưa sang thử chi. "Lùi khoản mua tai nghe 800k sang kỳ sau nhé" thì chính Naive Bayes trả `simulate` |
+| "Giải thích giúp mình đề bài có câu ‘mua 3 quyển vở hết 45k’." | Mô phỏng "3 quyển vở" 45.000 đ, có nút | Lời trích được đọc như câu của người dùng |
+| "Mình định mua Galaxy A55 giá 6 triệu rưỡi, thử giúp mình." | 6.000.000 đ | Bộ đọc giá lấy "6 triệu", bỏ "rưỡi". Cùng lỗi: "2 triệu 3" ra 2.000.000, "1 triệu 2 trăm" ra 1.000.000, "1tr5" ra 1.000.000, "15 triệu 500 nghìn" thành hai giá |
+| "Mình đang phân vân giữa bàn học giá 850k với 1,1 triệu..." | Tên "Mình đang phân vân giữa bàn học" | Không bỏ từ đệm trước tên |
+| "Máy xay có nơi bán 590.000 đ, chỗ khác bán 720.000 đ. Thử xem mua thì sao?" | Không có tên ("Thử khoản này") | Chỉ tìm tên sau "mua", mà "mua" ở cuối câu |
+| "Thử khoản ‘bàn học’ giá 850k" (ca đối chứng) | Tên "Thử khoản ‘bàn học" | Không nhận tên trong ngoặc |
+
+**Sửa theo quy tắc chung:**
+
+1. **Xét mục đích cả câu trước mọi từ khóa.** `detectIntent` (`src/assistant/intent.js`) trả thêm `reason` khi chặn:
+   - `citation`: câu có đề bài, bài tập (`bài toán`, `đề bài`, `giải giúp`...).
+   - `defer`: dời sang kỳ sau. Động từ có dấu "dời", "lùi", "hoãn", "gia hạn", "để sau"; hoặc cụm thời gian "sang, qua, đến, tới, vào, chờ, đợi + tháng, kỳ, tuần, năm, đợt + sau, tới". Câu có "mục tiêu", "lộ trình" thì không tính là dời.
+   - `action`, `negated`: như cũ.
+
+   Chat xét lời trích, `citation`, `defer` **trước** cả quy tắc chủ đề lẫn Naive Bayes và từ khóa, nên câu ngoài phạm vi không rơi xuống thử chi vì có "mua" và giá. Câu dời kỳ nhận "Chat chưa hỗ trợ dời khoản mua sang kỳ sau...", câu đề bài nhận hướng dẫn phạm vi; cả hai không có số mô phỏng, không có nút.
+2. **Lời trích.** Đoạn trong ngoặc (“…”, ‘…’, "…", '…', «…») có giá hoặc "mua", "sắm", "bán", "hết" là lời trích: bỏ ra khỏi câu trước khi đọc ý định, tên và giá. Bỏ xong mà câu không còn giá thì chỉ hướng dẫn. Ngoặc không có giá hay động từ đó là tên khoản và được lấy nguyên văn.
+3. **Giá nhiều phần** (`readPrice` trong `src/explain/chat-assistant.js`) đọc trọn cụm:
+   - "6 triệu rưỡi" ra 6.500.000; "15 triệu 500 nghìn" ra 15.500.000.
+   - "2 triệu 3" ra 2.300.000; "1tr5" ra 1.500.000; "45k5" ra 45.500.
+   - "1 triệu 2 trăm" ra 1.200.000; "2 trăm nghìn" ra 200.000.
+   - "300k 2 cái": số 2 là số lượng, không thuộc về giá.
+
+   Cụm chưa chắc thì trả `error: 'unclear'` và hỏi lại, kèm đúng đoạn chưa rõ. Chat không trả số ngân sách và không tạo nút, kể cả ở nhánh hỏi ngân sách. Các cụm này gồm:
+   - "1 triệu hai trăm", "2 triệu 3 rưỡi", "5 trăm".
+   - "1,5 triệu 3", "1 triệu 2 trăm 5".
+   - "100k 2 quần".
+4. **Tên khoản:**
+   - Bỏ từ đệm ở đầu ("mình", "đang", "phân vân", "giữa", "thử", "khoản"...).
+   - Không có "mua", hoặc sau "mua" không có tên, thì nhận "<tên> giá", "<tên> có nơi bán", "<tên> ở", "<tên> trên".
+   - "bán", "ở" xét trên chữ có dấu để không lẫn với "bàn", "ô".
+   - Tên chỉ gồm từ chung chung ("này", "chi") thì bỏ, để giao diện tự đặt tên.
+   - Nút chọn giá ghi "Thử bàn học 850.000 đ", "Thử Máy xay 590.000 đ".
+5. Không nhận "đồng" làm đơn vị tiền vì trùng "đồng hồ" ("Mua 2 đồng hồ 500k" ra 500.000).
+
+**Không đổi:** chatbox, Naive Bayes và 44 câu mẫu, bộ tính, bước xác nhận trước khi lưu, `app.js`. Không cần khóa API.
+
+**Giới hạn còn lại:**
+- Nhận dời kỳ theo từ khóa: "Nếu mua áo 300k thì sang tháng sau còn bao nhiêu?" cũng nhận câu báo chưa hỗ trợ dời kỳ. Câu "...còn đủ tiền trọ tháng sau không?" (không có "sang", "vào"...) vẫn là thử chi.
+- Tên trong ngoặc có "mua", "bán", "hết" (‘Quà mua cho mẹ’) bị coi là lời trích.
+- "1 triệu 2 trăm" đọc theo cách nói thường ngày là 1.200.000, không phải 1.000.200.
+- "2 triệu 3" là 2.300.000. "2 triệu 35" là 2.350.000.
+- Giá viết hoàn toàn bằng chữ ("hai triệu") vẫn chưa đọc được; chat hỏi giá như khi thiếu giá.
 
 ### Trợ lý Hỏi Fishstream (FS-03, FS-12; ghép 02/12/2026)
 
@@ -223,7 +273,37 @@ python -B tools/run_tests.py    # test tự động; mã thoát 0 đạt, 1 có 
 | `tests/run.js`, `tests/*.test.js` | Bộ test; tệp test mới phải thêm vào `run.js` |
 | `tools/serve.py`, `tools/run_tests.py` | Máy chủ cục bộ, chạy test |
 
-### Kết quả mới nhất: AI-1 (02/12/2026, nhánh `feature/ai-chat-integration` trên `03a72e5`)
+### Kết quả mới nhất: AI-1 lượt 2 (02/12/2026, nhánh `feature/ai-chat-integration` trên `e261443`)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Trước khi sửa (`e261443`) | 699 test (đã đạt khi commit) |
+| Sau khi sửa | **750/750**, ba lượt liền. Thêm 51 test trong `tests/assistant.test.js`, 3 test cũ đổi theo trường `reason` |
+| Chèn 32 lỗi vào các quy tắc mới (chỉ chạy test chat và trợ lý) | Lần đầu lọt 11, toàn là quy tắc chưa có câu test riêng; thêm câu, chèn lại thì bắt cả 32. Một câu thêm vào lộ ra lỗi thật: gọi thẳng `extractItemName` với câu có lời trích thì lấy tên từ "mua" trong lời trích. Đã sửa |
+| App thật, **kiểm tra tự động** bằng chuột và phím (Edge 158, Chrome 158) | **43/43** mỗi trình duyệt |
+
+Ca đã chạy trên trình duyệt. Trước đó đã chốt một khoản 100.000 đ để có kế hoạch đã lưu, nên số ngân sách khác hồ sơ mẫu. Mỗi lượt tải lại trang, hỏi, bấm nút, đọc thẳng ô Tên và ô Giá trong bảng thử, bấm Hủy, rồi so bản lưu trong `localStorage` với bản trước khi hỏi.
+
+| Câu nhập | Phản hồi | Nút | Tên, giá sau khi bấm |
+|---|---|---|---|
+| Dời khoản mua máy xay 720k sang tháng sau giúp mình. | "Chat chưa hỗ trợ dời khoản mua sang kỳ sau. Tôi không mô phỏng mua ngay và kế hoạch không đổi..." | Không | Không mở hộp nào |
+| Lùi khoản mua tai nghe 800k sang kỳ sau nhé | Như trên | Không | Không mở hộp nào |
+| Giải thích giúp mình đề bài có câu ‘mua 3 quyển vở hết 45k’. | "Có vẻ đây là đề bài hoặc nội dung trích dẫn, không phải khoản bạn định mua, nên tôi không mô phỏng..." | Không | Không mở hộp nào |
+| Bài toán: An mua 2 cây bút hết 10k, giải giúp mình | Như trên | Không | Không mở hộp nào |
+| Thử khoản ‘bàn học’ giá 850k | "Nếu mua bàn học 850.000 đ: 0 đ/ngày..." | Mở bảng thử 850.000 đ | bàn học, 850.000 |
+| Mình định mua Galaxy A55 giá 6 triệu rưỡi, thử giúp mình. | "Nếu mua Galaxy A55 6.500.000 đ: 0 đ/ngày..." | Mở bảng thử 6.500.000 đ | Galaxy A55, 6.500.000 |
+| Mua áo 2 triệu 3 | "Nếu mua áo 2.300.000 đ..." | Mở bảng thử 2.300.000 đ | áo, 2.300.000 |
+| Mua tai nghe 1 triệu hai trăm | "Tôi chưa chắc cách đọc giá "1 triệu hai trăm". Nhập lại giá bằng chữ số..." | Không | Không mở hộp nào |
+| Mình đang phân vân giữa bàn học giá 850k với 1,1 triệu, thử giúp mình với. | "Câu có 2 mức giá: 850.000 đ hay 1.100.000 đ. Bạn muốn thử mức nào?" | Thử bàn học 850.000 đ; Thử bàn học 1.100.000 đ | Nút 1: bàn học, 850.000. Nút 2 (lượt riêng): bàn học, 1.100.000 |
+| Máy xay có nơi bán 590.000 đ, chỗ khác bán 720.000 đ. Thử xem mua thì sao? | "Câu có 2 mức giá: 590.000 đ hay 720.000 đ. Bạn muốn thử mức nào?" | Thử Máy xay 590.000 đ; Thử Máy xay 720.000 đ | Nút 1: Máy xay, 590.000. Nút 2 (lượt riêng): Máy xay, 720.000 |
+| Nếu mua iPad Air 5 giá 9.500.000 đ thì sao? | "Nếu mua iPad Air 5 9.500.000 đ..." | Mở bảng thử 9.500.000 đ | iPad Air 5, 9.500.000 |
+| Thử mua GoPro Hero 12 | "Bạn muốn thử GoPro Hero 12 với giá bao nhiêu?..." | Mở bảng Thử khoản chi | GoPro Hero 12, giá trống, Chốt bị khóa |
+| Chuyển tiền 450k cho bạn giúp mình | "Fishstream không chuyển tiền, đặt hàng hay tự thay đổi kế hoạch thay bạn..." | Không | Không mở hộp nào |
+| Nếu mua tai nghe 1,2 triệu thì sao? (hồi quy) | "Nếu mua tai nghe 1.200.000 đ..." | Mở bảng thử 1.200.000 đ | tai nghe, 1.200.000 |
+
+Sau mỗi lượt: không còn hộp nào mở, bản lưu không đổi. Rộng 360 và 320 px không cuộn ngang. Console không lỗi, không gọi ra ngoài. Chưa có người thật kiểm. Không chạy lại trên trình duyệt các kịch bản thanh toán, mục tiêu, hộp thoại vì không sửa các phần đó.
+
+### Kết quả AI-1 lượt 1 (02/12/2026, nay ở `e261443`)
 
 | Kiểm tra | Kết quả |
 |---|---|
@@ -602,7 +682,7 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 **Chuẩn bị**
 
 1. Kéo nhánh: `git fetch`, `git switch feature/spending-simulation`, `git pull`.
-2. Làm theo [README.md](../README.md): `python -B tools/run_tests.py` (bản làm việc cần 699 đạt, 0 sai; `03a72e5` 666; `523b0c6` 580; bản trên remote 427; nếu có test giao diện sai, xem sự cố ở mục 2), rồi `python tools/serve.py`.
+2. Làm theo [README.md](../README.md): `python -B tools/run_tests.py` (bản làm việc cần 750 đạt, 0 sai; `e261443` 699; `03a72e5` 666; `523b0c6` 580; bản trên remote 427; nếu có test giao diện sai, xem sự cố ở mục 2), rồi `python tools/serve.py`.
 3. Mở `http://127.0.0.1:8000/`, mở DevTools. Xóa dữ liệu trang, **trừ bước 1** nếu trình duyệt đang có bản lưu Chặng 1.
 
 | # | Thao tác | Cần thấy | Kết quả | Ghi chú |

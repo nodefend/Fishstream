@@ -60,6 +60,18 @@ const MONEY_WITH_UNIT = /(?<number>\d+(?:[.,]\d+)*)(?:\s*)(?<unit>triệu|nghìn
 const OUT_OF_SCOPE = /(?:^|\s)(?:chuyển (?:tiền|khoản)|thanh toán|ghi nhận|đặt hàng|đặt mua|xóa khoản|sửa giá|chốt khoản|hoãn mua|tiết kiệm|đầu tư)(?=\s|$|[?!.,])/iu;
 const NEGATED_REQUEST = /(?:^|\s)(?:đừng|không muốn|không cần|không thử|không mua)(?=\s|$|[?!.,])/iu;
 
+// Xét trên câu đã bỏ dấu, để câu gõ không dấu cũng bị chặn.
+const fold = (text) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replaceAll('đ', 'd');
+// Dời một khoản mua sang kỳ sau: chat chỉ thử khoản mua trong kỳ hiện tại. Động từ cần có dấu vì "doi", "hoan"
+// không dấu trùng "đổi", "hoàn"; cụm thời gian thì không trùng.
+const DEFER_VERB = /(?:^|\s)(?:dời|lùi|hoãn|gia hạn|để sau)(?=\s|$|[?!.,])/iu;
+const LATER_PERIOD = new RegExp(String.raw`(?:^|\s)(?:sang|qua|den|toi|vao|cho|doi)\s+(?:(?:dau|cuoi|giua)\s+)?`
+  + String.raw`(?:thang|ky|tuan|nam|dot)\s+(?:sau|toi)(?![a-z])`
+  + String.raw`|(?:^|\s)(?:thang|ky|tuan|nam)\s+(?:sau|toi)\s+(?:moi\s+)?(?:mua|sam)(?![a-z])`);
+const GOAL_TOPIC = /muc tieu|lo trinh/;
+// Đề bài, bài tập: số tiền và chữ "mua" trong đó không phải khoản của người dùng.
+const HOMEWORK = /(?:^|[^a-z])(?:de bai|bai toan|bai tap|giai bai|giai (?:giup|gium|ho)|bai van|doan van|cau van|de thi|de kiem tra)(?![a-z])/;
+
 function features(text) {
   const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
   return [...words, ...words.slice(1).map((word, index) => `${words[index]} ${word}`)];
@@ -93,14 +105,26 @@ function classify(text) {
   return scores[0].score - scores[1].score >= Math.log(3) ? scores[0].intent : 'other';
 }
 
+/** Lý do chặn theo mục đích của cả câu, xét trước bộ phân loại và trước mọi từ khóa; null nếu không chặn. */
+function blockReason(text) {
+  const folded = fold(text);
+  if (HOMEWORK.test(folded)) return 'citation';
+  if ((DEFER_VERB.test(text) || LATER_PERIOD.test(folded)) && !GOAL_TOPIC.test(folded)) return 'defer';
+  if (OUT_OF_SCOPE.test(text)) return 'action';
+  if (NEGATED_REQUEST.test(text)) return 'negated';
+  return null;
+}
+
 /**
  * Ý định của câu: 'simulate' (thử một khoản chi), 'explain' (hỏi ngân sách) hoặc 'other'.
- * blocked: câu nhờ làm thay hoặc phủ định; bên gọi không được mở thao tác từ câu này.
- * @returns {{intent: 'simulate' | 'explain' | 'other', blocked: boolean}}
+ * blocked: bên gọi không được mở thao tác từ câu này; reason cho biết vì sao: 'citation' (đề bài, bài tập),
+ * 'defer' (dời khoản mua sang kỳ sau), 'action' (nhờ làm thay), 'negated' (câu phủ định).
+ * @returns {{intent: 'simulate' | 'explain' | 'other', blocked: boolean, reason?: string}}
  */
 export function detectIntent(input) {
   const text = typeof input === 'string' ? input.trim().normalize('NFC') : '';
   if (!text) return { intent: 'other', blocked: false };
-  if (OUT_OF_SCOPE.test(text) || NEGATED_REQUEST.test(text)) return { intent: 'other', blocked: true };
+  const reason = blockReason(text);
+  if (reason) return { intent: 'other', blocked: true, reason };
   return { intent: classify(text.replace(MONEY_WITH_UNIT, ' ')), blocked: false };
 }

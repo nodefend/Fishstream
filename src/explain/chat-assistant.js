@@ -9,16 +9,18 @@ import { describeBudget, formatPerDay } from './templates.js';
 const normalize = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replaceAll('đ', 'd');
 
-function amountError(error) {
+function amountError(error, phrase = '') {
   const message = error === 'empty' ? 'Hãy nhập kèm số tiền muốn thử.'
     : error === 'too_large' ? `Giá quá lớn. Mức cao nhất là ${formatVnd(MAX_INPUT_VND)}.`
-      : `Giá chưa đúng. Nhập số tiền nguyên, không âm, ví dụ ${formatVnd(800_000)}.`;
+      : error === 'unclear' ? `Tôi chưa chắc cách đọc giá "${phrase}". Nhập lại giá bằng chữ số, ví dụ `
+        + `${formatVnd(6_500_000)} hoặc 6,5 triệu.`
+        : `Giá chưa đúng. Nhập số tiền nguyên, không âm, ví dụ ${formatVnd(800_000)}.`;
   return { ok: false, error, message };
 }
 
 /**
  * Bỏ dấu và đưa về chữ thường mà giữ đúng vị trí từng ký tự, để vị trí tìm thấy trong bản đã bỏ dấu
- * dùng được để cắt tên món trong câu gốc.
+ * dùng được để cắt tên món trong câu gốc. lower giữ dấu, cho các từ mà bỏ dấu sẽ trùng nhau ("bán", "bàn").
  */
 function foldWithPositions(text) {
   const chars = [...text.normalize('NFC')];
@@ -27,34 +29,142 @@ function foldWithPositions(text) {
     if (base === 'đ') return 'd';
     return base.length === 1 ? base : ' ';
   }).join('');
-  return { chars, folded };
+  const lower = chars.map((char) => {
+    const small = char.toLowerCase();
+    return small.length === 1 ? small : ' ';
+  }).join('');
+  return { chars, folded, lower };
 }
 
-const TOKEN = /[+\-−]?\s*\d[\d.,]*(?:\s*(?:nghin|ngan|trieu|ty|tr|k|vnd|d)(?![a-z]))?/g;
-const UNIT = /(?:nghin|ngan|trieu|ty|tr|k|vnd|d)$/;
+const NUMBER = /(?<![a-z\d])(?:([+\-−])\s*)?(\d(?:[\d.,]*\d)?)/g;
+const NUMBER_AT = /\s*(\d(?:[\d.,]*\d)?)/y;
+const UNIT_AT = /\s*(ty|trieu|tr|tram|nghin|ngan|k)(?![a-z])/y;
+const THOUSAND_AT = /\s*(?:nghin|ngan|k)(?![a-z])/y;
+const HALF_AT = /\s*ruoi(?![a-z])/y;
+// Không nhận "đồng" vì trùng "đồng hồ" ("mua 2 đồng hồ").
+const CURRENCY_AT = /\s*(?:vnd|d)(?![a-z])/y;
+// Số lẻ cuối cụm ("2 triệu 3") chỉ là phần lẻ của giá khi sau nó là hết câu, dấu câu hoặc từ nối.
+const AFTER_TAIL = /\s*(?:$|[^\sa-z\d]|(?:vnd|dong|d|thi|nhe|nha|nhi|duoc|co|khong|hay|hoac|voi|ma|xem|roi|giup|thu|a|vay|ha|ok)(?![a-z]))/y;
+// Còn sau nó là từ chỉ số lượng, thời gian ("300k 2 cái") thì số đó không thuộc về giá.
+const COUNT_AT = /\s*(?:cai|chiec|quyen|cuon|doi|bo|cay|hop|goi|thung|ly|coc|chai|lon|dia|suat|phan|mon|ve|nguoi|ngay|tuan|thang|nam|ky|lan|gio|phut|tuoi|%)(?![a-z])/y;
+// Giá viết bằng chữ ngay sau cụm số ("1 triệu hai trăm"): chưa đọc được, phải hỏi lại.
+const WORD_AMOUNT_AT = /\s*(?:(?:mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin|muoi|linh|le)\s+(?:tram|muoi|chuc|nghin|ngan|trieu|le|linh)|tram|muoi|chuc|le|linh|ruoi)(?![a-z])/y;
+const NEXT_WORD_AT = /\s*[a-z]+/y;
+const LEVEL = { ty: 1e9, trieu: 1e6, tr: 1e6, nghin: 1e3, ngan: 1e3, k: 1e3 };
 const PRICE_CUE = /(?:gia|chi|het|tam|khoang|mat|tra)\s*(?:la\s*)?$/;
 
 /**
- * Các đoạn có thể là giá, theo thứ tự trong câu. Số trần nhỏ hơn 1.000, không có đơn vị, không đứng sau
- * "giá", "chi"... và số dính chữ như "15pro", "128gb" được coi là một phần tên món, không phải giá.
+ * Đọc trọn một cụm giá bắt đầu ở match, gồm cả cách nói nhiều phần: "15 triệu 500 nghìn", "6 triệu rưỡi",
+ * "2 triệu 3" (2.300.000 đ), "1tr5", "1 triệu 2 trăm". Không lấy phần đầu rồi bỏ phần sau: cụm đọc không
+ * chắc thì trả error='unclear'.
+ * @returns {{start: number, end: number, result: object | null}} result null: số này thuộc về tên món.
  */
+function readPrice(folded, match) {
+  const [, sign, firstDigits] = match;
+  const start = match.index;
+  let end = start + match[0].length;
+  const at = (pattern, from) => {
+    pattern.lastIndex = from;
+    const found = pattern.exec(folded);
+    return found && { found, next: pattern.lastIndex };
+  };
+  const done = (result) => ({ start, end, result });
+  const unclear = (to) => {
+    end = to;
+    return done({ ok: false, error: 'unclear' });
+  };
+
+  let total = 0;
+  let level = Infinity;
+  let parts = 0;
+  let digits = firstDigits;
+  let afterDigits = end;
+  let tail = null;
+  for (;;) {
+    const unit = at(UNIT_AT, afterDigits);
+    if (!unit) {
+      tail = parts > 0 ? { digits, afterDigits } : null;
+      break;
+    }
+    let { next } = unit;
+    let amount;
+    let unitLevel;
+    if (unit.found[1] === 'tram') {
+      // "2 trăm nghìn"; sau "triệu" thì "2 trăm" là 200.000 đ. "5 trăm" đứng riêng không rõ đồng hay nghìn.
+      const thousand = at(THOUSAND_AT, next);
+      if (thousand) next = thousand.next;
+      if (!/^[1-9]$/.test(digits) || (!thousand && level !== 1e6)) return unclear(next);
+      amount = Number(digits) * 100_000;
+      unitLevel = 1e5;
+    } else {
+      unitLevel = LEVEL[unit.found[1]];
+      const parsed = parseAmountToken(`${digits}${unit.found[1]}`);
+      if (!parsed.ok) {
+        end = next;
+        return done(parsed);
+      }
+      amount = parsed.value;
+    }
+    // Bậc không giảm ("850k 1,1 triệu"): phần sau là một giá khác.
+    if (unitLevel >= level) break;
+    // Số thập phân chỉ đứng ở phần đầu ("1,5 triệu 200 nghìn"); "1 triệu 2,5 trăm" thì hỏi lại.
+    if (parts > 0 && /[.,]/.test(digits)) return unclear(next);
+    total += amount;
+    level = unitLevel;
+    parts += 1;
+    end = next;
+    const more = at(NUMBER_AT, end);
+    if (!more) break;
+    digits = more.found[1];
+    afterDigits = more.next;
+  }
+
+  if (parts === 0) {
+    // Số trần: nhỏ hơn 1.000 mà không có "đ", không đứng sau "giá", "chi"... thì là một phần tên món.
+    const currency = at(CURRENCY_AT, end);
+    if (currency) end = currency.next;
+    else if (/[a-z]/.test(folded[end] ?? '')) return done(null);
+    const cue = PRICE_CUE.test(folded.slice(0, start).trimEnd());
+    if (!(sign || currency || cue || Number(firstDigits.replace(/[^\d]/g, '')) >= 1000)) return done(null);
+    return done(sign ? { ok: false, error: 'format' } : parseAmountToken(firstDigits));
+  }
+
+  // Phần đầu là số thập phân mà còn phần lẻ hay "rưỡi" ("1,5 triệu 3"): không rõ, hỏi lại.
+  const decimal = /[.,]/.test(firstDigits);
+  if (tail && !at(COUNT_AT, tail.afterDigits)) {
+    // Phần lẻ chỉ đọc sau tỷ, triệu, nghìn; "1 triệu 2 trăm 5" thì hỏi lại.
+    if (decimal || !/^\d{1,3}$/.test(tail.digits) || !at(AFTER_TAIL, tail.afterDigits) || level === 1e5) {
+      // Kèm từ ngay sau để câu hỏi lại trích đủ chỗ chưa rõ ("2 triệu 3 rưỡi").
+      return unclear(at(NEXT_WORD_AT, tail.afterDigits)?.next ?? tail.afterDigits);
+    }
+    total += Number(tail.digits) * level / 10 ** tail.digits.length;
+    end = tail.afterDigits;
+  } else if (!tail) {
+    const half = at(HALF_AT, end);
+    if (half && decimal) return unclear(half.next);
+    if (half) {
+      total += level / 2;
+      end = half.next;
+    }
+  }
+  const currency = at(CURRENCY_AT, end);
+  if (currency) end = currency.next;
+  const words = at(WORD_AMOUNT_AT, end);
+  if (words) return unclear(words.next);
+  if (sign) return done({ ok: false, error: 'format' });
+  if (total > MAX_INPUT_VND) return done({ ok: false, error: 'too_large' });
+  const parsed = parseVnd(String(total));
+  return done(parsed.ok ? parsed : { ok: false, error: parsed.error });
+}
+
+/** Các cụm giá theo thứ tự trong câu; bỏ qua số thuộc tên món ("iPhone 15", "128GB", "20000mAh"). */
 function findPriceTokens(folded) {
   const tokens = [];
-  for (const match of folded.matchAll(TOKEN)) {
-    const token = match[0].trimEnd();
-    const start = match.index + (match[0].length - match[0].trimStart().length);
-    const end = match.index + token.length;
-    const digits = token.replace(/^[+\-−]\s*/, '');
-    const signed = digits !== token;
-    const unit = UNIT.test(digits);
-    // Số dính chữ mà không phải đơn vị tiền ("15pro", "20000mAh") thuộc về tên món.
-    // Đơn vị tiền không bao giờ dính chữ phía sau (TOKEN đã chặn), nên chỉ cần xét số trần.
-    if (/[a-z]/.test(folded[end] ?? '')) continue;
-    const cue = PRICE_CUE.test(folded.slice(0, start).trimEnd());
-    // Số trần có dấu chấm ngăn nghìn như 10.000 đã từ 1.000 trở lên.
-    if (signed || unit || cue || Number(digits.replace(/[^\d]/g, '')) >= 1000) {
-      tokens.push({ start, end, token });
-    }
+  NUMBER.lastIndex = 0;
+  for (let match = NUMBER.exec(folded); match; match = NUMBER.exec(folded)) {
+    const token = readPrice(folded, match);
+    NUMBER.lastIndex = Math.max(token.end, match.index + match[0].length);
+    if (token.result) tokens.push(token);
   }
   return tokens;
 }
@@ -62,16 +172,17 @@ function findPriceTokens(folded) {
 /**
  * Đọc một số tiền trong câu; không đọc một phần của số sai thành giá hợp lệ.
  * Không có giá: error='empty'; nhiều mức giá khác nhau: error='multiple' kèm values;
- * sai số: error theo parseVnd, kèm thông báo.
+ * cách nói giá chưa đọc chắc được: error='unclear'; sai số: error theo parseVnd, kèm thông báo.
  * @returns {{ok: true, value: number} | {ok: false, error: string, message: string, values?: number[]}}
  */
 export function extractAmountFromQuery(text) {
   if (typeof text !== 'string') return amountError('format');
-  const tokens = findPriceTokens(foldWithPositions(text).folded);
+  const { chars, folded } = foldWithPositions(text);
+  const tokens = findPriceTokens(folded);
   if (tokens.length === 0) return amountError('empty');
-  const results = tokens.map(({ token }) => parseAmountToken(token));
-  const bad = results.find(({ ok }) => !ok);
-  if (bad) return bad;
+  const bad = tokens.find(({ result }) => !result.ok);
+  if (bad) return amountError(bad.result.error, chars.slice(bad.start, bad.end).join('').trim());
+  const results = tokens.map(({ result }) => result);
   const values = [...new Set(results.map(({ value }) => value))];
   if (values.length > 1) {
     return {
@@ -90,35 +201,91 @@ export function extractAmountFromQuery(text) {
  */
 export function extractItemName(text) {
   if (typeof text !== 'string') return null;
-  const { chars, folded } = foldWithPositions(text);
+  // Bỏ lời trích trước; tên đặt trong ngoặc kép ("Thử khoản ‘bàn học’ giá 850k") được lấy nguyên văn.
+  const { outer } = withoutCitations(text);
+  for (const { inner } of quotedParts(outer)) {
+    const name = cleanName(inner);
+    if (name) return name;
+  }
+  const { chars, folded, lower } = foldWithPositions(outer);
   const tokens = findPriceTokens(folded);
-  const verb = /(?:^|[^a-z])(?:mua|sam|chi cho|tieu cho)\s+/g;
-  let start = -1;
-  for (const match of folded.matchAll(verb)) {
-    start = match.index + match[0].length;
-    break;
+  const cut = (start) => cleanName(chars.slice(start, nameEnd(folded, lower, tokens, start)).join(''));
+  NAME_VERB.lastIndex = 0;
+  const verb = NAME_VERB.exec(folded);
+  if (verb) {
+    const name = cut(skipLead(lower, verb.index + verb[0].length));
+    if (name) return name;
   }
-  const stop = /\s*(?:(?:voi\s+)?gia\b|khoang\b|tam\b|het\b|thi\b|duoc\s+khong|co\s+nen|nhe\b|\?|,|\.\s|!|$)/g;
-  if (start === -1) {
-    // Không có "mua": chỉ nhận dạng "<tên> giá <số>" ở đầu câu.
-    const head = /^\s*(?:neu\s+)?(.+?)\s+gia\b/.exec(folded);
-    if (!head || head[1].length === 0) return null;
-    start = folded.indexOf(head[1]);
+  // Không có "mua", hoặc sau "mua" không có tên ("Thử xem mua thì sao?"): nhận "<tên> giá <số>",
+  // "<tên> có nơi bán <số>" ở đầu câu, sau các từ đệm như "Mình đang phân vân giữa".
+  const start = skipLead(lower, 0);
+  const end = nameEnd(folded, lower, tokens, start);
+  HEAD_STOP.lastIndex = end;
+  HEAD_STOP_MARKED.lastIndex = end;
+  if (!HEAD_STOP.test(folded) && !HEAD_STOP_MARKED.test(lower)) return null;
+  return cut(start);
+}
+
+const NAME_VERB = /(?:^|[^a-z])(?:mua|sam|chi cho|tieu cho)\s+/g;
+// Tên dừng trước giá hoặc các từ sau. Từ cần có dấu ("bán" khác "bàn", "ở" khác "ô") xét trên bản giữ dấu.
+const NAME_STOP = /\s*(?:(?:voi\s+)?gia\b|co\s+gia\b|co\s+(?:noi|cho|shop|tiem|cua hang|web|trang)\s+ban\b|khoang\b|tam\b|het\b|thi\b|duoc\s+khong|co\s+nen|nhe\b|\?|,|\.\s|!|$)/g;
+const NAME_STOP_MARKED = /\s+(?:đang bán|bán|ở|trên|tại)(?=\s|$|[,.!?:])/gu;
+const HEAD_STOP = /\s*(?:(?:voi\s+)?gia|co\s+gia|co\s+(?:noi|cho|shop|tiem|cua hang|web|trang)\s+ban)(?![a-z])/y;
+const HEAD_STOP_MARKED = /\s+(?:đang bán|bán|ở|trên|tại)(?=\s|$|[,.!?:])/uy;
+// Từ đệm đứng trước tên món.
+const LEAD = /\s*(?:nếu|mình|tôi|em|tớ|tui|đang|định|muốn|phân vân|cân nhắc|giữa|thử|xem|khoản|món|cho|hỏi|nên|có|chọn|so sánh|một|1|cái|chiếc|đôi|là|vậy|ơi|thấy|giúp|hãy)(?=\s)/uy;
+// Đọc ra chỉ có từ chung chung thì không phải tên món.
+const FILLER_NAME = /^(?:chi|khoan|khoan chi|khoan nay|mon nay|cai nay|nay|no|do|gi|thu|them|chi them|tieu them|tien)$/;
+
+function skipLead(lower, start) {
+  let position = start;
+  for (LEAD.lastIndex = position; LEAD.test(lower); LEAD.lastIndex = position) position = LEAD.lastIndex;
+  while (lower[position] === ' ') position += 1;
+  return position;
+}
+
+function nameEnd(folded, lower, tokens, start) {
+  let end = tokens.find((token) => token.start >= start)?.start ?? folded.length;
+  for (const [pattern, text] of [[NAME_STOP, folded], [NAME_STOP_MARKED, lower]]) {
+    pattern.lastIndex = start;
+    const match = pattern.exec(text);
+    if (match && match.index < end) end = match.index;
   }
-  let end = folded.length;
-  const firstPrice = tokens.find((token) => token.start >= start);
-  if (firstPrice) end = firstPrice.start;
-  stop.lastIndex = start;
-  const stopMatch = stop.exec(folded);
-  if (stopMatch && stopMatch.index < end) end = stopMatch.index;
-  let name = chars.slice(start, end).join('').trim()
+  return end;
+}
+
+function cleanName(text) {
+  const name = text.trim()
     .replace(/^(?:(?:một|1|cái|chiếc|bộ|đôi)\s+)+/i, '')
-    .replace(/^["'“”‘’]+|["'“”‘’.,:;!?]+$/g, '')
+    .replace(/^["'“”‘’«]+|["'“”‘’».,:;!?]+$/g, '')
     .trim();
+  if (FILLER_NAME.test(normalize(name))) return null;
   const parsed = parseName(name);
-  if (!parsed.ok) return null;
-  name = parsed.value;
-  return name;
+  return parsed.ok ? parsed.value : null;
+}
+
+const QUOTED = /“([^“”]+)”|‘([^‘’]+)’|"([^"]+)"|'([^']+)'|«([^«»]+)»/gu;
+const SALE_VERB = /(?:^|\s)(?:mua|sắm|bán|hết)(?=\s|$|[,.!?])/u;
+
+function quotedParts(text) {
+  return [...text.matchAll(QUOTED)].map((match) => ({ inner: match.slice(1).find((part) => part !== undefined) }));
+}
+
+/** Đoạn trong ngoặc có giá hoặc động từ mua bán là lời trích ("‘mua 3 quyển vở hết 45k’"), không phải tên món. */
+function isCitation(quoted) {
+  const { folded, lower } = foldWithPositions(quoted);
+  return findPriceTokens(folded).length > 0 || SALE_VERB.test(lower);
+}
+
+/** Câu sau khi bỏ các lời trích; cited là số đoạn đã bỏ. Tên món trong ngoặc được giữ. */
+function withoutCitations(text) {
+  let cited = 0;
+  const outer = text.replace(QUOTED, (whole, ...groups) => {
+    if (!isCitation(groups.slice(0, 5).find((part) => part !== undefined))) return whole;
+    cited += 1;
+    return ' ';
+  });
+  return { outer, cited };
 }
 
 function parseAmountToken(token) {
@@ -174,10 +341,27 @@ function budgetAnswer(budget) {
  * metrics giữ số nguyên từ bộ tính; mọi số tiền trong text dùng formatVnd.
  */
 export function answerUserQuery(question, state) {
-  const query = normalize(typeof question === 'string' ? question : '');
   const reply = (intent, result) => ({ intent, ...result, suggestions: suggestions(state) });
+  // Xét mục đích của cả câu trước mọi từ khóa: lời trích trong ngoặc ("đề bài có câu ‘mua 3 quyển vở hết 45k’")
+  // không phải khoản của người dùng, nên tên, giá và từ khóa chỉ đọc từ phần còn lại.
+  const { outer, cited } = withoutCitations(typeof question === 'string' ? question : '');
+  const query = normalize(outer);
+  const model = detectIntent(outer);
+  if (model.reason === 'citation' || (cited > 0 && findPriceTokens(foldWithPositions(outer).folded).length === 0)) {
+    return reply('help', {
+      text: 'Có vẻ đây là đề bài hoặc nội dung trích dẫn, không phải khoản bạn định mua, nên tôi không mô phỏng. '
+        + 'Fishstream chỉ thử khoản chi của bạn và giải thích ngân sách hiện tại; tôi không giải bài tập. '
+        + `Nếu muốn thử một khoản, gõ tên và giá không kèm ngoặc, ví dụ "Thử mua tai nghe ${formatVnd(800_000)}".`,
+      classifier: model.intent,
+    });
+  }
+  if (model.reason === 'defer') return reply('help', {
+    text: 'Chat chưa hỗ trợ dời khoản mua sang kỳ sau. Tôi không mô phỏng mua ngay và kế hoạch không đổi. '
+      + 'Bảng thử chỉ tính kỳ hiện tại; khoản đã có trong kế hoạch thì bạn tự sửa hoặc xóa ở trang Tổng quan.',
+    classifier: model.intent,
+  });
   // "lãi" và "lại" bỏ dấu đều thành "lai": xét câu gốc trước, gõ không dấu thì câu có "mua" là hỏi mua.
-  const raw = typeof question === 'string' ? question.normalize('NFC').toLowerCase() : '';
+  const raw = outer.normalize('NFC').toLowerCase();
   const asksInterest = raw.includes('lãi') || (/\blai\b/.test(query) && !/mua|sam\b/.test(query));
 
   // Mục tiêu và thanh toán đứng trước từ "mua" để không bị hiểu thành thử giá.
@@ -235,17 +419,16 @@ export function answerUserQuery(question, state) {
     action: { type: 'NAVIGATE', page: 'settings', label: 'Mở Thiết lập' },
   });
 
-  // Naive Bayes chặn câu nhờ làm thay hoặc phủ định, và nhận ra câu thử chi, hỏi ngân sách viết theo kiểu khác.
-  const model = detectIntent(question);
+  // Chặn câu nhờ làm thay hoặc phủ định; Naive Bayes nhận ra câu thử chi, hỏi ngân sách viết theo kiểu khác.
   if (model.blocked) return reply('help', {
     text: 'Fishstream không chuyển tiền, đặt hàng hay tự thay đổi kế hoạch thay bạn. Tôi có thể mô phỏng một '
       + `khoản mua, ví dụ "Nếu mua tai nghe ${formatVnd(800_000)} thì sao?", hoặc giải thích ngân sách hiện tại.`,
     classifier: model.intent,
   });
 
+  const amount = extractAmountFromQuery(outer);
   if (model.intent === 'simulate' || /mua|thu\b|khoan chi|chi\s+[+\-−\d]|\bgia\b/.test(query)) {
-    const amount = extractAmountFromQuery(question);
-    const name = extractItemName(question);
+    const name = extractItemName(outer);
     // Chỉ thêm tên khi đọc được, để bảng thử dùng tên tự đặt khi câu không nêu món.
     const trialAction = (label, priceText) => ({ type: 'OPEN_TRIAL', label, priceText, ...(name ? { name } : {}) });
     if (amount.error === 'multiple') return reply('trial', {
@@ -274,6 +457,8 @@ export function answerUserQuery(question, state) {
   }
 
   if (model.intent === 'explain' || /hom nay|moi ngay|\/ngay|bao nhieu|so du|cach tinh|ngan sach|du phong/.test(query)) {
+    // Câu có giá chưa đọc chắc được thì hỏi lại trước, không trả số ngân sách.
+    if (amount.error === 'unclear') return reply('budget', { text: amount.message, error: amount.error });
     const b = state.budget;
     const answer = budgetAnswer(b);
     const steps = [
