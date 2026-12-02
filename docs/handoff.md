@@ -1,14 +1,14 @@
 # Bàn giao Fishstream
 
-Đối chiếu ngày 02/12/2026 với bản làm việc trên nhánh `feature/ai-chat-integration`, nền commit `523b0c6`. Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
+Đối chiếu ngày 02/12/2026 với bản làm việc trên nhánh `feature/ai-chat-integration`, nền commit `03a72e5`. Nếu code đã đổi sau mốc đó, tin code và test, rồi cập nhật tệp này.
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
 ## Cập nhật trợ lý AI
 
 - **Đặc tả đã vào kho (02/12/2026):** [FS-03, FS-07, FS-12 và các ca nghiệm thu](product-spec.md#trợ-lý-ai-tài-chính), cùng "Cập nhật phạm vi trợ lý AI" trong [project-plan.md](project-plan.md).
-- **Chatbox "Hỏi Fishstream" đã ghép (chưa commit),** xem "Trợ lý Hỏi Fishstream" ở mục 1. Nhận diện ý định và đọc tên, giá dùng **quy tắc**, chưa có mô hình.
-- **Mô hình Naive Bayes: vẫn chưa có.** Gói `Fishstream-Tro-ly-AI.zip` không có trong kho, Downloads, Documents hay Desktop ngày 02/12/2026; không có `src/assistant/intent.js`. Khi có gói, ghép bộ nhận diện vào `src/explain/chat-assistant.js` để thay phần chọn ý định bằng regex, giữ `extractAmountFromQuery`, `extractItemName` và các test chat hiện có làm mốc.
+- **Chatbox "Hỏi Fishstream"** đã vào `03a72e5`. Xem "Trợ lý Hỏi Fishstream" ở mục 1.
+- **AI-1, Naive Bayes trong chat: đã ghép, chưa commit.** Bộ phân loại lấy từ gói `Fishstream-Tro-ly-AI` (`src/assistant/intent.js`), chạy trong trình duyệt, không cần khóa API. Xem "AI-1" ở mục 1.
 - **Chặng 5 (thực đơn):** phần lõi đã làm, xem "Lõi thực đơn" ở mục 1. Các bữa đã ăn và giao dịch đã ghi được giữ khi tính lại phần chưa thực hiện.
 - **Dự báo:** giữ thử nghiệm tiền ăn tuần tới và mốc trung vị bốn tuần có dữ liệu đầy đủ. Dự báo chi tháng tới là hạng mục mở rộng, dùng kỳ kiểm thử và MAE riêng. Chưa có mã.
 
@@ -16,10 +16,9 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 
 > **Đọc trước**
 >
-> - **Nhánh đã tách nhau.** `feature/spending-simulation` ở máy là `523b0c6` (thêm `2fca150` và `523b0c6`, chưa push). Trên remote, nhánh cùng tên là `25efb4f`: commit chat của thành viên đặt trên `f73b25d`. Push nhánh ở máy sẽ bị từ chối; không dùng `--force`. Nhánh `feature/ai-chat-integration` (cũng từ `523b0c6`) chứa **nội dung** chat của `25efb4f` đã ghép tay, không chứa commit đó, nên khi gộp với remote sẽ xung đột ở `app.js`, `styles.css`, `tests/run.js`, `README.md` và các tệp chat. Cách hợp nhất cần nhóm chọn.
-> - Yêu cầu ghi lấy chat từ `20da20b`; commit này không có ở máy hay remote sau `git fetch`. Đã dùng `25efb4f`: cha `f73b25d`, đúng 8 tệp chat như mô tả.
-> - **Đặc tả AI đã ghép vào tài liệu.** `product-spec.md` và `project-plan.md` áp từ patch, rồi sửa trạng thái trợ lý cho đúng thực tế; `handoff.md` ghép tay. Mã trợ lý chưa có (xem mục trên). Câu "trả một phần chưa triển khai" trong patch đã cũ nên không ghép.
-> - **Chưa commit:** phần chat ghép trên `feature/ai-chat-integration`. Bản làm việc chạy **666 test**; `523b0c6` chạy 580; `25efb4f` của thành viên chạy 477.
+> - **Nhánh:** `feature/ai-chat-integration` = `03a72e5` (chat ghép trên `523b0c6`), đã push, trùng remote. `feature/spending-simulation` trên remote nay là `963125d` (OpenAI agent của thành viên, trên `25efb4f`), còn ở máy là `523b0c6`: hai bên đã tách, push nhánh này sẽ bị từ chối; không dùng `--force`. Cách hợp nhất cần nhóm chọn.
+> - `963125d` gọi OpenAI và tự mở thao tác (`autoExecute`). Lượt AI-1 **chỉ đọc để đối chiếu**, không lấy mã nào từ commit đó.
+> - **Chưa commit:** AI-1 (Naive Bayes). Bản làm việc chạy **699 test**; `03a72e5` chạy 666.
 > - **Sự kiện `close` đến muộn đã sửa** ở mọi hộp có lỗi (mục 2). Test chờ đúng sự kiện thay vì chờ 20 ms.
 > - Bộ test **từng có lượt sai 1–2 test giao diện** ngày 01/12/2026; xem "Sự cố: test giao diện không ổn định" ở mục 2.
 > - **Mã thoát 2 khi máy thiếu RAM:** bộ chạy giới hạn 60 giây. Lúc máy còn 0,4 GB trống, một lượt chạm giới hạn này ("Trình duyệt không trả kết quả test"). Đó là không chạy được, không phải test sai; đóng bớt ứng dụng rồi chạy lại.
@@ -27,11 +26,11 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 | | |
 |---|---|
 | Remote | `https://github.com/nodefend/Fishstream.git` |
-| Nhánh | `feature/ai-chat-integration` (chỉ ở máy), tạo từ `feature/spending-simulation` |
-| Commit nền | `523b0c6` "Fix stale dialog close events"; gồm Chặng 1, 2, gửi tiết kiệm, đặt tên, xóa khoản, thanh toán đủ và một phần, G7, lõi thực đơn, đặc tả AI, sửa `close` đến muộn |
-| Nhánh trên remote | `feature/spending-simulation` = `25efb4f` (chat của thành viên trên `f73b25d`), đối chiếu bằng `git ls-remote` ngày 02/12/2026 |
+| Nhánh | `feature/ai-chat-integration`, tạo từ `feature/spending-simulation` ở `523b0c6` |
+| Commit nền | `03a72e5` "Integrate Hoi Fishstream chat assistant..." trên `523b0c6`; gồm Chặng 1, 2, gửi tiết kiệm, đặt tên, xóa khoản, thanh toán đủ và một phần, G7, lõi thực đơn, đặc tả AI, sửa `close` đến muộn, chatbox |
+| Nhánh trên remote | `feature/ai-chat-integration` = `03a72e5`; `feature/spending-simulation` = `963125d`. Đối chiếu bằng `git ls-remote` ngày 02/12/2026 |
 | `main` trên remote | `f6dd076`, chỉ có tài liệu |
-| Chưa commit | Mới: `src/explain/chat-assistant.js`, `src/ui/chatbox.js`, `tests/chat-assistant.test.js`, `tests/chat-ui.test.js`, `tests/chat-trial.test.js`. Sửa: `src/ui/app.js`, `src/styles.css`, `tests/run.js`, `README.md`, tệp này |
+| Chưa commit | Mới: `src/assistant/intent.js`, `tests/assistant.test.js`. Sửa: `src/explain/chat-assistant.js`, `tests/run.js`, `README.md`, tệp này |
 
 **Đang ở:** Chặng 3, xong ghi nhận trả đủ, G7 và trả một phần cho khoản mua đã chốt (một phần của việc 3.1 và 3.2). Chặng 2, ba phần nhóm yêu cầu ngoài kế hoạch gốc và hạng mục này **chưa có ghi nhận người kiểm tra tay theo danh sách**. Chặng 1 đã được một người tự kiểm đủ 14 bước (mục 5); thành viên khác chưa chạy lại, và trong kho không có ghi nhận nghiệm thu của cả nhóm.
 
@@ -72,6 +71,35 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 | 3.2 Lịch sử | Trang Lịch sử chỉ đọc | Ghi khoản phát sinh, danh mục |
 | 3.3 Tiết kiệm thực tế | – | Toàn bộ: góp tiền, tiến độ, khoản mua làm lùi mốc |
 
+### AI-1: Naive Bayes trong chat (FS-03, FS-12; 02/12/2026, chưa commit)
+
+**Nguồn:** thư mục `Downloads\Fishstream-Tro-ly-AI` chỉ có `Fishstream-Tro-ly-AI.patch`. Không áp nguyên patch. Đã lấy:
+
+| Phần của gói | Cách dùng |
+|---|---|
+| Bộ phân loại Naive Bayes đa thức: 44 câu mẫu, 3 nhãn (`simulate`, `explain`, `other`), từ và cụm hai từ, làm trơn Laplace, ngưỡng ≥ 3 từ đã biết và chênh điểm ≥ log 3 | Giữ nguyên trong `src/assistant/intent.js`, xuất `detectIntent` |
+| Chặn câu nhờ làm thay hoặc phủ định ("chuyển tiền", "đặt hàng", "hoãn mua", "đừng", "không muốn"...) | Giữ nguyên, trả `blocked: true` |
+| Bộ đọc giá, tên riêng của gói | **Không dùng.** Chat dùng `extractAmountFromQuery`, `extractItemName` đã sửa |
+| Ô "Trợ lý AI tài chính" trên Tổng quan | **Không dùng.** Giữ chatbox của thành viên |
+| 11 câu test của gói | Dùng 10 câu trong `tests/assistant.test.js`. Bỏ "Tính thử mua áo 1.000k": gói hỏi lại, bộ đọc giá hiện tại hiểu là 1.000.000 đ (nhóm cần chốt) |
+
+**Nối vào chat** (`answerUserQuery`): các chủ đề rõ ràng (mục tiêu, khoản chưa trả, lãi, thiết lập) vẫn xét theo từ khóa trước. Sau đó:
+
+1. Câu bị chặn: chỉ hướng dẫn ("Fishstream không chuyển tiền, đặt hàng hay tự thay đổi kế hoạch thay bạn..."), không nút, không tính.
+2. Thử chi khi Naive Bayes trả `simulate` **hoặc** có từ khóa cũ (mua, thử, giá...). Giá 0 đ thì hỏi lại.
+3. Hỏi ngân sách khi Naive Bayes trả `explain` hoặc có từ khóa cũ.
+4. Còn lại: hướng dẫn chung.
+
+Nhờ mô hình, các câu như "Tôi định chi cho một chiếc bàn 2 triệu xem ảnh hưởng thế nào" (mở bảng thử "bàn", 2.000.000) và "Tình hình chi tiêu hiện tại của tôi thế nào?" (trả số ngân sách) được nhận ra dù không có từ khóa cũ. Bộ đọc tên nhận thêm "chi cho", "tiêu cho".
+
+**Không đổi:** giao diện chat, `app.js`, luồng trả một phần, xử lý hộp thoại. Không thêm API, không gọi mạng; test chạy với `fetch` bị chặn. Không lấy mã từ `963125d` (OpenAI); chỉ đối chiếu: ở đó mô hình chuẩn bị thao tác và mở luôn, còn ở đây người dùng phải bấm nút trong chat, rồi chốt qua các hộp xác nhận hiện có.
+
+**Giới hạn của mô hình:** học từ 44 câu do nhóm viết, **chưa đo độ chính xác** trên tập câu thật. Dò trên trình duyệt thấy:
+- "giải thích giùm mình cái vụ hôm qua ở lớp học thêm" bị hiểu là hỏi ngân sách. Chat chỉ trả số, không có thao tác.
+- "tôi có thiếu tiền không", "mua bánh mì sáng nay" bị trả `other`. Câu thứ hai vẫn thành thử chi nhờ từ khóa "mua".
+
+Vì vậy từ khóa cũ được giữ làm đường song song. Thêm câu mẫu, hoặc đổi sang bộ phân loại khác, thì phải giữ các test ranh giới trong `tests/assistant.test.js`.
+
 ### Trợ lý Hỏi Fishstream (FS-03, FS-12; ghép 02/12/2026)
 
 **Lấy từ commit `25efb4f` của thành viên**, không merge hay cherry-pick cả commit:
@@ -103,7 +131,7 @@ Chat **không tự chốt, không ghi giao dịch**. Nút trong chat chỉ mở 
 | Hỏi mức chi mỗi ngày | Khớp số đang hiện ở Tổng quan, kể cả sau khi trả một phần |
 | Hỏi, mở bảng thử, Hủy | Không ghi gì; chốt vẫn qua cảnh báo thiếu tiền |
 
-**Giới hạn:** nhận diện dựa trên từ khóa và mẫu câu, không học; câu viết khác mẫu có thể rơi vào câu trả lời hướng dẫn chung. Tên lấy theo vị trí trong câu, nên câu như "mua 2 cái áo" cho tên "2 cái áo". Khi chat điền tên, dòng gợi ý dưới ô tên ghi "Để trống thì dùng tên '<tên từ chat>'". Trên màn hẹp, nút "Hỏi Fishstream" nổi trên nội dung trang (theo thiết kế của thành viên); chưa kiểm nút này có che nút nào của trang hay không.
+**Giới hạn:** (trước AI-1) nhận diện dựa trên từ khóa và mẫu câu; AI-1 thêm Naive Bayes ở trên. Tên lấy theo vị trí trong câu, nên câu như "mua 2 cái áo" cho tên "2 cái áo". Khi chat điền tên, dòng gợi ý dưới ô tên ghi "Để trống thì dùng tên '<tên từ chat>'". Trên màn hẹp, nút "Hỏi Fishstream" nổi trên nội dung trang (theo thiết kế của thành viên); chưa kiểm nút này có che nút nào của trang hay không.
 
 ### Lõi thực đơn (FS-07, FS-12; 02/12/2026)
 
@@ -195,7 +223,27 @@ python -B tools/run_tests.py    # test tự động; mã thoát 0 đạt, 1 có 
 | `tests/run.js`, `tests/*.test.js` | Bộ test; tệp test mới phải thêm vào `run.js` |
 | `tools/serve.py`, `tools/run_tests.py` | Máy chủ cục bộ, chạy test |
 
-### Kết quả mới nhất: ghép trợ lý Hỏi Fishstream (02/12/2026, nhánh `feature/ai-chat-integration` trên `523b0c6`)
+### Kết quả mới nhất: AI-1 (02/12/2026, nhánh `feature/ai-chat-integration` trên `03a72e5`)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Trước khi sửa (`03a72e5`) | 666 test (đã đạt khi commit) |
+| Sau khi nối Naive Bayes | **699/699**, ba lượt liền |
+| Chèn 16 lỗi vào `intent.js` và chỗ nối trong `chat-assistant.js` (chỉ chạy test chat và trợ lý) | Lần đầu lọt 5, cả 5 ở bên trong bộ phân loại. Đã dò câu ranh giới trên trình duyệt, thêm 9 test, chèn lại thì bắt cả 5 |
+| App thật, **kiểm tra tự động** bằng chuột và phím (Edge 158, Chrome 158) | **30/30** mỗi trình duyệt |
+
+Các ca đã chạy trên trình duyệt:
+- **Bảng thử mở đúng tên và giá:** "Nếu mua tai nghe 1,2 triệu thì sao?" (tai nghe, 1.200.000) và "Nếu mua iPhone 15 giá 12 triệu thì sao?" (iPhone 15, 12.000.000).
+- **Hỏi lại:** câu có hai giá hiện hai nút và chọn 800.000 thì mở đúng mức; câu thiếu giá thì hỏi giá; giá 0 đ thì hỏi lại.
+- **Chỉ hướng dẫn, không nút, không mở hộp:** "Chuyển tiền 800k cho Lan", "Đừng mua tai nghe 800k", "Hoãn mua tai nghe đến tháng sau", "Mèo cá 800k".
+- **Câu không có từ khóa cũ:** câu hỏi ngân sách trả số khớp Tổng quan; "chi cho một chiếc bàn 2 triệu" mở bảng thử "bàn".
+- **Ngân sách khớp Tổng quan** sau khi trả một phần 150.000.
+- **Không ghi gì:** hỏi, mở rồi hủy bảng thử thì bản lưu không đổi; chốt vẫn qua cảnh báo thiếu tiền.
+- Rộng 1280, 360, 320 px; Console không lỗi; không gọi ra ngoài.
+
+Lượt này không chạy lại các kịch bản cũ (thanh toán, mục tiêu, hộp thoại), vì không đổi giao diện, store hay `app.js`; bộ test tự động vẫn đạt. Chưa có người thật kiểm.
+
+### Kết quả ghép trợ lý Hỏi Fishstream (02/12/2026, nay ở `03a72e5`)
 
 | Kiểm tra | Kết quả |
 |---|---|
@@ -554,7 +602,7 @@ Hồ sơ mẫu: số dư 4.000.000 đ, dự kiến 3.000.000 đ (tiền trọ 2.
 **Chuẩn bị**
 
 1. Kéo nhánh: `git fetch`, `git switch feature/spending-simulation`, `git pull`.
-2. Làm theo [README.md](../README.md): `python -B tools/run_tests.py` (bản làm việc cần 666 đạt, 0 sai; `523b0c6` 580; bản trên remote 427; nếu có test giao diện sai, xem sự cố ở mục 2), rồi `python tools/serve.py`.
+2. Làm theo [README.md](../README.md): `python -B tools/run_tests.py` (bản làm việc cần 699 đạt, 0 sai; `03a72e5` 666; `523b0c6` 580; bản trên remote 427; nếu có test giao diện sai, xem sự cố ở mục 2), rồi `python tools/serve.py`.
 3. Mở `http://127.0.0.1:8000/`, mở DevTools. Xóa dữ liệu trang, **trừ bước 1** nếu trình duyệt đang có bản lưu Chặng 1.
 
 | # | Thao tác | Cần thấy | Kết quả | Ghi chú |

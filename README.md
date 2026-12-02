@@ -17,7 +17,7 @@ Chốt chỉ lưu kế hoạch dự kiến: không trừ số dư, không ghi gi
 
 Bấm **Hỏi Fishstream** ở góc dưới phải để hỏi mức chi mỗi ngày, xem cách tính, thử một khoản mua, xem khoản chưa trả hoặc tìm hiểu mục tiêu và lãi tiết kiệm. Các câu hỏi gợi ý cập nhật theo kế hoạch hiện tại. Có thể nhập số tiền tự nhiên như `800k` hoặc `1,2 tr`; trợ lý trả lời bằng VND đầy đủ như `800.000 đ`, `1.200.000 đ`.
 
-Với câu như "Nếu mua iPhone 15 giá 12 triệu thì sao?", trợ lý đọc tên món và giá rồi mở bảng thử đã điền sẵn. Số đứng sát tên (như "15" trong "iPhone 15") không bị đọc thành giá. Câu có hai mức giá thì trợ lý hỏi bạn muốn thử mức nào; câu thiếu giá thì hỏi giá. Nhận diện dùng quy tắc chạy trong trình duyệt, chưa có mô hình học máy.
+Với câu như "Nếu mua iPhone 15 giá 12 triệu thì sao?", trợ lý đọc tên món và giá rồi mở bảng thử đã điền sẵn. Số đứng sát tên (như "15" trong "iPhone 15") không bị đọc thành giá. Câu có hai mức giá thì trợ lý hỏi bạn muốn thử mức nào; câu thiếu giá thì hỏi giá. Ý định của câu được nhận diện bằng một bộ phân loại Naive Bayes nhỏ chạy ngay trong trình duyệt (`src/assistant/intent.js`), kèm từ khóa; không cần khóa API, không gọi mạng. Câu nhờ làm thay (chuyển tiền, đặt hàng) hoặc phủ định ("đừng mua") chỉ nhận hướng dẫn, không mở thao tác nào. Mô hình học từ 44 câu mẫu và chưa được đo độ chính xác trên câu thật.
 
 Trợ lý đọc trực tiếp kết quả từ các bộ tính trong `src/core` và `src/simulation` qua trạng thái kế hoạch. Hỏi thử chỉ tạo bản nháp tạm trong bộ nhớ, không sửa kế hoạch, không tự trừ tiền và không gọi API ngoài. Thẻ hành động mở bảng thử với giá điền sẵn hoặc đưa tới trang liên quan; bạn tiếp tục chốt hay hủy theo luồng hiện có.
 

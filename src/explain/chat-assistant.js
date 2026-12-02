@@ -1,3 +1,4 @@
+import { detectIntent } from '../assistant/intent.js';
 import { summarizePayments } from '../core/ledger.js';
 import { formatVnd, MAX_INPUT_VND, parseVnd } from '../core/money.js';
 import { parseName } from '../core/name.js';
@@ -91,7 +92,7 @@ export function extractItemName(text) {
   if (typeof text !== 'string') return null;
   const { chars, folded } = foldWithPositions(text);
   const tokens = findPriceTokens(folded);
-  const verb = /(?:^|[^a-z])(?:mua|sam)\s+/g;
+  const verb = /(?:^|[^a-z])(?:mua|sam|chi cho|tieu cho)\s+/g;
   let start = -1;
   for (const match of folded.matchAll(verb)) {
     start = match.index + match[0].length;
@@ -234,7 +235,15 @@ export function answerUserQuery(question, state) {
     action: { type: 'NAVIGATE', page: 'settings', label: 'Mở Thiết lập' },
   });
 
-  if (/mua|thu\b|khoan chi|chi\s+[+\-−\d]|\bgia\b/.test(query)) {
+  // Naive Bayes chặn câu nhờ làm thay hoặc phủ định, và nhận ra câu thử chi, hỏi ngân sách viết theo kiểu khác.
+  const model = detectIntent(question);
+  if (model.blocked) return reply('help', {
+    text: 'Fishstream không chuyển tiền, đặt hàng hay tự thay đổi kế hoạch thay bạn. Tôi có thể mô phỏng một '
+      + `khoản mua, ví dụ "Nếu mua tai nghe ${formatVnd(800_000)} thì sao?", hoặc giải thích ngân sách hiện tại.`,
+    classifier: model.intent,
+  });
+
+  if (model.intent === 'simulate' || /mua|thu\b|khoan chi|chi\s+[+\-−\d]|\bgia\b/.test(query)) {
     const amount = extractAmountFromQuery(question);
     const name = extractItemName(question);
     // Chỉ thêm tên khi đọc được, để bảng thử dùng tên tự đặt khi câu không nêu món.
@@ -249,6 +258,10 @@ export function answerUserQuery(question, state) {
       error: amount.error,
       ...(amount.error === 'empty' ? { action: trialAction('Mở bảng Thử khoản chi', '') } : {}),
     });
+    if (amount.value === 0) return reply('trial', {
+      text: `Giá 0 đ không làm kế hoạch thay đổi. Nhập mức giá lớn hơn 0, ví dụ ${formatVnd(800_000)}.`,
+      error: 'zero',
+    });
     const draft = startNewItem(state.plan, { id: '__chat_preview__', name: 'Khoản hỏi thử', amount: amount.value });
     const { trial } = evaluateDraft(state.plan, draft);
     const answer = budgetAnswer(trial);
@@ -260,7 +273,7 @@ export function answerUserQuery(question, state) {
     });
   }
 
-  if (/hom nay|moi ngay|\/ngay|bao nhieu|so du|cach tinh|ngan sach|du phong/.test(query)) {
+  if (model.intent === 'explain' || /hom nay|moi ngay|\/ngay|bao nhieu|so du|cach tinh|ngan sach|du phong/.test(query)) {
     const b = state.budget;
     const answer = budgetAnswer(b);
     const steps = [
@@ -280,7 +293,7 @@ export function answerUserQuery(question, state) {
 
   return reply('help', {
     text: 'Fishstream giúp xem ngân sách mỗi ngày, thử khoản chi, theo dõi khoản chưa trả, '
-      + 'ghi nhận đã thanh toán, lập lộ trình mục tiêu và so sánh lãi tiết kiệm. '
+      + 'ghi nhận thanh toán, lập lộ trình mục tiêu và so sánh lãi tiết kiệm. '
       + 'Tôi giải thích từ số liệu kế hoạch hiện tại; hỏi thử không tự trừ tiền hay lưu kế hoạch. '
       + 'Bạn có thể chọn một trong bốn câu hỏi gợi ý.',
   });
