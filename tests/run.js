@@ -20,6 +20,7 @@ try {
   await import('./trial7-ui.test.js');
   await import('./trial7-replan.test.js');
   await import('./meal-swap.test.js');
+  await import('./ingredients.test.js');
   await import('./store.test.js');
   await import('./item.test.js');
   await import('./payment.test.js');

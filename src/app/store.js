@@ -4,6 +4,7 @@ import { addDays, toUtcDay } from '../core/dates.js';
 import {
   addContribution, goalPurchases, removeContribution as withoutContribution, trackGoal, trackRoute, updateContribution,
 } from '../core/goal-progress.js';
+import { estimateIngredients } from '../core/ingredients.js';
 import {
   addEntry, addFoodExpense, addPayment, correctionBlock, correctionError, correctTransaction, EXPENSE_CATEGORIES,
   hasPayments, ITEM_CATEGORIES, parsePayment, summarizePayments,
@@ -25,6 +26,7 @@ import {
 } from '../simulation/goal-draft.js';
 import { createPlanStorage } from '../storage/localStore.js';
 import { createAffordableDishes, createSampleDishes } from '../data/sample-dishes.js';
+import { createSamplePortions } from '../data/sample-portions.js';
 
 const DEFAULT_NAME = 'Khoản muốn mua';
 const AFFORDABLE_BUDGET_PER_30_DAYS = 450_000;
@@ -53,6 +55,7 @@ export function createStore({
   const listeners = new Set();
   const standardDishes = createSampleDishes();
   const affordableDishes = [...standardDishes, ...createAffordableDishes()];
+  const portions = createSamplePortions();
   const dishesForMenu = ({ budget, days, people }) => (
     budget * 30 <= AFFORDABLE_BUDGET_PER_30_DAYS * days * people ? affordableDishes : standardDishes
   );
@@ -133,6 +136,8 @@ export function createStore({
     return structuredClone({
       plan,
       menu: menu && { ...menu, summary: summarizeMenu(menu) },
+      // Nguyên liệu ước tính của các bữa tự nấu chưa thực hiện, luôn tính lại từ thực đơn đang dùng.
+      ingredients: menu && estimateIngredients(menu, affordableDishes, portions),
       budget: calculateBudget(plan),
       // Đã trả và còn phải trả theo mã khoản, luôn tính lại từ giao dịch.
       payments: summarizePayments(plan),

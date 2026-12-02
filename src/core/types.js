@@ -175,6 +175,15 @@
  * @property {string[]} ingredients
  * @property {'home' | 'out'} source      Tự nấu hoặc mua ngoài
  *
+ * Nguyên liệu ước tính cho các bữa tự nấu chưa thực hiện (số liệu demo).
+ * @typedef {Object} IngredientEstimate
+ * @property {number} people
+ * @property {number} cookedMeals    Số bữa tự nấu chưa thực hiện
+ * @property {number} countedMeals   Trong đó số bữa có định lượng và đã cộng vào tổng
+ * @property {number} outsideMeals   Số bữa mua ngoài chưa thực hiện, không tính nguyên liệu
+ * @property {{name: string, unit: string, amount: number, meals: number}[]} items
+ * @property {{dishId: string, name: string, meals: number}[]} missing  Món tự nấu chưa có định lượng
+ *
  * @typedef {{dishes?: string[], ingredients?: string[]}} DishFilter
  *
  * @typedef {Object} MenuInput

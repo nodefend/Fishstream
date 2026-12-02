@@ -7,6 +7,22 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
+## 03/12/2026 · Chặng 5: Nguyên liệu ước tính (FS-07)
+
+Nhánh `feature/meal-ingredient-quantities` tạo từ `c9da6c21be6b4c69b05425aec804474fc2b138f0`.
+
+- Màn **Thực đơn** có mục **Nguyên liệu ước tính**, ghi rõ là số liệu ước tính cho demo. Cộng định lượng mẫu
+  một khẩu phần (`src/data/sample-portions.js`) nhân số người, chỉ cho bữa **tự nấu chưa thực hiện**; chỉ cộng các
+  dòng cùng tên và cùng đơn vị. Bữa mua ngoài không tính. Danh sách tính lại khi đổi món, xếp lại hoặc ghi bữa.
+- Danh sách tên `ingredients` của món giữ nguyên nên bộ lọc sở thích và món cần tránh không đổi. Định lượng nằm
+  trong trường riêng. **Cháo gói, Mì gói, Hủ tiếu gói** chưa khai báo định lượng, nên được liệt kê riêng và không cộng.
+- Chỉ để xem: không lưu thêm vào bản lưu, không có tồn kho, không có danh sách mua, không trừ nguyên liệu sẵn có.
+  Định lượng là số minh họa, không phải công thức đã kiểm chứng.
+- Kết quả: `python -B tools/run_tests.py` **916/916** (thêm 10 test trong `tests/ingredients.test.js`), kiểm đột biến
+  **7/7**. Web tự động trên Edge 158 headless: nguyên liệu **13/13** (gạo **400 g** cho 2 người; đổi món và ghi bữa
+  cập nhật; tải lại giữ đúng; 320 px). Hồi quy: đổi món **19/19**, lập thực đơn và ghi chi ăn **26/26** (kịch bản cũ
+  đòi bản lưu phiên bản 5, nay kế hoạch mẫu có khoản lặp FS-05 nên ghi phiên bản 8; commit nền cũng vậy). Chưa kiểm tay.
+
 ## 03/12/2026 · Chặng 5: Đổi món cho một bữa (FS-07)
 
 Nhánh `feature/swap-single-meal` tạo từ `667b8f81b59a971d52b67a9e0066a17a2f397927`.

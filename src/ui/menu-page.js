@@ -5,6 +5,8 @@ import { formatDate } from '../explain/templates.js';
 import { dialogEl, el, setText } from './dom.js';
 
 const MEAL_LABELS = { breakfast: 'Sáng', lunch: 'Trưa', dinner: 'Tối' };
+/** Số nguyên có dấu chấm phân nhóm nghìn, như số tiền. */
+const formatQuantity = (value) => String(value).replace(/\B(?=(\d{3})+$)/g, '.');
 
 function showResult(result) {
   if (result.status === 'over_budget') return `Thiếu ${formatVnd(result.shortage)} để xếp các bữa trong kỳ.`;
@@ -56,6 +58,36 @@ export function createMenuPage({ onCreate, onFoodEntry, onPreview, onSwap = () =
     },
   }, 'Xem đề xuất xếp lại');
   const list = el('ul', { class: 'items menu-meals', 'data-part': 'menu-meals' });
+  const ingredientSummary = el('p', { 'data-part': 'ingredient-summary' });
+  const ingredientEmpty = el('p', { class: 'muted', 'data-part': 'ingredient-empty' });
+  const ingredientList = el('ul', { class: 'items', 'data-part': 'ingredient-list' });
+  const missingList = el('ul', { 'data-part': 'ingredient-missing-list' });
+  const missingBlock = el('div', { 'data-part': 'ingredient-missing' },
+    el('h3', {}, 'Món chưa có định lượng'),
+    el('p', { class: 'muted' }, 'Các món này chưa được cộng vào tổng ở trên.'),
+    missingList);
+  const ingredientCard = el('section', { class: 'card stack', 'data-part': 'ingredients', 'aria-label': 'Nguyên liệu ước tính' },
+    el('h2', {}, 'Nguyên liệu ước tính'),
+    el('p', { class: 'muted' }, 'Số liệu ước tính cho demo, theo định lượng mẫu một khẩu phần nhân số người. '
+      + 'Chỉ tính bữa tự nấu chưa thực hiện, chưa trừ nguyên liệu đã có sẵn và chưa phải danh sách mua.'),
+    ingredientSummary, ingredientEmpty, ingredientList, missingBlock);
+
+  function renderIngredients(estimate) {
+    const { people, cookedMeals, countedMeals, outsideMeals, items, missing } = estimate;
+    setText(ingredientSummary, `${cookedMeals} bữa tự nấu chưa thực hiện · ${people} người · cộng được ${countedMeals} bữa.`
+      + (outsideMeals > 0 ? ` ${outsideMeals} bữa mua ngoài không tính nguyên liệu.` : ''));
+    ingredientEmpty.hidden = items.length > 0;
+    setText(ingredientEmpty, cookedMeals === 0 ? 'Không còn bữa tự nấu nào chưa thực hiện.'
+      : 'Chưa có món nào trong các bữa này khai báo định lượng.');
+    ingredientList.hidden = items.length === 0;
+    ingredientList.replaceChildren(...items.map(({ name, unit, amount, meals }) => el('li', { 'data-ingredient': name },
+      el('span', { class: 'entry-name' }, name),
+      el('span', { class: 'item-amount' }, `${formatQuantity(amount)} ${unit}`),
+      el('span', { class: 'muted' }, `${meals} bữa`))));
+    missingBlock.hidden = missing.length === 0;
+    missingList.replaceChildren(...missing.map(({ name, meals }) => el('li', {}, `${name} · ${meals} bữa`)));
+  }
+
   const content = el('div', { class: 'stack' },
     el('section', { class: 'card' }, period,
       el('dl', { class: 'steps' },
@@ -64,6 +96,7 @@ export function createMenuPage({ onCreate, onFoodEntry, onPreview, onSwap = () =
         el('dt', {}, 'Còn lại cho các bữa chưa thực hiện'), metrics[2],
         el('dt', {}, 'Dự kiến cho các bữa chưa thực hiện'), metrics[3]),
       replan),
+    ingredientCard,
     el('section', { class: 'card' }, el('h2', {}, 'Các bữa trong kỳ'), list));
   const node = el('section', { class: 'tool-page' },
     el('h1', { tabindex: '-1' }, 'Thực đơn'), form, message, content);
@@ -73,7 +106,7 @@ export function createMenuPage({ onCreate, onFoodEntry, onPreview, onSwap = () =
     node,
     focusReplan() { replan.focus(); },
     showError(result) { setText(message, showResult(result)); },
-    render({ menu, plan }) {
+    render({ menu, plan, ingredients }) {
       if (!start.value) start.value = `${plan.asOf.slice(0, 7)}-01`;
       form.hidden = menu !== null;
       content.hidden = menu === null;
@@ -81,10 +114,11 @@ export function createMenuPage({ onCreate, onFoodEntry, onPreview, onSwap = () =
         displayedMenu = undefined;
         return;
       }
-      const signature = JSON.stringify(menu);
+      const signature = JSON.stringify([menu, ingredients]);
       if (signature === displayedMenu) return;
       displayedMenu = signature;
       setText(message, '');
+      renderIngredients(ingredients);
       setText(period, `${formatDate(menu.startDate)} – ${formatDate(addDays(menu.startDate, menu.days - 1))}`);
       for (const value of metrics) setText(value, formatVnd(menu.summary[value.dataset.menuTotal]));
       list.replaceChildren(...menu.meals.map((meal) => el('li', { 'data-meal-id': meal.id },
