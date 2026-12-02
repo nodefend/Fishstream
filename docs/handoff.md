@@ -7,6 +7,37 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
+## 03/12/2026 · Chặng 5: Đổi món cho một bữa (FS-07)
+
+Nhánh `feature/swap-single-meal` tạo từ `667b8f81b59a971d52b67a9e0066a17a2f397927`.
+
+- Màn **Thực đơn**: mỗi bữa chưa thực hiện có nút **Đổi món**; bữa đã ăn hoặc đã bỏ không có. Hộp xem trước
+  (dùng chung hộp đề xuất xếp lại) nêu bữa, món cũ, món thay thế, chênh lệch và tổng dự kiến cả kỳ mới.
+- Bộ tính là `swapMeal` có sẵn: giữ món các bữa khác, chọn món khác phù hợp loại bữa và món cần tránh trong phần
+  ngân sách còn lại. Nếu chỉ tìm được phương án khi đổi thêm bữa khác, store trả `needs_other_changes` và hộp báo
+  không có phương án đổi riêng; thiếu ngân sách cho cả phương án rẻ nhất thì nêu số thiếu. Hai trường hợp này ẩn Áp dụng.
+- Chỉ lưu khi bấm **Áp dụng**, qua `applyMenuReplan` có sẵn: đề xuất gắn `revision` của kế hoạch và `scope` chỉ gồm
+  bữa đã chọn, nên dữ liệu đổi sau khi xem trước hoặc tab khác đã lưu thì không áp dụng được.
+- Kết quả: `python -B tools/run_tests.py` **898/898** (thêm 10 test trong `tests/meal-swap.test.js`). Web tự động
+  trên Edge 158 headless **19/19**: Hủy, Escape, Áp dụng bấm đúp rồi tải lại (chỉ bữa đã chọn đổi, Lịch sử và số dư
+  giữ nguyên), bữa đã ăn hoặc đã bỏ, cần đổi thêm bữa khác, thiếu ngân sách, tab khác đã lưu, 320 px. Hồi quy:
+  FS-12 47/47, AI-2 42/42, Thực đơn 26/26. Chưa kiểm tay; chưa chọn được món cụ thể (bộ tính tự chọn món).
+
+### Kiểm tích hợp với FS-05
+
+Nhánh `integration/recurring-and-meal-swap` ghép Đổi món `8033e8d` vào FS-05 `54e75a0`.
+`python -B tools/run_tests.py` đạt **906/906**. Đã kiểm trên Chromium headless với bản lưu thật.
+
+- **FS-05** Bỏ khoản Chợ cuối tuần đưa dự kiến từ **3.206.000 đ** về **3.096.000 đ**.
+  Tải lại giữ trạng thái đã bỏ, khôi phục đưa tổng về **3.206.000 đ**. Số dư thực tế
+  **4.000.000 đ** và Lịch sử trống giữ nguyên.
+- **Đổi món** Hủy giữ nguyên bản lưu. Áp dụng rồi tải lại chỉ đổi bữa trưa **23/12** từ
+  Cơm bò xào rau sang Phở bò. Số dư **3.550.000 đ** và một giao dịch đã ghi giữ nguyên.
+- **Hai tab** Mở xem trước đổi món ở tab A, rồi bỏ khoản Chợ cuối tuần ở tab B. Áp dụng
+  tại tab A bị chặn và hiện nút **Tải bản mới**. Bản lưu của tab B giữ nguyên.
+- **FS-12 và AI-2** Cả màn Thử ngân sách 7 ngày và chat mở đúng đề xuất **159.000 đ**
+  trong trần **160.000 đ**.
+
 ## 02/12/2026 · Chặng 3: Sổ giao dịch, Lịch sử và Tiết kiệm thực tế (3.1–3.3)
 
 Nhánh `feature/stage3-ledger-completion` tạo từ `4145a60c71ffa81aee8ec9e714757cb0c6ac827b`
