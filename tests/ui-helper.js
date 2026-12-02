@@ -8,7 +8,7 @@ import { equal, test } from './harness.js';
 // Sự kiện close của dialog đến sau, nên chờ một nhịp sau mỗi thao tác.
 export const tick = () => new Promise((resolve) => { setTimeout(resolve, 20); });
 
-async function withApp(run, { storage = createFakeStorage() } = {}) {
+async function withApp(run, { storage = createFakeStorage(), chatAgent = null } = {}) {
   const root = document.createElement('div');
   document.body.append(root);
   let nextId = 0;
@@ -23,7 +23,7 @@ async function withApp(run, { storage = createFakeStorage() } = {}) {
   const open = () => {
     unmount?.();
     store = newStore();
-    unmount = mountApp(root, { store, sampleItemIds: ['rent', 'living'] });
+    unmount = mountApp(root, { store, sampleItemIds: ['rent', 'living'], chatAgent });
   };
   open();
 

@@ -120,7 +120,7 @@ input + .muted { margin-top: 6px; }
 
 /* Trợ lý: phần hội thoại và listener được dọn cùng app. */
 .chat-launcher { position: fixed; bottom: 24px; right: 24px; z-index: 2; box-shadow: 0 4px 18px rgb(33 33 48 / 15%); }
-.chat-panel { position: fixed; bottom: 88px; right: 24px; z-index: 3; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; width: min(420px, calc(100vw - 24px)); height: min(600px, calc(100dvh - 112px)); overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); box-shadow: 0 8px 32px rgb(33 33 48 / 18%); }
+.chat-panel { position: fixed; bottom: 88px; right: 24px; z-index: 3; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; width: min(420px, calc(100vw - 24px)); height: min(600px, calc(100dvh - 112px)); overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); box-shadow: 0 8px 32px rgb(33 33 48 / 18%); }
 .chat-header { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; justify-content: space-between; padding: 16px; background: var(--plum-soft); color: var(--plum); }
 .chat-header h2 { font-size: 1.1rem; }
 .chat-header p { margin-top: 2px; color: var(--muted); font-size: .875rem; }
@@ -138,6 +138,8 @@ input + .muted { margin-top: 6px; }
 .chat-chip { max-width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--plum-soft); color: var(--plum); font: inherit; font-size: .875rem; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .chat-form input { min-width: 0; font-weight: 400; }
+.chat-ai-mode { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin: 0; font-size: .8rem; border-top: 1px solid var(--line); }
+.chat-ai-mode input { width: auto; flex-shrink: 0; }
 
 @media (max-width: 760px) {
   .chat-launcher { bottom: 72px; right: 16px; }

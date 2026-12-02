@@ -1,14 +1,22 @@
 import { answerUserQuery } from '../explain/chat-assistant.js';
 import { describeBudget, formatPerDay } from '../explain/templates.js';
 import { el } from './dom.js';
+import { agentContext, agentStateSignature, prepareAgentReply } from '../agent/actions.js';
 
 const GREETING = 'Chào bạn! Tôi là trợ lý Fishstream. Tôi giải thích từ số liệu kế hoạch hiện tại. '
   + 'Bạn có thể hỏi mức chi mỗi ngày, thử một khoản mua hoặc xem lộ trình mục tiêu.';
 
 /** Hội thoại chỉ giữ trong bộ nhớ của lần mount app này. */
-export function createChatbox({ onAction }) {
+export function createChatbox({ onAction, agent = null, protectedIds = [] }) {
   let state = null;
   let chipSignature = '';
+  let history = [];
+  let pending = null;
+  let destroyed = false;
+  const subtitle = el('p', { id: 'chat-subtitle' }, 'Trợ lý cơ bản · chưa kết nối AI');
+  const aiChoice = el('input', { type: 'checkbox', 'data-part': 'chat-ai-choice' });
+  const aiStatus = el('label', { class: 'chat-ai-mode', hidden: true }, aiChoice,
+    'Dùng AI OpenAI (gửi câu hỏi và số liệu kế hoạch)');
 
   const messages = el('div', {
     class: 'chat-messages', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions',
@@ -36,7 +44,7 @@ export function createChatbox({ onAction }) {
   el('header', { class: 'chat-header' },
     el('div', {},
       el('h2', { id: 'chat-title' }, 'Trợ lý Fishstream'),
-      el('p', { id: 'chat-subtitle' }, 'Giải thích từ số liệu kế hoạch')),
+      subtitle),
     el('div', { class: 'chat-controls' },
       el('button', {
         type: 'button', class: 'button small', 'data-action': 'chat-clear',
@@ -45,7 +53,7 @@ export function createChatbox({ onAction }) {
       el('button', {
         type: 'button', class: 'button small', 'data-action': 'chat-close', onclick: () => close(),
       }, 'Đóng'))),
-  messages, chips,
+  messages, chips, aiStatus,
   el('form', {
     class: 'chat-form', 'data-part': 'chat-form',
     onsubmit: (event) => { event.preventDefault(); submit(input.value); },
@@ -69,6 +77,7 @@ export function createChatbox({ onAction }) {
   }
 
   function close({ restoreFocus = true } = {}) {
+    cancelPending();
     const wasOpen = !panel.hidden;
     panel.hidden = true;
     launcher.setAttribute('aria-expanded', 'false');
@@ -88,16 +97,15 @@ export function createChatbox({ onAction }) {
   }
 
   function clear() {
+    cancelPending();
+    history = [];
     messages.replaceChildren(bubble('assistant', GREETING));
     input.value = '';
     scrollToLatest();
   }
 
-  function submit(text) {
-    const question = text.trim().slice(0, 240);
-    if (!question || !state) return;
-    const answer = answerUserQuery(question, state);
-    const response = bubble('assistant', answer.text);
+  function showReply(answer, response) {
+    response.replaceChildren(el('p', { class: 'chat-text' }, answer.text));
     if (answer.metrics) {
       const description = describeBudget(answer.metrics);
       response.append(el('div', {
@@ -107,17 +115,89 @@ export function createChatbox({ onAction }) {
       el('p', { class: 'headline' }, description.headline),
       el('p', {}, description.detail)));
     }
-    if (answer.action) response.append(el('button', {
+    if (answer.action && !answer.autoExecute) response.append(el('button', {
       type: 'button', class: 'button primary chat-action', 'data-action': 'chat-action',
       onclick: () => onAction(answer.action),
     }, answer.action.label));
+    scrollToLatest();
+  }
+
+  function setBusy(busy) {
+    send.disabled = busy;
+    send.textContent = busy ? 'Đang xử lý…' : 'Gửi';
+    messages.setAttribute('aria-busy', String(busy));
+    chips.querySelectorAll('button').forEach((button) => { button.disabled = busy; });
+  }
+
+  function cancelPending() {
+    if (!pending) return;
+    pending.controller.abort();
+    clearTimeout(pending.timer);
+    pending.response.replaceChildren(el('p', { class: 'chat-text' }, 'Đã hủy yêu cầu AI. Kế hoạch chưa thay đổi.'));
+    pending = null;
+    setBusy(false);
+  }
+
+  async function submit(text) {
+    const question = text.trim().slice(0, 240);
+    if (!question || !state || pending) return;
+    const response = bubble('assistant', 'AI đang xử lý yêu cầu…');
     messages.append(bubble('user', question), response);
     input.value = '';
     input.focus();
     scrollToLatest();
+    if (!agent || !aiChoice.checked) {
+      showReply(answerUserQuery(question, state), response);
+      return;
+    }
+    const signature = agentStateSignature(state);
+    const context = agentContext(state, protectedIds);
+    const controller = new AbortController();
+    const job = { controller, response, timer: null };
+    pending = job;
+    setBusy(true);
+    job.timer = setTimeout(() => {
+      if (pending !== job) return;
+      cancelPending();
+      response.replaceChildren(el('p', { class: 'chat-text' }, 'AI phản hồi quá lâu. Hãy thử lại. Kế hoạch chưa thay đổi.'));
+    }, 40000);
+    try {
+      const result = await agent.answer({ question, history: history.slice(-8), context, signal: controller.signal });
+      if (destroyed || pending !== job || controller.signal.aborted) return;
+      if (agentStateSignature(state) !== signature) {
+        throw new Error('Kế hoạch hoặc bản nháp đã thay đổi trong lúc chờ AI. Hãy gửi lại yêu cầu.');
+      }
+      const answer = prepareAgentReply(result, state, protectedIds);
+      clearTimeout(job.timer);
+      pending = null;
+      setBusy(false);
+      showReply(answer, response);
+      if (answer.autoExecute) {
+        const outcome = onAction(answer.action);
+        if (outcome?.error) throw new Error(outcome.error);
+      }
+      history.push({ role: 'user', content: question }, { role: 'assistant', content: answer.text });
+      history = history.slice(-8);
+    } catch (error) {
+      if (destroyed || controller.signal.aborted) return;
+      showReply({ text: error.message || 'Không thể xử lý yêu cầu AI. Hãy thử lại.' }, response);
+    } finally {
+      clearTimeout(job.timer);
+      if (pending === job) { pending = null; setBusy(false); }
+    }
   }
 
   clear();
+  aiChoice.addEventListener('change', () => {
+    cancelPending();
+    input.placeholder = aiChoice.checked ? 'Ví dụ: Thêm tai nghe 800k' : 'Nhập câu hỏi của bạn';
+  });
+  if (agent) agent.ready.then(({ enabled }) => {
+    if (destroyed) return;
+    subtitle.textContent = enabled ? 'AI có thể chuẩn bị thao tác · bạn xác nhận trước khi lưu'
+      : 'Trợ lý cơ bản · máy chủ chưa cấu hình OpenAI';
+    aiStatus.hidden = !enabled;
+  }).catch(() => {});
   return {
     node, close,
     render(nextState) {
@@ -131,6 +211,6 @@ export function createChatbox({ onAction }) {
         onclick: () => submit(question),
       }, question)));
     },
-    destroy() { close({ restoreFocus: false }); },
+    destroy() { destroyed = true; close({ restoreFocus: false }); },
   };
 }

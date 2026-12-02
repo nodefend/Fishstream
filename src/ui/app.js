@@ -16,7 +16,7 @@ import { createShell } from './shell.js';
 import { createSimulator } from './simulator.js';
 
 /** Nối màn hình với store. Trả hàm gỡ app. */
-export function mountApp(root, { store, sampleItemIds }) {
+export function mountApp(root, { store, sampleItemIds, chatAgent = null }) {
   /** Các giá đã chọn đem so sánh trong lần thử này, kèm kết quả store trả về. */
   let compared = [];
   let editedItemId = null;
@@ -242,7 +242,13 @@ export function mountApp(root, { store, sampleItemIds }) {
   });
 
   const chatbox = createChatbox({
+    agent: chatAgent, protectedIds: sampleItemIds,
     onAction(action) {
+      const snapshot = store.getState();
+      if (['PREPARE_GOAL', 'PREPARE_SETTINGS', 'EDIT_ITEM', 'PAY_ITEM', 'REMOVE_ITEM'].includes(action.type)
+          && (snapshot.trial || snapshot.goalDraft)) {
+        return { error: 'Hãy chốt hoặc hủy bản nháp hiện tại trước khi thao tác.' };
+      }
       chatbox.close();
       if (action.type === 'OPEN_TRIAL') {
         const state = store.getState();
@@ -254,12 +260,33 @@ export function mountApp(root, { store, sampleItemIds }) {
           shell.showMessage('Hãy đóng bản nháp mục tiêu trước khi mở bảng Thử khoản chi.');
         } else {
           editedItemId = null;
-          openTrial(store.startNewTrial({ name: suggestName(), priceText: action.priceText }));
+          openTrial(store.startNewTrial({ name: action.name ?? suggestName(), priceText: action.priceText }));
         }
       } else if (action.type === 'NAVIGATE') {
         openPage(action.page);
       } else if (action.type === 'START_GOAL') {
         startGoal();
+      } else if (action.type === 'PREPARE_GOAL') {
+        if (store.startGoalDraft().status !== 'started') return { error: 'Không mở được bản nháp mục tiêu.' };
+        for (const [field, text] of Object.entries(action.fields)) store.changeGoal(field, text);
+        openPage('goal');
+        goalForm.open(store.getState());
+      } else if (action.type === 'PREPARE_SETTINGS') {
+        openPage('settings');
+        settings.prepare(action.fields);
+        settings.focus();
+      } else if (action.type === 'EDIT_ITEM') {
+        if (store.startEditTrial(action.itemId).status !== 'started') return { error: 'Không mở được khoản cần sửa.' };
+        editedItemId = action.itemId;
+        if (action.fields.name !== undefined) store.changeName(action.fields.name);
+        if (action.fields.priceText !== undefined) store.changePrice(action.fields.priceText);
+        openTrial({ status: 'started' });
+      } else if (action.type === 'PAY_ITEM' || action.type === 'REMOVE_ITEM') {
+        const item = snapshot.plan.plannedItems.find(({ id }) => id === action.itemId);
+        if (!item || sampleItemIds.includes(item.id)) return { error: 'Khoản này không hỗ trợ thao tác.' };
+        openPage('overview');
+        if (action.type === 'PAY_ITEM') payConfirm.open(item);
+        else removeConfirm.open(item);
       }
     },
   });

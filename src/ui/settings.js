@@ -56,6 +56,11 @@ export function createSettings({ onPreview, onSave }) {
       reserve.input.value = formatVnd(plan.reserve).replace(' đ', '');
       preview();
     },
+    prepare(fields) {
+      if (fields.balanceText !== undefined) balance.input.value = fields.balanceText;
+      if (fields.reserveText !== undefined) reserve.input.value = fields.reserveText;
+      preview();
+    },
     focus() { balance.input.focus(); },
   };
 }
