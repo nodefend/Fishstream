@@ -216,6 +216,31 @@ localStorage.setItem(`fishstream:v1:${plan.profileId}:${plan.asOf}`, JSON.string
 - Chưa kiểm trực tiếp trên thiết bị cảm ứng, trình đọc màn hình hoặc bằng trình duyệt
   có giao diện. Chưa có dữ liệu bữa được hỗ trợ hoặc thực phẩm sẵn để điều chỉnh giá.
 
+### Nghiệm thu
+
+**Đạt nghiệm thu** luồng xếp lại bữa từ kỳ thử 7 ngày tại commit
+`f8082beefc2c683fa462982a2077503d7ea6c6e5`.
+
+- **Web:** **47/47** bước đạt bằng thao tác tự động trên Microsoft Edge 158.0.4370.45
+  headless, hồ sơ trình duyệt thử mới, dữ liệu nạp theo đoạn mã ở trên. Chưa có người
+  dùng kiểm tay.
+- **Bộ test:** `python -B tools/run_tests.py` đạt **838/838**.
+- **Hồi quy trên web:** FS-11 đạt **57/57**. Xếp lại cả kỳ từ màn Thực đơn sau khi ghi
+  chi ăn uống đạt **26/26**.
+- **Ca chính:** trần áp dụng **160.000 đ**. Bốn bữa ngày **23–24/12** nằm trong phạm vi
+  tính, gồm ba bữa đổi món và một bữa giữ nguyên (23/12 trưa, 50.000 đ). Tổng cả bốn
+  bữa giảm từ **200.000 đ** xuống **159.000 đ**. Hộp xem trước hiện ba dòng, ứng với
+  ba bữa đổi món, mỗi dòng có giá trước/sau.
+- **Các ca khác đã đạt:** vượt hạn mức **50.000 đ** thì không có nút Áp dụng. Hủy và
+  Escape giữ nguyên bản lưu. Bấm đúp Áp dụng chỉ lưu một lần. Tải lại giữ đúng đề xuất
+  đã xem, hai giao dịch và số dư **3.500.000 đ**. Đề xuất cũ bị từ chối khi tab khác
+  đổi dữ liệu, cả khi ghi thêm giao dịch và khi đổi trạng thái bữa.
+- **Cảnh báo mềm:** với một người trong 30 ngày, **300.000 đ** không cảnh báo.
+  **270.000 đ** có cảnh báo và vẫn áp dụng được đề xuất hợp lệ.
+- **Chưa kiểm:** kiểm tay; điều hướng bằng bàn phím bên trong hộp xem trước, ngoài
+  Escape; trình đọc màn hình; trình duyệt có giao diện; thiết bị cảm ứng.
+- Chat nhận yêu cầu đổi món bằng tiếng Việt thuộc phạm vi **AI-2**, được theo dõi riêng.
+
 ## 02/12/2026 · Mục 5.2: Thử ngân sách 7 ngày (FS-11)
 
 Nhánh `feature/budget-trial-7d-ui` tách từ `986c92d17937b83e0cc3d4873f9992927d263b43`
@@ -402,6 +427,41 @@ lại, Hủy, Escape hay chốt lại đều không tạo lần ghi mới; chố
 - Ô "Đã dành" trong biểu mẫu vẫn sửa được. Sửa ô này là sửa số khi lập lộ trình; các lần ghi cộng thêm vào đó.
 - Hộp gửi tiết kiệm chỉ ghi "Hạn mong muốn N tháng", chưa nói rõ N là số tháng còn lại tính từ bây giờ.
 - Khoản mua giảm phần dành theo đúng giá, chưa xét khoản đó có thay một khoản tùy chọn đã khai báo hay không.
+
+## 03/12/2026 · Chặng 4: Thử hoãn mua và kiểm tích hợp với Chặng 3
+
+Nhánh `integration/stage3-purchase-delay` ghép Hoãn mua
+`4d08d78fb1170ffb3ceeabae67532422e57d9ba8` vào Chặng 3
+`3cb9d4ae80a5d2755108cc3f51731bb8f9c75fd2`.
+
+### Cách thử lại trên web
+
+1. Chạy `python -B tools/serve.py` và mở app bằng hồ sơ trình duyệt thử mới. Dùng bản lưu mẫu
+   ở mục Lương về trễ bên dưới với kỳ **22–31/12/2026**, số dư **500.000 đ**, sổ trống.
+   Thay `plannedItems` bằng khoản mua `purchase` **300.000 đ** đến hạn **26/12/2026**
+   và hóa đơn `rent` **400.000 đ** đến hạn **27/12/2026**, cả hai có trạng thái `confirmed`.
+2. Mở **Tổng quan → Thử khoản chi → Thử hoãn mua**. Chọn khoản mua, dời đến **29/12/2026**
+   và bấm **So sánh lịch**. Lịch gốc thiếu **200.000 đ** ngày **27/12**. Lịch hoãn còn
+   **100.000 đ** ngày **27/12**, thiếu **200.000 đ** ngày **29/12**. Cả hai cuối kỳ
+   **−200.000 đ**. Dời đến **01/01/2027** thì khoản mua ngoài kỳ và lịch hoãn còn
+   **100.000 đ** cuối kỳ.
+3. Thử ngày không hợp lệ và hồ sơ chỉ có khoản cố định. App báo lỗi ngày hoặc giải thích
+   vì sao chưa có khoản phù hợp. Bấm **Hủy** hoặc tải lại để đối chiếu bản lưu.
+4. Thêm khoản mua khác **300.000 đ** đến hạn **26/12**, rồi ghi nhận thanh toán **100.000 đ**.
+   Sau khi tải lại, Tổng quan còn **400.000 đ**, hộp thanh toán báo còn phải trả **200.000 đ**,
+   Lịch sử có đúng một giao dịch. Khoản đã trả một phần không có trong danh sách hoãn,
+   nhưng **200.000 đ** còn nợ vẫn được tính vào cả hai lịch.
+
+### Kết quả trên nhánh tích hợp
+
+- `python -B tools/run_tests.py` đạt **883/883**. Các bước trên đạt trên Chromium headless
+  với bản lưu thật. Đổi ngày, Hủy và tải lại giữ nguyên bản lưu, Lịch sử và số dư.
+- **Lương về trễ:** lịch gốc đủ trả hóa đơn, lịch trễ thiếu **300.000 đ** ngày **26/12**
+  và có **1.700.000 đ** ngày **29/12**. Thử lương ngoài kỳ báo đúng; Hủy và tải lại giữ bản lưu.
+- **FS-12 và AI-2:** từ màn Thử ngân sách 7 ngày và từ câu chat “Xếp lại các bữa còn lại
+  cho vừa ngân sách 7 ngày” đều mở được đề xuất **159.000 đ** trong trần **160.000 đ**.
+  Hủy giữ nguyên bản lưu. Áp dụng chỉ cập nhật Thực đơn; hai giao dịch và số dư
+  **3.500.000 đ** giữ nguyên sau khi tải lại.
 
 ## 02/12/2026 · Chặng 4: Mô phỏng lương về trễ
 
@@ -1281,7 +1341,7 @@ Các bước này chạy **trước** khi có Chặng 2. Không gặp trang tr�
 
 Bảng công việc, phụ thuộc và nghiệm thu nằm ở [project-plan.md](project-plan.md).
 
-1. **Hoàn thiện Chặng 3–5.** Chặng 3 (ghi thu, ghi chi có danh mục, sửa hoặc đảo giao dịch, chỉnh lần ghi tiết kiệm) đã triển khai và nghiệm thu tự động trên nhánh `feature/stage3-ledger-completion`, còn chờ kiểm tay và nhóm duyệt trước khi ghép. Chặng 4 nghiệm thu Hoãn mua, hoàn tất các kịch bản và giao diện còn lại. Chặng 5 hoàn tất thực đơn cá nhân và kiểm hồi quy luồng thử ngân sách, xếp lại bữa và chat.
+1. **Hoàn thiện Chặng 3–5.** Chặng 3 (ghi thu, ghi chi có danh mục, sửa hoặc đảo giao dịch, chỉnh lần ghi tiết kiệm) đã triển khai và nghiệm thu tự động trên nhánh `feature/stage3-ledger-completion`, còn chờ kiểm tay và nhóm duyệt trước khi ghép. Chặng 4 đã kiểm Hoãn mua trên nhánh tích hợp cục bộ `integration/stage3-purchase-delay`, còn các kịch bản và giao diện khác. Chặng 5 hoàn tất thực đơn cá nhân và kiểm hồi quy luồng thử ngân sách, xếp lại bữa và chat.
 2. **Tích hợp vào `main`.** Duyệt phạm vi thay đổi, ghép các nhánh đã nghiệm thu rồi chạy lại test và luồng demo trên cùng bản tích hợp. Dùng commit đã kiểm trên `main` làm nền cho Chặng 7.
 3. **Chặng 7 · Tài khoản và đồng bộ.** Làm backend, cơ sở dữ liệu, đăng nhập, mời thành viên, kiểm tra quyền ở máy chủ và đồng bộ dữ liệu các luồng hiện có trên nhiều thiết bị. Kiểm cả truy cập ngoài phạm vi quyền và ghi đồng thời.
 4. **Chặng 8 · Đóng gói bàn giao.** Chạy nghiệm thu bản demo, chốt hướng dẫn chạy và cập nhật tài liệu nộp, slide theo đúng phạm vi đã triển khai.

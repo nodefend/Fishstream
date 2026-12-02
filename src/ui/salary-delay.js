@@ -1,6 +1,7 @@
 import { simulateSalaryDelay } from '../core/cashflow.js';
 import { formatVnd } from '../core/money.js';
 import { formatDate } from '../explain/templates.js';
+import { renderCashflowComparison } from './cashflow-comparison.js';
 import { dialogEl, el, setText } from './dom.js';
 
 const errors = {
@@ -10,51 +11,11 @@ const errors = {
   invalid_delayed_date: 'Chọn ngày nhận trễ sau ngày nhận dự kiến.',
 };
 
-const originalLabel = 'Lịch gốc';
-const delayedLabel = 'Lương về trễ';
-
-function dueText(item, date) {
-  return `${item.name} · ${formatVnd(item.remaining)}${item.dueDate < date ? ' (quá hạn)' : ''}`;
-}
-
-function summaryCard(title, key, result) {
-  const short = result.firstShortfall;
-  const reserve = result.firstReserveGap;
-
-  return el('section', { class: 'card', 'data-salary-summary': key },
-    el('h3', {}, title),
-    el('p', {}, `Ngày nhận lương: ${formatDate(result.payDate)}`),
-    ...(result.outsidePeriod ? [el('p', { class: 'strong' }, 'Thu nhập ngoài kỳ')] : []),
-    el('p', { 'data-part': 'first-shortfall' }, short
-      ? `Ngày thiếu tiền đầu tiên: ${formatDate(short.date)} · Thiếu ${formatVnd(short[key].gap)}`
-      : 'Đủ trả các khoản trong kỳ'),
-    ...(short ? [el('p', {}, `Khoản đến hạn hôm đó: ${short.due.map((item) => dueText(item, short.date)).join(', ')}.`)] : []),
-    ...(reserve ? [el('p', {}, `Ngày dưới dự phòng đầu tiên: ${formatDate(reserve.date)} · Thiếu ${formatVnd(reserve[key].gap)} để đủ dự phòng.`)] : []),
-    el('p', { class: 'strong', 'data-part': 'ending-balance' }, `Số dư cuối kỳ: ${formatVnd(result.endingBalance)}`));
-}
-
-function balanceCell(label, value) {
-  const { income, balance, status, gap } = value;
-  return el('td', { 'data-label': label, 'data-cashflow-status': status },
-    el('div', {},
-      el('strong', {}, formatVnd(balance)),
-      ...(income ? [el('div', { class: 'muted' }, `Nhận lương ${formatVnd(income)}`)] : []),
-      ...(status === 'short_cost' ? [el('div', {}, `Thiếu ${formatVnd(gap)} để trả`)] : []),
-      ...(status === 'short_reserve' ? [el('div', {}, `Dưới dự phòng ${formatVnd(gap)}`)] : [])));
-}
-
-function comparisonTable(days) {
-  return el('table', { class: 'compare-table salary-table' },
-    el('caption', {}, 'Số dư cuối ngày'),
-    el('thead', {}, el('tr', {}, ...['Ngày', 'Khoản đến hạn', originalLabel, delayedLabel].map((label) => (
-      el('th', { scope: 'col' }, label)
-    )))),
-    el('tbody', {}, ...days.map(({ date, due, original, delayed }) => el('tr', { 'data-salary-day': date },
-      el('th', { scope: 'row' }, formatDate(date)),
-      el('td', { 'data-label': 'Khoản đến hạn' },
-        el('div', {}, ...(due.length ? due.map((item) => el('div', {}, dueText(item, date))) : ['—']))),
-      balanceCell(originalLabel, original),
-      balanceCell(delayedLabel, delayed)))));
+function salaryNotes({ payDate, outsidePeriod }) {
+  return [
+    el('p', {}, `Ngày nhận lương: ${formatDate(payDate)}`),
+    ...(outsidePeriod ? [el('p', { class: 'strong' }, 'Thu nhập ngoài kỳ')] : []),
+  ];
 }
 
 export function createSalaryDelayDialog({ onClose }) {
@@ -86,14 +47,10 @@ export function createSalaryDelayDialog({ onClose }) {
         setText(error, errors[outcome.status]);
         return;
       }
-      const heading = el('h3', { tabindex: '-1' }, 'So sánh hai lịch');
-      results.replaceChildren(
-        heading,
-        el('div', { class: 'pair' },
-          summaryCard(originalLabel, 'original', outcome.original),
-          summaryCard(delayedLabel, 'delayed', outcome.delayed)),
-        comparisonTable(outcome.days));
-      heading.focus();
+      renderCashflowComparison(results, outcome, {
+        mode: 'salary', delayedLabel: 'Lương về trễ',
+        originalNotes: salaryNotes(outcome.original), delayedNotes: salaryNotes(outcome.delayed),
+      });
     },
   },
   el('div', { class: 'stack' },
