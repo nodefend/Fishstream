@@ -3,6 +3,7 @@ import {
   describeCommitted, describePaid, describePaymentRefused, describeRemoved, describeRestored,
 } from '../explain/templates.js';
 import { createCompare } from './compare.js';
+import { createChatbox } from './chatbox.js';
 import { createConfirm } from './confirm.js';
 import { createGoalCompare, createGoalForm, createGoalPreview } from './goal-dialogs.js';
 import { createGoalPage } from './goal-page.js';
@@ -240,24 +241,49 @@ export function mountApp(root, { store, sampleItemIds }) {
     onClose() {},
   });
 
+  const chatbox = createChatbox({
+    onAction(action) {
+      chatbox.close();
+      if (action.type === 'OPEN_TRIAL') {
+        const state = store.getState();
+        if (state.trial) {
+          confirm.close();
+          store.changePrice(action.priceText);
+          simulator.open(store.getState());
+        } else if (state.goalDraft) {
+          shell.showMessage('Hãy đóng bản nháp mục tiêu trước khi mở bảng Thử khoản chi.');
+        } else {
+          editedItemId = null;
+          openTrial(store.startNewTrial({ name: suggestName(), priceText: action.priceText }));
+        }
+      } else if (action.type === 'NAVIGATE') {
+        openPage(action.page);
+      } else if (action.type === 'START_GOAL') {
+        startGoal();
+      }
+    },
+  });
+
   function render(state) {
     shell.render(state);
     overview.render(state);
     goalPage.render(state);
     history.render(state);
+    chatbox.render(state);
     if (state.trial) simulator.render(state);
     if (state.goalDraft) goalForm.render(state);
   }
 
   root.replaceChildren(
     shell.node, simulator.node, compare.node, confirm.node, payConfirm.node, removeConfirm.node,
-    goalForm.node, goalCompare.node, goalPreview.node, savings.node,
+    goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node,
   );
   const unsubscribe = store.subscribe(render);
   render(store.getState());
   openPage('overview');
   return () => {
     unsubscribe();
+    chatbox.destroy();
     root.replaceChildren();
   };
 }

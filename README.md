@@ -12,6 +12,14 @@ Hiện có, chạy với dữ liệu minh họa:
 
 Chốt chỉ lưu kế hoạch dự kiến: không trừ số dư, không ghi giao dịch, không tăng số đã dành. App không gọi API bên ngoài.
 
+## Trợ lý Chatbox hỗ trợ
+
+Bấm **Hỏi Fishstream** ở góc dưới phải để hỏi mức chi mỗi ngày, xem cách tính, thử một khoản mua, xem khoản chưa trả hoặc tìm hiểu mục tiêu và lãi tiết kiệm. Các câu hỏi gợi ý cập nhật theo kế hoạch hiện tại. Có thể nhập số tiền tự nhiên như `800k` hoặc `1,2 tr`; trợ lý trả lời bằng VND đầy đủ như `800.000 đ`, `1.200.000 đ`.
+
+Trợ lý đọc trực tiếp kết quả từ các bộ tính trong `src/core` và `src/simulation` qua trạng thái kế hoạch. Hỏi thử chỉ tạo bản nháp tạm trong bộ nhớ, không sửa kế hoạch, không tự trừ tiền và không gọi API ngoài. Thẻ hành động mở bảng thử với giá điền sẵn hoặc đưa tới trang liên quan; bạn tiếp tục chốt hay hủy theo luồng hiện có.
+
+Khi mở, ô nhập được focus; nhấn Escape hoặc **Đóng** để đóng và trở về nút **Hỏi Fishstream**. Bấm **Xóa** để đưa hội thoại về lời chào. Hội thoại chỉ giữ trong lần mở app, không lưu vào `localStorage`. Nội dung được tạo bằng text node qua `el()`, không diễn giải câu hỏi thành HTML.
+
 ## Chạy
 
 Cần Python 3 và Edge hoặc Chrome, không cần cài thư viện. Chạy ở thư mục gốc của kho:
@@ -31,7 +39,7 @@ python tools/serve.py
 python tools/run_tests.py
 ```
 
-Lệnh này tự mở Edge hoặc Chrome ẩn và chạy 427 test. Mã thoát: 0 là đạt hết, 1 là có test sai, 2 là không chạy được.
+Lệnh này tự mở Edge hoặc Chrome ẩn và chạy 477 test: 427 test ban đầu, 40 test xử lý hội thoại và 10 test giao diện chatbox. Các test chatbox kiểm tra mở/đóng và focus, số liệu ngân sách, mở bảng thử, chuỗi XSS, xóa hội thoại, cập nhật ngữ cảnh và dọn khi unmount. Mã thoát: 0 là đạt hết, 1 là có test sai, 2 là không chạy được.
 
 ## Dữ liệu
 
@@ -46,7 +54,7 @@ Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không
 | `src/data` | Hồ sơ demo và ví dụ mua xe |
 | `src/app` | Store: trạng thái và thao tác |
 | `src/storage` | Lưu và kiểm tra dữ liệu |
-| `src/explain` | Mẫu câu theo kết quả bộ tính |
+| `src/explain` | Mẫu câu và trợ lý hội thoại theo kết quả bộ tính |
 | `src/ui` | Màn hình |
 | `tests`, `tools` | Kiểm thử, máy chủ cục bộ |
 | `docs` | Đặc tả, thiết kế, bàn giao |
