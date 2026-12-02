@@ -29,7 +29,7 @@ function planColumn(title, name) {
   };
 }
 
-export function createSimulator({ onName, onPrice, onCompare, onCommit, onSalaryDelay, onClose, onReload }) {
+export function createSimulator({ onName, onPrice, onCompare, onCommit, onSalaryDelay, onPurchaseDelay, onClose, onReload }) {
   const title = el('h2', { id: 'trial-title' }, 'Thử phương án');
   const notices = el('div', { role: 'status', 'data-part': 'notices' });
   const name = el('input', {
@@ -56,6 +56,9 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onSalary
   const salaryDelay = el('button', {
     type: 'button', class: 'button', 'data-action': 'try-salary-delay', onclick: onSalaryDelay,
   }, 'Thử lương về trễ');
+  const purchaseDelay = el('button', {
+    type: 'button', class: 'button', 'data-action': 'try-purchase-delay', onclick: onPurchaseDelay,
+  }, 'Thử hoãn mua');
 
   const node = dialogEl({ class: 'panel', 'aria-labelledby': 'trial-title', onclose: onClose },
     el('form', { onsubmit: (event) => { event.preventDefault(); onCommit(); } },
@@ -68,7 +71,7 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onSalary
       live,
       el('p', { class: 'muted' }, 'Chốt chỉ lưu vào kế hoạch dự kiến, chưa trừ số dư.'),
       el('div', { class: 'actions' },
-        commit, compare, salaryDelay,
+        commit, compare, salaryDelay, purchaseDelay,
         el('button', {
           type: 'button', class: 'button', 'data-action': 'cancel', onclick: () => node.close(),
         }, 'Hủy, giữ kế hoạch hiện tại'))));
@@ -91,6 +94,7 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onSalary
       const { draft, priceError, nameError, autoName, evaluation } = state.trial;
       setText(title, draft.mode === 'edit' ? 'Sửa khoản đã chốt' : 'Thử phương án');
       salaryDelay.hidden = draft.mode === 'edit';
+      purchaseDelay.hidden = draft.mode === 'edit';
       renderNotices(notices, state, onReload);
 
       setText(error, priceError ? PRICE_ERRORS[priceError] : '');

@@ -6,6 +6,7 @@ try {
   await import('./money.test.js');
   await import('./budget.test.js');
   await import('./salary-delay.test.js');
+  await import('./purchase-delay.test.js');
   await import('./draft.test.js');
   await import('./goal.test.js');
   await import('./savings.test.js');
