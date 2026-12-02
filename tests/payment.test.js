@@ -131,10 +131,10 @@ test('dùng giá và tên mới nhất của khoản; sửa sau khi trả bị t
   equal(storage.writes, writes);
 });
 
-test('không ghi nhận khoản của hồ sơ, khoản lạ, khoản đã xóa hoặc chưa chốt', () => {
+test('không ghi nhận khoản lạ, khoản đã xóa hoặc chưa chốt; tiền trọ và tiền ăn của hồ sơ trả được', () => {
   const { store, storage, itemId, open } = setupItem();
-  deepEqual(payAll(store, 'rent'), { status: 'item_protected' });
-  deepEqual(payAll(store, 'living'), { status: 'item_protected' });
+  equal(store.startPayment('rent').status, 'ready');
+  equal(store.startPayment('living').status, 'ready');
   deepEqual(payAll(store, 'unknown'), { status: 'item_unavailable' });
   store.removeItem(itemId);
   deepEqual(payAll(store, itemId), { status: 'item_unavailable' });
@@ -281,7 +281,7 @@ test('tab khác đổi giá trước: không trừ theo giá cũ', () => {
 
 test('dữ liệu của bản mới hơn không bị ghi đè khi thanh toán', () => {
   const { storage, open } = setup();
-  const raw = JSON.stringify({ schemaVersion: 7 });
+  const raw = JSON.stringify({ schemaVersion: 8 });
   storage.data.set(KEY, raw);
   const store = open();
   equal(payAll(store, add(store, '400.000')).persisted, false);

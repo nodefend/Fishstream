@@ -1,6 +1,6 @@
 # Kế hoạch tổng thể và bảng công việc (khôi phục)
 
-> Phần khôi phục ghi lại kế hoạch lịch sử. Áp dụng quyết định AI cập nhật dưới đây cùng [đặc tả](product-spec.md#trợ-lý-ai-tài-chính) và kiểm tra trạng thái triển khai theo [handoff.md](handoff.md), code và test.
+> Phần khôi phục ghi lại kế hoạch lịch sử, có cập nhật phạm vi triển khai ở mục 2 và thứ tự công việc ở mục 4. Áp dụng các quyết định này cùng [đặc tả](product-spec.md#trợ-lý-ai-tài-chính) và đối chiếu tiến độ theo [handoff.md](handoff.md), mã và kết quả kiểm thử.
 
 ## Cập nhật phạm vi trợ lý AI
 
@@ -12,7 +12,7 @@
 
 - Lấy từ lịch sử chat ngày 30/11/2026: bản kế hoạch nhóm đã duyệt, cộng lần sửa duy nhất sau đó (dòng G7 trong bảng giả định).
 - Đã đối chiếu: bản gốc có nguyên văn trong bản được duyệt, và bản ghép với lần sửa G7 trùng từng ký tự với nội dung cuối cùng còn ghi trong lịch sử chat trước khi tệp kế hoạch bị ghi đè ngày 01/12/2026.
-- Phần dưới dòng "Nguyên văn bản khôi phục" phản ánh kế hoạch ở thời điểm lập. Hai đoạn mô tả phạm vi AI được cập nhật để thống nhất với quyết định mới.
+- Phần dưới mốc khôi phục ghi lại kế hoạch ở thời điểm lập, có cập nhật quyết định về trợ lý AI và phạm vi bản nộp ngày 03/12/2026.
 
 ## Phần chưa khôi phục được hoặc chưa từng có
 
@@ -27,7 +27,7 @@
 
 ## Trạng thái đối chiếu ngày 01/12/2026
 
-Lập từ code và test hiện có. "Đã có" nghĩa là đã triển khai và có test tự động, không có nghĩa là nhóm đã nghiệm thu.
+Lập từ code và test hiện có. "Đã có" nghĩa là đã triển khai và có test tự động, không có nghĩa là nhóm đã nghiệm thu. Các dòng 3.1–3.3 được cập nhật ngày 02–03/12/2026 theo nhánh `feature/stage3-ledger-completion` (877 test đạt, nghiệm thu web tự động; chưa kiểm tay, chưa merge); các dòng khác giữ theo mốc 01/12/2026.
 
 | Việc | Trạng thái |
 |---|---|
@@ -35,20 +35,20 @@ Lập từ code và test hiện có. "Đã có" nghĩa là đã triển khai và
 | 1.4 | Đã có mẫu câu. Câu không mang `planRevision`/`draftVersion`; hai số này nằm trong kết quả thử và cảnh báo |
 | 2.1, 2.2 | Đã có |
 | 2.3 | Một phần: số dư và dự phòng. Chưa có ưu tiên kỳ và nút xóa dữ liệu |
-| 3.1 | Một phần: trả đủ, trả một phần, khoản quá hạn (G7), chống ghi trùng. Chưa có sửa hoặc đảo giao dịch, thu nhập. Số dư lưu trực tiếp, không tính lại từ giao dịch |
-| 3.2 | Một phần: trang Lịch sử. Chưa có ghi khoản phát sinh và danh mục |
-| 3.3 | Chưa làm |
+| 3.1 | Đã có (02/12/2026, nhánh `feature/stage3-ledger-completion`): trả đủ, trả một phần, khoản quá hạn (G7), chống ghi trùng; khoản thu; thanh toán tiền trọ và tiền ăn; sửa và đảo giao dịch có xem lại, giữ giao dịch gốc làm dấu vết. Số dư vẫn lưu trực tiếp và được cập nhật trong cùng lần lưu với giao dịch |
+| 3.2 | Đã có (02/12/2026): Lịch sử ghi khoản thu và khoản chi phát sinh có danh mục, nút Sửa và Đảo, nhãn Đã sửa, Đã đảo, Bản sửa. Ghi chi ăn uống cho Thực đơn giữ nguyên |
+| 3.3 | Đã có: ghi nhận tiền đã để riêng, tiến độ, khoản mua làm lùi mốc, so sánh khi chốt lại lộ trình (`f587341`, `9860045`); sửa số tiền và xóa lần ghi có xác nhận (02/12/2026). Luồng chuyển tiền từ số dư sang mục tiêu chưa làm |
 | 4.1, 4.3 | Chưa làm |
 | 4.2 | Một phần nhỏ: xóa khoản và Hoàn tác. Chưa có khoản lặp, bằng chứng, Minh/Lan, làm quen |
 | 5.1, 5.3 | Một phần (02/12/2026): bộ lập, đổi món, xếp lại bữa ở `src/core/menu.js`. Chưa có giao diện, lưu, giao dịch, nguyên liệu |
-| 5.2, 6.1–6.3, 7.1, 8.1, ML.1–ML.3 | Chưa làm |
+| 5.2, 7.1, 8.1, ML.1–ML.3 | Chưa làm tại mốc đối chiếu này |
 | Ngoài kế hoạch, nhóm thêm sau | So sánh khi gửi tiết kiệm; đặt tên khoản; xác nhận trước khi xóa: đã có |
 
 Các giả định G1–G5 và G7 đã được chốt; nội dung chốt ở mục 3 của [handoff.md](handoff.md). G6, G8, G9, G10 còn mở.
 
 ---
 
-<!-- Nguyên văn bản khôi phục bắt đầu từ đây -->
+<!-- Bản khôi phục có cập nhật phạm vi triển khai bắt đầu từ đây -->
 
 # Kế hoạch triển khai Fishstream
 
@@ -90,8 +90,6 @@ Câu "Nếu tài liệu và hình có điểm khác nhau," trong yêu cầu bị
 | K11 | Xanh/vàng/đỏ chỉ cho trạng thái; ảnh 07 tô vàng phương án 10 tháng, để trung tính phương án 12 tháng dù cả hai lỡ hạn 8 tháng | Nền trung tính, kèm chữ "Đúng hạn" / "Muộn 2 tháng" / "Muộn 4 tháng" |
 | K12 | Ảnh 06: "Ngày 5 trên 7, còn 2 ngày" (không tính hôm nay); D của bộ tính có tính hôm nay (sẽ là 3) | Ghi rõ "còn 2 ngày sau hôm nay" để không trộn hai cách đếm |
 | K13 | Ảnh 06 tô vàng khi chi 450.000/630.000 sau 5/7 ngày, tức đúng nhịp 90.000/ngày | Docs chưa có ngưỡng vàng. Tạm: xanh nếu không vượt nhịp, vàng nếu vượt nhịp, đỏ nếu vượt hạn mức |
-| K14 | Phác thảo Mua sắm đặt "Nước giặt: chưa cần mua" trong nhóm Sắp cần mua | Tách đủ ba nhóm. Ngưỡng ngày cần nhóm chốt ở Chặng 6 |
-| K15 | Nhóm: quỹ tháng 5.000k nhưng tổng cần góp 4 × 500.000 = 2.000.000 | Coi là hai phạm vi: quỹ sinh hoạt và quỹ nhu yếu phẩm. Cần xác nhận |
 | K16 | Điện thoại: phụ lục B thanh dưới, phụ lục C điều hướng đầu màn hình | Theo phần chính: thanh dưới cho mục chính, đầu màn hình cho tác vụ con |
 
 ---
@@ -122,6 +120,8 @@ Ví dụ mua xe [Docs]: cần 30.000.000 đ, đã có 6.000.000 đ, dành 3.000.
 
 ## 2. PHẠM VI
 
+**Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
+
 **Mốc demo trọn luồng đầu tiên là cuối Chặng 1:** Tổng quan → thử giá → so sánh → hủy hoặc chốt → tải lại. **Mốc demo đủ hai luồng lõi là cuối Chặng 3.**
 
 | Chặng | Phạm vi | Kết quả chạy được | Vì sao ở vị trí này |
@@ -132,14 +132,17 @@ Ví dụ mua xe [Docs]: cần 30.000.000 đ, đã có 6.000.000 đ, dành 3.000.
 | **3 (bản đầu)** | Ghi giao dịch, trả một phần, xác nhận tiết kiệm, tác động của khoản mua lên mục tiêu | Khép kín kế hoạch → thực tế → tiến độ | Cần cả khoản dự kiến và mục tiêu có sẵn |
 | 4 | Hoãn mua, giảm chi, thu nhập trễ theo ngày; khoản lặp, bằng chứng; Minh/Lan; làm quen | Mô phỏng đầy đủ | Cần lịch theo ngày; không chặn demo lõi |
 | 5 | Thực đơn cá nhân, thử ngân sách 7 ngày, tái tính | Hạn mức thành bữa ăn | Dùng hạn mức (C2) và giao dịch (C3) |
-| 6 | Kho, danh sách mua, phân công, chia chi phí, vai trò (dữ liệu mẫu, một máy) | Demo nghiệp vụ nhóm | Kiểm tra quy tắc trước khi trả chi phí backend |
-| 7 | Tài khoản, mời thành viên, quyền thật, đồng bộ | Nhóm 3–5 người, nhiều máy | Lần đầu thật sự cần server |
-| 8 | Xuất báo cáo, thông báo, tối ưu nâng cao, quét hóa đơn, nguồn giá; nghiên cứu MPC; hướng kết nối MoMo | Từng phần độc lập | Cần dữ liệu thật hoặc tích hợp ngoài |
+| 7 | Backend, CSDL, tài khoản, mời thành viên, quyền truy cập và đồng bộ | Các luồng đã hoàn thiện ở Chặng 3–5 dùng được trên nhiều thiết bị | Bắt đầu sau khi bản Chặng 3–5 đã tích hợp vào `main` |
+| 8 | Đóng gói demo và bàn giao | Bản chạy được, hướng dẫn chạy và tài liệu nộp phản ánh đúng phạm vi đã làm | Bắt đầu sau khi nghiệm thu Chặng 7 |
 | ML (song song từ C3) | Trung vị 4 tuần và FNN/MLP | Báo cáo MAE, quyết định có tích hợp hay không | Thử nghiệm riêng, không chặn chặng nào |
 
-Mọi chức năng FS-01–FS-12 và FR-01–FR-14 đều còn trong lộ trình. Bản demo dùng mô hình cục bộ để nhận diện yêu cầu và mẫu câu để giải thích số do bộ tính trả về.
+Bản demo dùng mô hình cục bộ để nhận diện yêu cầu và mẫu câu để giải thích số do bộ tính trả về. Các tính năng mở rộng được trình bày trong mục dưới.
 
-**Khác thứ tự trong docs:** docs gộp sinh hoạt cá nhân và nhóm vào một mốc, và xếp đăng ký/tạo nhóm vào MVP sinh hoạt (FR-01, FR-02 mức Cao). Tôi tách thành C5–C7 [Đề xuất]. Ảnh hưởng: trước C7 không được trình bày phân quyền như tính năng bảo mật. Nếu bài thi bắt buộc nhóm nhiều máy, cần kéo C7 lên.
+### Lộ trình mở rộng tương lai
+
+- **Phase 2 / Future Work — Chặng 6 · Kho và mua sắm nhóm** (việc 6.1–6.3, FS-08–FS-10). Gồm quản lý tồn kho và lượng mua theo gói, gom danh sách mua, phân công và chia chi phí. Giữ nội dung ở mức ý tưởng trong tài liệu nộp và bài thuyết trình. Trên giao diện, nếu có phần giới thiệu lộ trình, chỉ nêu dưới mục này bằng văn bản. Không lập trình tính năng, thêm mục điều hướng, nút bấm hay màn hình chờ trong đợt hiện tại.
+- Các quyết định để lại khi triển khai Phase 2 gồm ngưỡng “sắp cần mua” (K14) và cách phân biệt quỹ sinh hoạt với quỹ nhu yếu phẩm (K15).
+- Các hướng mở rộng khác gồm xuất báo cáo (FR-14), thông báo, tối ưu nâng cao, quét hóa đơn, nguồn giá, nghiên cứu MPC và kết nối MoMo.
 
 ---
 
@@ -151,7 +154,7 @@ Mọi chức năng FS-01–FS-12 và FR-01–FR-14 đều còn trong lộ trình
 |---|---|---|
 | Ứng dụng | HTML, CSS, JavaScript ES module, không thư viện ngoài, hosting tĩnh | [Docs] phụ lục C |
 | Kiểu dữ liệu | JSDoc, không cần bước build | [Đề xuất] |
-| Lưu C1–C6 | `localStorage` | [Docs] |
+| Lưu trước Chặng 7 | `localStorage` | [Docs] |
 | Chạy cục bộ | `tools/serve.py` (thư viện chuẩn Python) | [Đề xuất] ES module không chạy qua `file://`; trên Windows, `http.server` mặc định có thể gửi `.js` sai MIME nên script đặt MIME và tắt cache |
 | Kiểm thử | Trang test tự viết, chạy trong trình duyệt | [Đề xuất] Máy chưa có Node; kiểm thử đúng môi trường chạy thật |
 | ML | Notebook Python, scikit-learn, tách khỏi app | [Docs] Chỉ cài khi đến nhánh ML |
@@ -250,11 +253,8 @@ Người **A**: bộ tính, dữ liệu, lưu. Người **B**: giao diện, câu
 | 5.1 | FS-07, FR-04, FR-05 | Thực đơn theo hạn mức, đổi món, nguyên liệu | `core/menu`, `data/recipes`, `ui/menu` | 2.1, 3.1 | Ảnh 06 giữa | Đổi món cập nhật giá và nguyên liệu; bữa đã ăn giữ nguyên | A / 1 |
 | 5.2 | FS-11 | Thử ngân sách 7 ngày | `core/trial7`, `ui/trial7` | 3.1 | Ảnh 06 phải | 450/630 → còn 180.000; giao dịch ăn chỉ trừ B một lần | B / 1 |
 | 5.3 | FS-12, FR-13 | Tái tính phần chưa thực hiện | `core/replan`, `explain` | 5.1, 5.2 | Ảnh 01 | Giữ, sửa hoặc từ chối được | A+B |
-| 6.1 | FS-08, FR-07, FR-08, FR-12 | Kho, ngày đủ dùng, lượng mua theo gói | `core/inventory`, `ui/inventory` | 0.1 | Phác thảo Kho | Trừ đúng tồn; thiếu dữ liệu thì ghi giả định | A / 1 |
-| 6.2 | FS-10, FR-11, FS-01 | Chia chi phí, vai trò chủ/thành viên | `core/split, roles`, `ui/group` | 3.1 | Phác thảo Nhóm | Chia lẻ vẫn đủ tổng VND; hành động sai vai trò bị chặn | B / 1 |
-| 6.3 | FS-09, FR-09, FR-10 | Gom nhu cầu, phân công, ghi mua | `core/shopping`, `ui/shopping` | 5.1, 6.1, 6.2 | Phác thảo Mua sắm | Mua cập nhật kho, quỹ, giao dịch trong một hành động; tổng nhóm ghi một lần | A+B |
-| 7.1 | FR-01, FR-02, FS-01 | Server, CSDL, tài khoản, quyền, đồng bộ | Chốt ở đầu C7 | 6.3 | Nhóm | Người ngoài nhóm không đọc được; hai máy ghi đồng thời không mất dữ liệu | A (server), B (UI) |
-| 8.1 | FR-14, mở rộng | Xuất, báo cáo, thông báo, nghiên cứu | Theo từng hạng mục | C5–C7 | – | Tiêu chí riêng từng hạng mục | Tách được |
+| 7.1 | FR-01, FR-02, FS-01 | Backend, CSDL, tài khoản, mời thành viên, quyền truy cập, đồng bộ dữ liệu các luồng hiện có | Chốt ở đầu Chặng 7 | Bản Chặng 3–5 đã tích hợp trên `main` | Tài khoản và đồng bộ | Hai thiết bị dùng được cùng dữ liệu theo quyền. Người ngoài phạm vi không đọc hoặc sửa được. Ghi đồng thời không làm mất dữ liệu | A (server), B (UI) |
+| 8.1 | Bàn giao | Đóng gói bản demo, hướng dẫn chạy, tài liệu và slide nộp | `README.md`, `docs/` | 7.1 đã nghiệm thu | – | Thành viên khác chạy lại được theo hướng dẫn. Bản nộp phản ánh đúng tính năng thực tế | A+B |
 | ML.1 | Dự báo ML | Nhãn tuần đầy đủ, trung vị, cách chia thời gian | `ml/`, `core/forecast` | Định dạng giao dịch 3.1 | – | Tuần thiếu không thành tuần chi 0; dưới 4 tuần dùng mức khai báo | A / song song C4–C5 |
 | ML.2 | Dự báo ML | MLPRegressor so với trung vị | `ml/food_forecast.ipynb` | ML.1 | – | Cùng mốc kiểm thử; MAE VND/tuần; scaler chỉ học từ tập huấn luyện | A |
 | ML.3 | Dự báo ML | Chỉ khi đạt: xuất trọng số JSON, suy luận bằng JS | `core/forecast`, `data/model.json` | ML.2 đạt | – | JS khớp Python; tắt được về trung vị | A |
@@ -358,7 +358,7 @@ Thêm:
 | G6 | Trả vượt dự kiến: phần còn phải trả = 0, B giảm đủ số thật | Đổi `ledger` | C3 |
 | G7 | **Nhóm đã chốt:** khoản quá hạn chưa trả vẫn tính phần còn phải trả trong E | Làm ở việc 3.1, xem `docs/roadmap.md` | C3 |
 | G8 | "Tiền ăn" của dự báo gồm ăn cơ bản và ăn ngoài | Đổi nhãn dữ liệu ML | ML.1 |
-| G9 | Ngưỡng 7 ngày, ngưỡng mua hàng, phạm vi quỹ theo K13–K15 | Đổi quy tắc màn hỗ trợ | C5–C6 |
+| G9 | Ngưỡng cảnh báo vàng của kỳ thử 7 ngày theo K13 | Đổi cách hiển thị trạng thái kỳ thử | C5 |
 | G10 | Docs không nêu hạn nộp chính thức nên kế hoạch không gắn ngày | Có hạn thì cắt từ C4 trở đi trước, giữ C1–C3 | Sớm nhất có thể |
 
 Không giả định nào chặn việc lập C1. G1–G4 đã có mặc định để bắt đầu.

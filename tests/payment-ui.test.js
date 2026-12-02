@@ -12,14 +12,17 @@ const unpaid = (app) => {
   equal(history(app).length, 0);
 };
 
-uiTest('thanh toán: nút chỉ có ở khoản mua đã chốt, nhãn nêu tên và số tiền', async (app) => {
+uiTest('thanh toán: nút ở khoản đã chốt và ở tiền trọ, tiền ăn; nhãn nêu tên và số tiền', async (app) => {
   await app.commit('400.000');
   equal(app.$('[data-pay="item-1"]').textContent, 'Ghi nhận thanh toán');
   equal(
     app.$('[data-pay="item-1"]').getAttribute('aria-label'),
     'Ghi nhận thanh toán Khoản muốn mua, còn phải trả 400.000 đ',
   );
-  for (const id of ['rent', 'living']) equal(app.$(`[data-pay="${id}"]`), null);
+  // Tiền trọ, tiền ăn của hồ sơ chỉ có nút thanh toán, không có Sửa, Xóa.
+  for (const id of ['rent', 'living']) {
+    deepEqual([...app.$(`[data-item="${id}"]`).querySelectorAll('button')].map((b) => b.textContent), ['Ghi nhận thanh toán']);
+  }
   equal(app.$('[data-part="paid-items"]').parentElement.hidden, true);
 });
 
@@ -72,7 +75,8 @@ uiTest('thanh toán 400.000: số dư, danh sách, trạng thái, lịch sử v�
     equal(paid.querySelector('button'), null);
     equal(history(app).length, 1);
     equal(history(app)[0].dataset.plannedItem, 'item-1');
-    equal(history(app)[0].textContent, 'Khoản muốn mua400.000 đChi · Đã thanh toán · 22/12/2026');
+    // Dòng giao dịch còn hiệu lực có thêm nút Sửa và Đảo (mục 3.1).
+    equal(history(app)[0].textContent, 'Khoản muốn mua400.000 đChi · Đã thanh toán · 22/12/2026SửaĐảo');
   };
   check();
   equal(app.main('message'), 'Đã ghi nhận thanh toán Khoản muốn mua: 400.000 đ.');

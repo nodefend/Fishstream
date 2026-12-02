@@ -1,12 +1,18 @@
-import { describeContributed, describeGoalCommitted, describeSettingsSaved } from '../explain/goal-templates.js';
+import {
+  CONTRIBUTION_CHANGE_REFUSED, describeContributed, describeContributionChanged, describeGoalCommitted,
+  describeSettingsSaved,
+} from '../explain/goal-templates.js';
+import { CORRECTION_ERRORS, describeCorrected, describeEntryRecorded } from '../explain/ledger-templates.js';
 import {
   describeCommitted, describePaid, describePaymentRefused, describeRemoved, describeRestored,
 } from '../explain/templates.js';
 import { createChatbox } from './chatbox.js';
 import { createCompare } from './compare.js';
 import { createConfirm } from './confirm.js';
-import { createContributionDialog } from './contribution-dialog.js';
+import { createContributionDialog, createContributionRemove } from './contribution-dialog.js';
+import { createCorrectionDialog } from './correction-dialog.js';
 import { el } from './dom.js';
+import { createEntryDialog } from './entry-dialog.js';
 import { createFoodExpenseDialog } from './food-expense.js';
 import { createGoalCompare, createGoalForm, createGoalPreview } from './goal-dialogs.js';
 import { createGoalPage } from './goal-page.js';
@@ -93,6 +99,9 @@ export function mountApp(root, { store, sampleItemIds }) {
     menuPreview.node.close();
     foodDialog.node.close();
     contribution.node.close();
+    contributionRemove.node.close();
+    entryDialog.node.close();
+    correction.node.close();
     trial7Page.reset();
     store.reload();
     settings.fill(store.getState());
@@ -199,7 +208,44 @@ export function mountApp(root, { store, sampleItemIds }) {
     if (result.status === 'ready') foodDialog.open(result.request);
   }
 
-  const history = createHistory({ onFoodEntry: openFoodEntry });
+  const history = createHistory({
+    onFoodEntry: openFoodEntry,
+    onEntry() {
+      dropClosedDrafts();
+      const result = store.startEntry();
+      if (result.status === 'ready') entryDialog.open(result.request);
+    },
+    onEdit: (transactionId) => openCorrection(transactionId, 'edit'),
+    onReverse: (transactionId) => openCorrection(transactionId, 'reverse'),
+  });
+
+  function openCorrection(transactionId, kind) {
+    dropClosedDrafts();
+    const result = store.startCorrection(transactionId);
+    if (result.status === 'ready') correction.open(result.request, kind);
+    else shell.showMessage(CORRECTION_ERRORS[result.status] ?? '');
+  }
+
+  const entryDialog = createEntryDialog({
+    onRecord(request, fields) {
+      const result = store.recordEntry(request, fields);
+      if (result.status === 'committed') shell.showMessage(describeEntryRecorded(result));
+      if (['committed', 'conflict', 'already_recorded'].includes(result.status)) queueMicrotask(() => history.focus());
+      return result;
+    },
+  });
+
+  const correction = createCorrectionDialog({
+    onPreview: (request, change) => store.previewCorrection(request, change),
+    onApply(request, change) {
+      const result = store.applyCorrection(request, change);
+      if (result.status === 'committed') shell.showMessage(describeCorrected(result));
+      else if (result.status !== 'conflict') shell.showMessage(CORRECTION_ERRORS[result.status] ?? '');
+      queueMicrotask(() => history.focusRow(request.transactionId));
+      return result;
+    },
+    onCancel: (transactionId) => history.focusRow(transactionId),
+  });
   const foodDialog = createFoodExpenseDialog({
     onRecord(request, fields) {
       const result = store.recordFoodExpense(request, fields);
@@ -298,16 +344,49 @@ export function mountApp(root, { store, sampleItemIds }) {
       const result = store.startContribution();
       if (result.status === 'ready') contribution.open(result.request, store.getState().plan.goal.name);
     },
+    onEditContribution(contributionId) {
+      dropClosedDrafts();
+      const result = store.startContributionEdit(contributionId);
+      if (result.status === 'ready') contribution.open(result.request, store.getState().plan.goal.name);
+      else shell.showMessage(CONTRIBUTION_CHANGE_REFUSED[result.status] ?? '');
+    },
+    onRemoveContribution(contributionId) {
+      dropClosedDrafts();
+      const result = store.startContributionRemoval(contributionId);
+      if (result.status === 'ready') contributionRemove.open(result.request);
+      else shell.showMessage(CONTRIBUTION_CHANGE_REFUSED[result.status] ?? '');
+    },
   });
 
+  /** Sau khi hộp tiền đã dành đóng: lần sửa về đúng dòng, lần ghi mới về nút ghi nhận. */
+  const focusAfterContribution = (request) => (request?.contributionId !== undefined
+    ? goalPage.focusContribution(request.contributionId) : goalPage.focusContribute());
+
   const contribution = createContributionDialog({
-    onCheck: (request, text) => store.checkContribution(request, text),
+    onCheck: (request, text) => (request.contributionId !== undefined
+      ? store.checkContributionEdit(request, text) : store.checkContribution(request, text)),
     onAccept(request, text) {
-      const result = store.recordContribution(request, text);
-      if (result.status === 'committed') shell.showMessage(describeContributed(result));
+      if (request.contributionId !== undefined) {
+        const result = store.saveContributionEdit(request, text);
+        if (result.status === 'committed') shell.showMessage(describeContributionChanged({ kind: 'edit', ...result }));
+        else if (result.status !== 'conflict') shell.showMessage(CONTRIBUTION_CHANGE_REFUSED[result.status] ?? '');
+      } else {
+        const result = store.recordContribution(request, text);
+        if (result.status === 'committed') shell.showMessage(describeContributed(result));
+      }
+      focusAfterContribution(request);
+    },
+    onCancel: focusAfterContribution,
+  });
+
+  const contributionRemove = createContributionRemove({
+    onAccept(request) {
+      const result = store.removeContribution(request);
+      if (result.status === 'committed') shell.showMessage(describeContributionChanged({ kind: 'remove', ...result }));
+      else if (result.status !== 'conflict') shell.showMessage(CONTRIBUTION_CHANGE_REFUSED[result.status] ?? '');
       goalPage.focusContribute();
     },
-    onCancel: () => goalPage.focusContribute(),
+    onCancel: (request) => goalPage.focusContribution(request.contributionId),
   });
 
   const settings = createSettings({
@@ -468,7 +547,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   root.replaceChildren(
     shell.node, simulator.node, salaryDelay.node, compare.node, confirm.node, payDialog.node, removeConfirm.node,
     goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node, foodDialog.node, menuPreview.node,
-    contribution.node,
+    contribution.node, contributionRemove.node, entryDialog.node, correction.node,
   );
   const unsubscribe = store.subscribe(render);
   render(store.getState());

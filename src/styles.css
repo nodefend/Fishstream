@@ -98,6 +98,12 @@ input + .muted { margin-top: 6px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .menu-slot { display: inline-flex; gap: 6px; align-items: center; margin: 0 14px 0 0; }
 .menu-slot input { width: auto; }
+select { width: 100%; padding: 10px 12px; border: 1px solid #8b8ca0; border-radius: 10px; background: var(--page); color: var(--ink); font: inherit; font-weight: 700; }
+fieldset.choice { padding: 0; margin: 0; border: 0; }
+fieldset.choice legend { margin-bottom: 8px; color: var(--muted); }
+[data-effective="false"] .entry-name, [data-effective="false"] .item-amount { color: var(--muted); text-decoration: line-through; }
+.review { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0; }
+.review dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .menu-meals li > .button { grid-column: 1 / -1; justify-self: start; margin-top: 5px; }
 [data-action="menu-replan"] { margin-top: 14px; }
 [data-part="menu-error"]:empty { display: none; }

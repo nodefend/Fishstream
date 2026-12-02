@@ -7,7 +7,7 @@ import { formatDate } from '../explain/templates.js';
 import { el, setText } from './dom.js';
 
 /** Trang Mục tiêu: lộ trình đã chốt và tiến độ thực tế, hoặc lời mời tạo mục tiêu. */
-export function createGoalPage({ onStart, onContribute }) {
+export function createGoalPage({ onStart, onContribute, onEditContribution = () => {}, onRemoveContribution = () => {} }) {
   const body = el('div', { class: 'stack', 'data-part': 'goal' });
   const start = el('button', {
     type: 'button', class: 'button primary', 'data-action': 'goal', onclick: onStart,
@@ -22,6 +22,13 @@ export function createGoalPage({ onStart, onContribute }) {
     node,
     focus() { start.focus(); },
     focusContribute() { (contribute.isConnected && !contribute.hidden ? contribute : start).focus(); },
+    /** Danh sách được vẽ lại nên tiêu điểm đặt theo mã lần ghi; lần ghi đã xóa thì về nút ghi nhận. */
+    focusContribution(contributionId) {
+      const target = [...body.querySelectorAll('[data-contribution-edit]')]
+        .find((button) => button.dataset.contributionEdit === contributionId);
+      if (target) target.focus();
+      else (contribute.isConnected && !contribute.hidden ? contribute : start).focus();
+    },
     render({ plan, goal }) {
       setText(start, goal ? 'Thử lộ trình khác' : 'Tạo mục tiêu');
       start.classList.toggle('primary', !goal);
@@ -59,7 +66,18 @@ export function createGoalPage({ onStart, onContribute }) {
             ...progress.contributions.toReversed().map(({ id, amount, date, period }) => el('li', { 'data-contribution': id },
               el('span', { class: 'entry-name' }, `Tháng ${period}`),
               el('span', { class: 'item-amount' }, formatVnd(amount)),
-              el('span', { class: 'muted' }, `Đã để riêng · ${formatDate(date)}`)))))] : []),
+              el('span', { class: 'muted' }, `Đã để riêng · ${formatDate(date)}`),
+              el('div', { class: 'item-actions' },
+                el('button', {
+                  type: 'button', class: 'button small', 'data-contribution-edit': id,
+                  'aria-label': `Sửa lần ghi ${formatVnd(amount)} ngày ${formatDate(date)}`,
+                  onclick: (event) => { if (event.detail <= 1) onEditContribution(id); },
+                }, 'Sửa'),
+                el('button', {
+                  type: 'button', class: 'button small', 'data-contribution-remove': id,
+                  'aria-label': `Xóa lần ghi ${formatVnd(amount)} ngày ${formatDate(date)}`,
+                  onclick: (event) => { if (event.detail <= 1) onRemoveContribution(id); },
+                }, 'Xóa'))))))] : []),
         el('section', { class: 'card stack', 'aria-label': 'Lộ trình đã chốt' },
           el('h2', {}, 'Lộ trình đã chốt'),
           el('p', { class: 'strong', 'data-part': 'goal-saving' }, `Dành ${text.saving}`),

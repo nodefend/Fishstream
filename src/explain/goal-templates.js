@@ -177,6 +177,22 @@ export function describeContributed({ amount, progress, persisted }) {
   return persisted ? text : `${text} Dữ liệu chỉ giữ trong phiên này.`;
 }
 
+/** Câu báo sau khi sửa (kind 'edit') hoặc xóa (kind 'remove') một lần ghi tiền đã dành. */
+export function describeContributionChanged({ kind, amount, progress, persisted }) {
+  const head = kind === 'edit' ? `Đã sửa lần ghi thành ${formatVnd(amount)}.` : `Đã xóa lần ghi ${formatVnd(amount)}.`;
+  const text = `${head} Đã dành ${formatVnd(progress.saved)}, còn thiếu ${formatVnd(progress.remaining)}. `
+    + `${describeReach(progress)}. Số dư khả dụng không đổi.`;
+  return persisted ? text : `${text} Dữ liệu chỉ giữ trong phiên này.`;
+}
+
+/** Lý do chưa sửa hoặc xóa được lần ghi. */
+export const CONTRIBUTION_CHANGE_REFUSED = {
+  plan_changed: 'Kế hoạch vừa thay đổi nên chưa lưu. Mở lại lần ghi để xem số mới.',
+  not_found: 'Lần ghi này không còn.',
+  no_change: 'Số tiền chưa đổi.',
+  draft_in_progress: 'Hãy đóng bản nháp đang mở rồi thử lại.',
+};
+
 export const CONTRIBUTION_NOTE ='Khoản dành được lập sau mỗi lần nhận thu nhập, '
   + 'nên chưa tính vào dự kiến của kỳ này.';
 

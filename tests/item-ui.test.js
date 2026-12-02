@@ -10,12 +10,16 @@ async function addThree(app) {
   for (const price of ['600.000', '400.000', '2.000']) await app.commit(price);
 }
 
-uiTest('khoản thêm có Sửa và Xóa, khoản của hồ sơ thì không', async (app) => {
+uiTest('khoản thêm có Sửa và Xóa, khoản của hồ sơ chỉ có Ghi nhận thanh toán', async (app) => {
   await app.commit('100.000');
   const row = app.$('[data-item="item-1"]');
   deepEqual([...row.querySelectorAll('button')].map((b) => b.textContent), ['Ghi nhận thanh toán', 'Sửa', 'Xóa']);
   equal(row.querySelector('[data-remove]').getAttribute('aria-label'), 'Xóa Khoản muốn mua, 100.000 đ');
-  for (const id of ['rent', 'living']) equal(app.$(`[data-item="${id}"] button`), null);
+  for (const id of ['rent', 'living']) {
+    equal(app.$(`[data-item="${id}"] [data-edit]`), null);
+    equal(app.$(`[data-item="${id}"] [data-remove]`), null);
+    equal(app.$(`[data-item="${id}"] [data-pay]`).textContent, 'Ghi nhận thanh toán');
+  }
 });
 
 uiTest('xóa khoản như ảnh: 4.002.000 còn 3.602.000, hoàn tác về 4.002.000', async (app) => {

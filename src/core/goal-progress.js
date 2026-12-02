@@ -236,3 +236,27 @@ export function addContribution(plan, { id, amount }) {
   assertContributions(goal);
   return { ...plan, goal };
 }
+
+/**
+ * Sửa số tiền của một lần ghi nhận; ngày ghi giữ nguyên nên lần ghi vẫn thuộc đúng tháng cũ.
+ * Số dư và giao dịch giữ nguyên (G5). @param {Plan} plan @returns {Plan}
+ */
+export function updateContribution(plan, { id, amount }) {
+  const contributions = plan.goal?.contributions ?? [];
+  if (!contributions.some((item) => item.id === id)) throw new Error('Không có lần ghi nhận này');
+  assertVnd(amount, 'Tiền đã dành');
+  if (amount === 0) throw new RangeError('Tiền đã dành phải lớn hơn 0');
+  const goal = {
+    ...plan.goal,
+    contributions: contributions.map((item) => (item.id === id ? { ...item, amount } : { ...item })),
+  };
+  assertContributions(goal);
+  return { ...plan, goal };
+}
+
+/** Xóa một lần ghi nhận. Số dư và giao dịch giữ nguyên (G5). @param {Plan} plan @returns {Plan} */
+export function removeContribution(plan, id) {
+  const contributions = plan.goal?.contributions ?? [];
+  if (!contributions.some((item) => item.id === id)) throw new Error('Không có lần ghi nhận này');
+  return { ...plan, goal: { ...plan.goal, contributions: contributions.filter((item) => item.id !== id) } };
+}

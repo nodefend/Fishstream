@@ -2,7 +2,7 @@
 import { calculateBudget } from '../core/budget.js';
 import { toUtcDay } from '../core/dates.js';
 import { assertContributions } from '../core/goal-progress.js';
-import { assertLedger } from '../core/ledger.js';
+import { assertLedger, usesExtendedLedger } from '../core/ledger.js';
 import { assertStoredMenu, pickStoredMenu } from '../core/menu.js';
 import { canCommit, evaluateGoal } from '../simulation/goal-draft.js';
 
@@ -12,7 +12,11 @@ import { canCommit, evaluateGoal } from '../simulation/goal-draft.js';
 // 5: giao dịch Ăn uống độc lập và thực đơn. Bản chỉ có dữ liệu cũ tiếp tục ghi theo bản 4.
 // 6: plan.goal.contributions, tiền đã để riêng cho mục tiêu. App bản 5 đọc được bản này nhưng sẽ bỏ trường mới
 // khi lưu lại, nên phải tăng số để app đó không đọc và không ghi đè. Bản chưa có lần ghi nhận nào ghi như cũ.
-const SCHEMA_VERSION = 6;
+// 7: sổ mở rộng: khoản thu, dòng đảo, bản sửa (reverses, replaces), danh mục ngoài Ăn uống và danh mục cho thanh
+// toán khoản dự kiến. App bản 6 coi các dòng này là dữ liệu hỏng, nên tăng số để app đó không đọc và không ghi đè.
+// Bản chỉ có dữ liệu cũ tiếp tục ghi theo bản 4, 5 hoặc 6.
+const SCHEMA_VERSION = 7;
+const CONTRIBUTIONS_VERSION = 6;
 
 function pickGoal({ name, target, saved, deadline, optionId, startDate, cashflow, contributions = [] }) {
   return {
@@ -49,9 +53,12 @@ function pickPlan(plan) {
     plannedItems: plan.plannedItems.map(({ id, name, amount, dueDate, status }) => (
       { id, name, amount, dueDate, status }
     )),
-    transactions: plan.transactions.map(({ id, type, name, amount, date, plannedItemId, category, mealId }) => (
+    transactions: plan.transactions.map(({
+      id, type, name, amount, date, plannedItemId, category, mealId, reverses, replaces,
+    }) => (
       { id, type, name, amount, date, ...(plannedItemId !== undefined && { plannedItemId }),
-        ...(category !== undefined && { category }), ...(mealId !== undefined && { mealId }) }
+        ...(category !== undefined && { category }), ...(mealId !== undefined && { mealId }),
+        ...(reverses !== undefined && { reverses }), ...(replaces !== undefined && { replaces }) }
     )),
     goal: plan.goal ? pickGoal(plan.goal) : null,
     ...(plan.menu && { menu: pickStoredMenu(plan.menu) }),
@@ -134,10 +141,14 @@ export function createPlanStorage({ profileId, stageId, getStorage = () => globa
           writable = false;
           return { status: 'unsupported' };
         }
-        if (![1, 2, 3, 4, 5, SCHEMA_VERSION].includes(data.schemaVersion)) throw new Error('Sai schemaVersion');
+        if (![1, 2, 3, 4, 5, 6, SCHEMA_VERSION].includes(data.schemaVersion)) throw new Error('Sai schemaVersion');
         // Bản 1–5 chưa có lần ghi nhận tiền đã dành.
-        if (data.schemaVersion < SCHEMA_VERSION && data.plan?.goal?.contributions !== undefined) {
+        if (data.schemaVersion < CONTRIBUTIONS_VERSION && data.plan?.goal?.contributions !== undefined) {
           throw new Error('Lần ghi nhận trong bản lưu cũ');
+        }
+        // Bản 1–6 chưa có sổ mở rộng.
+        if (data.schemaVersion < SCHEMA_VERSION && usesExtendedLedger(data.plan?.transactions ?? [])) {
+          throw new Error('Sổ mở rộng trong bản lưu cũ');
         }
         return { status: 'loaded', plan: readPlan(data, profileId, stageId) };
       } catch {
@@ -167,7 +178,8 @@ export function createPlanStorage({ profileId, stageId, getStorage = () => globa
         if (storage.getItem(key) !== knownRaw) return 'conflict';
         let schemaVersion = 4;
         if (plan.menu || plan.transactions.some(({ category }) => category)) schemaVersion = 5;
-        if (plan.goal?.contributions?.length) schemaVersion = SCHEMA_VERSION;
+        if (plan.goal?.contributions?.length) schemaVersion = CONTRIBUTIONS_VERSION;
+        if (usesExtendedLedger(plan.transactions)) schemaVersion = SCHEMA_VERSION;
         const raw = JSON.stringify({ schemaVersion, profileId, stageId, plan: pickPlan(plan) });
         storage.setItem(key, raw);
         knownRaw = raw;

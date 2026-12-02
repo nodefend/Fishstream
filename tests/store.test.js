@@ -304,7 +304,7 @@ test('không sao lưu được bản hỏng thì không ghi đè', () => {
 
 test('dữ liệu của bản mới hơn: không đọc, không ghi đè', () => {
   const { storage, open } = setup();
-  const raw = JSON.stringify({ schemaVersion: 7 });
+  const raw = JSON.stringify({ schemaVersion: 8 });
   storage.data.set(KEY, raw);
   const store = open();
   equal(store.getState().notice, 'newer_data');

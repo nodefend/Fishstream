@@ -1,6 +1,6 @@
 /** @import { Dish, DishFilter, Meal, Menu, MenuInput, MenuProposal } from './types.js' */
 import { addDays, toUtcDay } from './dates.js';
-import { FOOD_CATEGORY } from './ledger.js';
+import { effectiveTransactions, FOOD_CATEGORY } from './ledger.js';
 import { assertVnd } from './money.js';
 
 export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner'];
@@ -325,12 +325,29 @@ export function summarizeMenu(menu) {
   };
 }
 
-/** Chỉ lấy giao dịch Ăn uống trong kỳ, tính cả ngày đầu và ngày cuối. */
+/**
+ * Chỉ lấy khoản chi Ăn uống còn hiệu lực trong kỳ, tính cả ngày đầu và ngày cuối. Giao dịch đã đảo không tính;
+ * bản sửa tính theo ngày và danh mục mới.
+ */
 export function foodExpenses(transactions, { startDate, days }) {
   const endDate = addDays(startDate, days - 1);
-  return transactions.filter(({ category, date }) => (
-    category === FOOD_CATEGORY && date >= startDate && date <= endDate
+  return effectiveTransactions(transactions).filter(({ type, category, date }) => (
+    type === 'expense' && category === FOOD_CATEGORY && date >= startDate && date <= endDate
   ));
+}
+
+/**
+ * Bữa đã ăn quay về chưa thực hiện, dùng khi giao dịch của bữa bị đảo. Phiên bản thực đơn tăng để đề xuất cũ
+ * hết hiệu lực. @param {import('./types.js').StoredMenu} menu
+ */
+export function reopenMeal(menu, mealId) {
+  const meal = menu.meals.find(({ id }) => id === mealId);
+  if (meal?.status !== 'eaten') throw new Error(`Bữa ${mealId} chưa được ghi đã ăn`);
+  return {
+    ...menu,
+    version: menu.version + 1,
+    meals: menu.meals.map((current) => (current.id === mealId ? { ...current, status: 'planned' } : { ...current })),
+  };
 }
 
 /** Ghép trạng thái bữa đã lưu với số liệu từ sổ giao dịch. */
@@ -360,7 +377,8 @@ export function pickStoredMenu({ budget, startDate, days, people, slots, likes, 
 }
 
 export function assertStoredMenu(menu, transactions) {
-  const linked = transactions.filter(({ mealId }) => mealId !== undefined);
+  // Giao dịch đã đảo chỉ còn là dấu vết; bữa của nó có thể đã quay về chưa thực hiện.
+  const linked = effectiveTransactions(transactions).filter(({ mealId }) => mealId !== undefined);
   if (!menu) {
     if (linked.length) throw new Error('Thiếu thực đơn của giao dịch');
     return;

@@ -4,6 +4,95 @@
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
+**Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
+Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
+
+## 02/12/2026 · Chặng 3: Sổ giao dịch, Lịch sử và Tiết kiệm thực tế (3.1–3.3)
+
+Nhánh `feature/stage3-ledger-completion` tạo từ `4145a60c71ffa81aee8ec9e714757cb0c6ac827b`
+(đầu `feature/ai-meal-replan`, 845 test ở mốc nền). Mã và tài liệu của chặng này nằm trong commit đầu tiên
+của nhánh sau `4145a60`; chưa merge.
+
+### Quyết định nghiệp vụ đã chọn
+
+- **Sổ chỉ ghi thêm.** Đảo là một dòng `type: 'reversal'` có `reverses` trỏ tới giao dịch gốc. Sửa là đảo
+  giao dịch gốc rồi ghi bản thay thế có `replaces`, trong cùng một lần lưu. Giao dịch gốc giữ nguyên làm dấu
+  vết. Mọi tổng chỉ tính giao dịch còn hiệu lực (`effectiveTransactions` trong `src/core/ledger.js`).
+- **Số dư** vẫn lưu trực tiếp như trước. Mỗi lần ghi, sửa hoặc đảo tính số dư mới trong cùng lần lưu và
+  không cho số dư âm. Khai báo lại số dư trong Thiết lập vẫn ghi đè (quyết định còn mở).
+- **Khoản thu** (`type: 'income'`) không có danh mục. **Khoản chi phát sinh** có một trong năm danh mục:
+  Ăn uống (`food`), Nhà ở, Đi lại, Học tập, Khác. Đặc tả chưa liệt kê danh mục nên dùng bộ tối thiểu này.
+- **Tiền trọ và tiền ăn** trả được như khoản mua đã chốt, kể cả trả một phần. Thanh toán tiền trọ mang danh mục
+  Nhà ở; thanh toán tiền ăn mang danh mục Ăn uống, nên **một giao dịch** vừa trừ phần còn phải trả của khoản
+  dự kiến, vừa vào Lịch sử, Thực đơn và Thử ngân sách 7 ngày. Hai khoản này vẫn không sửa, không xóa được.
+- **Sửa giao dịch** chỉ đổi tên, số tiền, ngày và danh mục; loại và liên kết không đổi. Thanh toán khoản dự kiến
+  không được làm phần đã trả vượt giá khoản. Giao dịch gắn với bữa phải giữ danh mục Ăn uống và ngày trong kỳ
+  thực đơn. Thanh toán khoản mua từ bản cũ chưa có danh mục thì giữ không danh mục.
+- **Đảo** giao dịch gắn với bữa đưa bữa về chưa thực hiện (phiên bản thực đơn tăng, đề xuất cũ hết hiệu lực).
+  Đảo thanh toán làm khoản quay về `confirmed` nếu đã `paid`. Khoản đã từng có giao dịch vẫn khóa Sửa, Xóa.
+- **Lần ghi tiền đã dành** sửa được số tiền (ngày ghi giữ nguyên nên vẫn thuộc tháng cũ) hoặc xóa, đều phải xác
+  nhận. Vẫn theo G5: số dư và sổ giao dịch không đổi. Sửa, xóa vẫn làm được khi mục tiêu đã đủ tiền.
+- **Bản lưu 7** chỉ dùng khi có khoản thu, dòng đảo, bản sửa, danh mục ngoài Ăn uống hoặc thanh toán có danh
+  mục. Bản chỉ có dữ liệu cũ vẫn ghi phiên bản 4, 5 hoặc 6. App đọc phiên bản 1–7; bản 1–6 chứa sổ mở rộng
+  bị coi là hỏng và được sao lưu.
+
+### Cách thử lại trên web
+
+Chạy `python -B tools/serve.py`, mở `http://127.0.0.1:8000/` bằng hồ sơ trình duyệt thử mới.
+
+1. **Sổ:** Lịch sử → **Ghi khoản thu chi** → Khoản thu “Làm thêm” **500.000** → số dư **4.500.000 đ**.
+   Ghi khoản chi “Sửa xe” **200.000**, danh mục Đi lại → **4.300.000 đ**. Bấm **Sửa** ở dòng đó, nhập
+   **250.000**, **Xem lại** (thấy 200.000 → 250.000 và 4.300.000 → 4.250.000), **Xác nhận sửa** → **4.250.000 đ**.
+   Bấm **Đảo** ở dòng “Bản sửa”, **Xác nhận đảo** → **4.500.000 đ**. Tải lại: Lịch sử 5 dòng, chỉ khoản thu còn Sửa, Đảo.
+2. **Thanh toán:** chốt khoản **400.000**, Ghi nhận thanh toán **150.000** → còn phải trả **250.000**. Lịch sử →
+   Đảo lần trả → còn phải trả **400.000**, số dư tăng lại **150.000**. Thử thêm trả đủ rồi đảo; trả tiền trọ
+   **2.000.000** và tiền ăn **300.000** ở Tổng quan.
+3. **Ăn uống:** Công cụ → Thực đơn từ **18/12/2026**, 7 ngày; ghi bữa đầu **200.000**. Trả tiền ăn **300.000**.
+   Ở Lịch sử, sửa giao dịch của bữa và đổi danh mục một khoản chi ăn uống, rồi đối chiếu Thực đơn và Thử ngân
+   sách 7 ngày (630.000 đ từ 18/12). Đảo giao dịch của bữa: bữa đầu về chưa thực hiện.
+4. **Tiết kiệm:** chốt lộ trình Giảm tổng, chốt khoản **800.000**, ghi **2.200.000** (đã dành 8.200.000, tháng 9).
+   Sửa lần ghi thành **3.000.000** → **9.000.000**, tháng 8. Xóa lần ghi → **6.000.000**, tháng 9.
+
+### Kết quả
+
+- `python -B tools/run_tests.py` chạy **877 test, 877 đạt, 0 sai** (845 ở mốc nền, thêm 32 test trong
+  `tests/ledger-correction.test.js` và `tests/ledger-ui.test.js`). Bảy test cũ được sửa theo hành vi mới:
+  tiền trọ, tiền ăn nay có nút và luồng thanh toán; dòng Lịch sử có thêm nút Sửa, Đảo; mã "bản lưu mới hơn"
+  trong test đổi từ 7 sang 8.
+- **Kiểm đột biến:** chèn 19 lỗi vào sổ, Thực đơn, store, lưu trữ, tiến độ mục tiêu và Lịch sử; bộ test bắt
+  **19/19** (lần đầu lọt một lỗi ở kiểm tra loại của bản sửa khi đọc bản lưu, đã thêm test riêng).
+- **Web, thao tác tự động** trên Microsoft Edge 158.0.4370.45 headless, hồ sơ thử mới, chuột và bàn phím thật
+  qua DevTools: **43/43** bước đạt.
+  - Sổ: 4.000.000 → thu 500.000 → chi 200.000 = **4.300.000**; sửa 250.000 qua Xem lại, Quay lại, bấm đúp
+    xác nhận = **4.250.000**, ghi một lần; đảo = **4.500.000**; Hủy, Escape không ghi; tải lại giữ 5 dòng.
+    Ở 320 px, Lịch sử và hộp Sửa không cuộn ngang.
+  - Thanh toán: trả 150.000 còn **250.000**; đảo còn **400.000**, số dư 3.850.000 → **4.000.000**. Trả đủ rồi
+    đảo về còn phải trả 400.000. Tiền trọ 2.000.000 (Nhà ở, Đã thanh toán), tiền ăn 300.000 (Ăn uống, Trả
+    một phần); tải lại đúng.
+  - Ăn uống: Thực đơn và kỳ thử 630.000 đ từ 18/12 cùng **600.000** (bữa 200.000, đi chợ 100.000, tiền ăn
+    300.000); sửa bữa 250.000 → **650.000**, Vượt 20.000; đổi đi chợ sang Khác → **550.000**; ngày ngoài kỳ
+    và đổi danh mục của bữa bị chặn; đảo bữa → **300.000**, bữa về chưa thực hiện, số dư 3.600.000; tải lại đúng.
+  - Tiết kiệm: 2.200.000 → **8.200.000**, tháng 9; sửa 3.000.000 → **9.000.000**, tháng 8; Hủy, Escape không
+    đổi; xóa → **6.000.000**, tháng 9; số dư 4.000.000 và sổ trống sau mỗi bước, kể cả sau tải lại.
+- **Hồi quy trên web:** ghi chi ăn uống và Thực đơn **26/26**; Tiết kiệm thực tế **40/40**; FS-11 **57/57**;
+  FS-12 **47/47**; AI-2 **42/42**; trả một phần **51/51** (chạy lại ngày 03/12/2026). Lượt đầu trả một phần
+  là 49/50 do một kiểm tra tĩnh đòi mã nguồn ghi `SCHEMA_VERSION = 4` (đã là 6 từ mục 3.3). Kịch bản nay kiểm
+  bản lưu thật của ca đó: sổ chỉ có thanh toán khoản mua nên ghi **phiên bản 4**, đúng một giao dịch
+  150.000 đ, số dư 3.850.000 đ, còn phải trả 250.000 đ; tải lại hai lần không trừ tiền lần nữa. Kịch bản FS-11
+  và trả một phần cũ bấm nút `[data-pay]` đầu tiên, nay là nút của tiền trọ, nên chạy bản sao chỉ rõ khoản
+  mua thêm.
+- **Chưa kiểm:** kiểm tay của người dùng; trình đọc màn hình; trình duyệt có giao diện; thiết bị cảm ứng;
+  bàn phím trong các hộp Sửa, Đảo và Ghi khoản thu chi; hai tab cùng sửa một giao dịch (có test tự động,
+  chưa chạy trên web).
+
+### Việc còn mở
+
+- Điều chỉnh số dư trong Thiết lập vẫn ghi đè, chưa tạo bút toán điều chỉnh.
+- Chưa có lọc Lịch sử theo danh mục, kỳ; chưa có hạn mức theo danh mục.
+- Chưa có luồng chuyển tiền từ số dư sang mục tiêu (nằm ngoài phạm vi lượt này).
+- Ghi “Ghi chi ăn uống” từ Lịch sử chưa gắn với khoản dự kiến tiền ăn; muốn trừ vào khoản tiền ăn thì dùng
+  Ghi nhận thanh toán ở Tổng quan.
+
 ## 02/12/2026 · AI-2 — Nghiệm thu chat xếp lại bữa theo kỳ thử 7 ngày
 
 Nhánh `feature/ai-meal-replan`, commit đã kiểm
@@ -452,7 +541,7 @@ và giá viết hoàn toàn bằng chữ chưa được đọc. Xem mục AI-1 l
 | `main` trên remote | `f6dd076`, chỉ có tài liệu |
 | Chưa commit | Sửa: `src/assistant/intent.js`, `src/explain/chat-assistant.js`, `tests/assistant.test.js`, tệp này |
 
-**Đang ở:** Chặng 3, xong ghi nhận trả đủ, G7 và trả một phần cho khoản mua đã chốt (một phần của việc 3.1 và 3.2). Chặng 2, ba phần nhóm yêu cầu ngoài kế hoạch gốc và hạng mục này **chưa có ghi nhận người kiểm tra tay theo danh sách**. Chặng 1 đã được một người tự kiểm đủ 14 bước (mục 5); thành viên khác chưa chạy lại, và trong kho không có ghi nhận nghiệm thu của cả nhóm.
+**Đang ở (tại mốc `e261443`; tiến độ mới nhất xem mục Chặng 3 ở đầu tệp):** Chặng 3, xong ghi nhận trả đủ, G7 và trả một phần cho khoản mua đã chốt (một phần của việc 3.1 và 3.2). Chặng 2, ba phần nhóm yêu cầu ngoài kế hoạch gốc và hạng mục này **chưa có ghi nhận người kiểm tra tay theo danh sách**. Chặng 1 đã được một người tự kiểm đủ 14 bước (mục 5); thành viên khác chưa chạy lại, và trong kho không có ghi nhận nghiệm thu của cả nhóm.
 
 | Phần | Tệp | Trạng thái |
 |---|---|---|
@@ -466,7 +555,7 @@ và giá viết hoàn toàn bằng chữ chưa được đọc. Xem mục AI-1 l
 | Đặt tên, sửa, xóa khoản muốn mua | `src/core/name.js`, `src/simulation/draft.js`, `src/app/store.js`, `src/ui/simulator.js`, `overview.js`, `item-confirm.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
 | Ghi nhận thanh toán (trả đủ, trả một phần), Lịch sử | `src/core/ledger.js`, `src/app/store.js`, `src/ui/pay-dialog.js`, `history.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
 | G7: khoản quá hạn nằm trong tổng còn phải trả | `src/core/budget.js`, `src/ui/overview.js` | Đã triển khai; có test tự động. **Chưa có người kiểm tra tay** |
-| Sửa/đảo giao dịch, ghi khoản phát sinh, thu nhập, góp tiết kiệm, kho, nhóm, trợ lý AI, ML | – | **Chưa làm** |
+| Dự báo ML | – | **Chưa làm.** Sửa/đảo giao dịch, ghi khoản phát sinh, thu nhập, góp tiết kiệm và trợ lý AI đã làm ở các mốc sau, xem các mục đầu tệp |
 | FS-07 thực đơn: bộ lập, đổi món, xếp lại (lõi) | `src/core/menu.js`, `src/data/sample-dishes.js` | Đã triển khai hàm thuần, có test tự động. **Chưa có giao diện, chưa lưu, chưa nối giao dịch** |
 
 ### Tiến độ Chặng 3
@@ -487,9 +576,9 @@ và giá viết hoàn toàn bằng chữ chưa được đọc. Xem mục AI-1 l
 
 | Việc trong project-plan | Đã có | Còn lại |
 |---|---|---|
-| 3.1 Sổ giao dịch | Trả đủ, trả một phần, G7, chống ghi trùng | Sửa hoặc đảo giao dịch, thu nhập, tiền trọ và tiền ăn |
-| 3.2 Lịch sử | Trang Lịch sử chỉ đọc | Ghi khoản phát sinh, danh mục |
-| 3.3 Tiết kiệm thực tế | Ghi nhận tiền đã để riêng, tiến độ, khoản mua làm lùi mốc, so sánh khi chốt lại lộ trình (nhánh `feature/savings-progress`, commit `f587341` và `9860045`, nghiệm thu 816/816 test) | Sửa hoặc xóa lần ghi; luồng chuyển tiền từ số dư |
+| 3.1 Sổ giao dịch | Trả đủ, trả một phần, G7, chống ghi trùng; khoản thu; thanh toán tiền trọ và tiền ăn; sửa và đảo giao dịch có xem lại (mục "Chặng 3: Sổ giao dịch, Lịch sử và Tiết kiệm thực tế" ở đầu tệp) | Điều chỉnh số dư bằng bút toán thay vì ghi đè trong Thiết lập |
+| 3.2 Lịch sử | Ghi khoản thu và khoản chi phát sinh có danh mục; nút Sửa, Đảo; nhãn Đã sửa, Đã đảo, Bản sửa | Lọc theo danh mục và kỳ |
+| 3.3 Tiết kiệm thực tế | Ghi nhận tiền đã để riêng, tiến độ, khoản mua làm lùi mốc, so sánh khi chốt lại lộ trình (`f587341`, `9860045`); sửa số tiền và xóa lần ghi có xác nhận | Luồng chuyển tiền từ số dư sang mục tiêu |
 
 ### AI-1: Naive Bayes trong chat (FS-03, FS-12; 02/12/2026, commit `e261443`)
 
@@ -614,7 +703,7 @@ Hàm thuần trong `src/core/menu.js`, theo đặc tả AI cập nhật. Chưa m
 - Đổi một bữa thì giữ các bữa khác; chỉ khi vượt phần còn lại mới xếp lại. `fresh: true` chọn lại từ đầu.
 - Trả `unknown_terms` khi tên cần tránh hoặc sở thích không có trong danh mục, `over_budget` kèm số thiếu, `no_dish` kèm loại bữa (không có số thiếu).
 
-**Giới hạn:** danh mục 30 món và giá là **số minh họa**, không phải giá khảo sát. Cần tránh lọc theo món và nguyên liệu có khai báo trong danh mục; **không dùng để bảo đảm an toàn dị ứng**. Một món một bữa, chưa ghép nhiều món. Chưa có dinh dưỡng, gom nguyên liệu, tồn kho. Bữa ở ngày đã qua mà chưa ghi vẫn được coi là chưa thực hiện, vì bộ tính không đọc ngày hiện tại.
+**Giới hạn:** danh mục 30 món và giá là **số minh họa**, không phải giá khảo sát. Cần tránh lọc theo món và nguyên liệu có khai báo trong danh mục; **không dùng để bảo đảm an toàn dị ứng**. Một món một bữa, chưa ghép nhiều món. Chưa có dinh dưỡng tham khảo hoặc tổng hợp nguyên liệu theo khẩu phần. Bữa ở ngày đã qua mà chưa ghi vẫn được coi là chưa thực hiện, vì bộ tính không đọc ngày hiện tại.
 
 | Ca nghiệm thu | Kết quả thật |
 |---|---|
@@ -977,7 +1066,7 @@ Xem lại tệp HAR và ảnh chụp trước khi chia sẻ, để không lộ t
 ## 3. Quy tắc nghiệp vụ đã chốt
 
 1. **Thử** chỉ đổi bản nháp trong bộ nhớ. **Hủy** quay về kế hoạch đang dùng: bản đã lưu, hoặc bản chỉ có trong phiên, hoặc hồ sơ mẫu. Nếu tab khác đã lưu bản mới thì hủy sẽ mở bản đó, trừ khi kế hoạch đang dùng chỉ ở trong phiên.
-2. **Chốt** cập nhật khoản dự kiến, **giữ nguyên số dư thực tế**. Chỉ ghi nhận thanh toán (quy tắc 19) hoặc khai báo lại trong Thiết lập mới đổi số dư.
+2. **Chốt** cập nhật khoản dự kiến, **giữ nguyên số dư thực tế**. Chỉ ghi sổ (thanh toán theo quy tắc 19; khoản thu, khoản chi phát sinh, sửa hoặc đảo giao dịch theo quy tắc 21) hoặc khai báo lại trong Thiết lập mới đổi số dư.
 3. **Thiếu dự phòng hoặc thiếu chi phí** phải cảnh báo và được xác nhận. **Từ chối thì giữ nháp.** Đổi giá sau khi cảnh báo hiện thì phải xác nhận cảnh báo mới. Đủ dự phòng thì chốt ngay.
 4. **Tải lại** bỏ nháp và mở kế hoạch đã lưu nếu có. Nếu chỉ lưu được trong phiên (`persisted: false`, `source: 'session'`), **giao diện phải báo rõ**.
 5. **"Thử khoản chi" tạo khoản mới.** Sửa khoản đã chốt thì cập nhật chính khoản đó, tránh tính hai lần. Chỉ đổi tên, giá giữ nguyên thì lưu ngay, không cảnh báo.
@@ -997,13 +1086,18 @@ Xem lại tệp HAR và ảnh chụp trước khi chia sẻ, để không lộ t
 17. **Tên khoản:** bỏ khoảng trắng hai đầu, tối đa 60 ký tự, được trùng. **Khoản mới** để trống thì dùng tên tự động (số nhỏ nhất chưa dùng) và chốt được. **Khoản đã chốt** để trống khi sửa thì báo lỗi, khóa Chốt.
 18. **Gửi tiết kiệm** chỉ để xem, không lưu. Lãi suất là giả định người dùng nhập; khoản dành vào cuối tháng nên chưa sinh lãi trong tháng đó.
 19. **Ghi nhận thanh toán** là ghi sổ số tiền người dùng đã trả, một phần hoặc trả hết; app không chuyển tiền.
-    - Chỉ cho khoản mua thêm từ thử giá, đã chốt, còn phải trả. Tiền trọ, tiền ăn chưa có luồng này.
+    - Cho khoản mua thêm đã chốt và cho tiền trọ, tiền ăn của hồ sơ, khi còn phải trả. Thanh toán tiền trọ mang danh mục Nhà ở, tiền ăn mang danh mục Ăn uống (Chặng 3).
     - Phải xác nhận trong hộp. Hủy hoặc Escape giữ nguyên dữ liệu.
     - Mỗi lần trả: một giao dịch chi liên kết mã khoản, trừ số dư và trạng thái khoản nằm trong **một lần lưu**. Phần còn phải trả tính từ tổng giao dịch; về 0 thì khoản thành `paid`.
     - Cùng một lần xác nhận chỉ ghi một giao dịch. Hai lần trả riêng được cùng số tiền. Tab khác đã lưu thì trả `conflict`, không ghi.
     - Khoản có giao dịch không sửa, không xóa được. Phần đã trả không vào phần còn phải trả. Mức mỗi ngày giữ nguyên, vì số dư và dự kiến cùng giảm.
     - Không lưu được thì chỉ giữ trong phiên và báo rõ, như các thao tác khác.
 20. **Số tiền một lần trả** là số nguyên dương, tối đa bằng phần còn phải trả và số dư trong app; không cho số dư âm.
+21. **Sổ giao dịch chỉ ghi thêm (Chặng 3).** Khoản thu cộng số dư, khoản chi phát sinh có danh mục trừ số dư. **Đảo** ghi một dòng `reversal` trỏ tới giao dịch gốc; **sửa** là đảo rồi ghi bản thay thế (`replaces`) trong cùng một lần lưu. Giao dịch gốc giữ nguyên làm dấu vết; mọi tổng (phần đã trả, Thực đơn, Thử ngân sách 7 ngày) chỉ tính giao dịch còn hiệu lực.
+    - Sửa và đảo luôn qua bước xem lại rồi xác nhận. Loại giao dịch và liên kết (khoản dự kiến, bữa) không đổi khi sửa. Số dư sau khi ghi không được âm.
+    - Thanh toán khoản dự kiến: phần đã trả sau khi sửa không vượt giá khoản; trạng thái `paid`/`confirmed` tính lại. Khoản đã từng có giao dịch vẫn không sửa, không xóa được.
+    - Giao dịch gắn với bữa: giữ danh mục Ăn uống và ngày trong kỳ thực đơn; đảo thì bữa về chưa thực hiện và phiên bản thực đơn tăng.
+    - Dòng đảo và giao dịch đã đảo không sửa, không đảo lại được. Xác nhận lặp cùng lần sửa trả `already_recorded`; lần sửa của bản kế hoạch cũ trả `plan_changed`; tab khác đã lưu trả `conflict`.
 
 Công thức (B số dư, E dự kiến, R dự phòng, D số ngày):
 
@@ -1183,17 +1277,24 @@ Các bước này chạy **trước** khi có Chặng 2. Không gặp trang tr�
 - Ảnh 07 tô màu các lộ trình và ghi "9 triệu đ". App dùng nền trung tính kèm chữ "Đúng hạn"/"Muộn 2 tháng", và ghi đủ `9.000.000 đ`.
 - Ảnh 05 có màn Thiết lập kế hoạch với hồ sơ và "Mục tiêu: Giữ tiền cho chi phí tháng". Chặng 2 chỉ làm số dư và dự phòng.
 
-### Việc sau đó, theo thứ tự
+### Thứ tự triển khai bản nộp
 
-Bảng từng việc kèm tệp, phụ thuộc và nghiệm thu: [project-plan.md](project-plan.md) (bản lịch sử, có ghi phần chưa khôi phục được).
+Bảng công việc, phụ thuộc và nghiệm thu nằm ở [project-plan.md](project-plan.md).
 
-1. **Chặng 3 · Giao dịch:** đã có ghi nhận trả đủ, trả một phần, khoản quá hạn (G7) và Lịch sử. Còn lại: sửa hoặc đảo giao dịch, ghi khoản phát sinh, xác nhận tiết kiệm, khoản mua làm lùi mốc mục tiêu. FS-04, FS-06. Xong chặng này là đủ hai luồng lõi.
-2. **Chặng 4 · Mô phỏng đầy đủ:** dòng tiền theo ngày, hoãn mua, giảm chi, thu nhập trễ, khoản lặp và bằng chứng, Minh/Lan, làm quen. FS-01, FS-02, FS-03, FS-05, FS-12.
-3. **Chặng 5 · Cá nhân:** thực đơn, thử ngân sách 7 ngày, tái tính. FS-07, FS-11, FS-12.
-4. **Chặng 6 · Nhóm trên một máy:** kho, danh sách mua, chia chi phí, vai trò. FS-08, FS-09, FS-10. Vai trò ở chặng này chưa phải bảo mật.
-5. **Chặng 7 · Nhiều máy:** tài khoản, quyền thật, đồng bộ. Lần đầu cần backend.
-6. **Chặng 8 · Mở rộng:** xuất báo cáo (FR-14), thông báo, quét hóa đơn, nguồn giá, nghiên cứu MPC, hướng kết nối MoMo.
-7. **Song song từ khi có định dạng giao dịch ở Chặng 3 · ML:** trung vị 4 tuần và FNN/MLP. Lịch sử mẫu theo đặc tả cho tối đa 8 mẫu và là dữ liệu giả, chưa đủ để kết luận.
+1. **Hoàn thiện Chặng 3–5.** Chặng 3 (ghi thu, ghi chi có danh mục, sửa hoặc đảo giao dịch, chỉnh lần ghi tiết kiệm) đã triển khai và nghiệm thu tự động trên nhánh `feature/stage3-ledger-completion`, còn chờ kiểm tay và nhóm duyệt trước khi ghép. Chặng 4 nghiệm thu Hoãn mua, hoàn tất các kịch bản và giao diện còn lại. Chặng 5 hoàn tất thực đơn cá nhân và kiểm hồi quy luồng thử ngân sách, xếp lại bữa và chat.
+2. **Tích hợp vào `main`.** Duyệt phạm vi thay đổi, ghép các nhánh đã nghiệm thu rồi chạy lại test và luồng demo trên cùng bản tích hợp. Dùng commit đã kiểm trên `main` làm nền cho Chặng 7.
+3. **Chặng 7 · Tài khoản và đồng bộ.** Làm backend, cơ sở dữ liệu, đăng nhập, mời thành viên, kiểm tra quyền ở máy chủ và đồng bộ dữ liệu các luồng hiện có trên nhiều thiết bị. Kiểm cả truy cập ngoài phạm vi quyền và ghi đồng thời.
+4. **Chặng 8 · Đóng gói bàn giao.** Chạy nghiệm thu bản demo, chốt hướng dẫn chạy và cập nhật tài liệu nộp, slide theo đúng phạm vi đã triển khai.
+
+**Dự báo ML** vẫn là thử nghiệm song song khi có dữ liệu giao dịch phù hợp. So trung vị bốn tuần với FNN/MLP trên cùng mốc kiểm thử theo thời gian. Lịch sử mẫu theo đặc tả là dữ liệu giả và chỉ cho tối đa 8 mẫu.
+
+### Phạm vi giao việc cho Claude
+
+Dùng thứ tự trên cho các prompt triển khai và nghiệm thu ở các lượt sau. Ở mỗi lượt, nêu nhánh và commit nền đã xác minh, mục cần hoàn thành, ca kiểm thử và kết quả cần bàn giao. Sau khi hợp nhất Chặng 3–5, prompt Chặng 7 lấy commit đã kiểm trên `main` làm nền; prompt Chặng 8 lấy bản Chặng 7 đã nghiệm thu. Tham chiếu mục mở rộng bên dưới khi viết nội dung bài nộp hoặc kiểm phạm vi giao diện.
+
+### Lộ trình mở rộng tương lai
+
+**Phase 2 / Future Work — Chặng 6 · Kho và mua sắm nhóm** (FS-08–FS-10) gồm tồn kho, danh sách mua, phân công và chia chi phí. Giữ ở mức ý tưởng trong tài liệu nộp và bài thuyết trình. Nếu giao diện có mục lộ trình tương lai, chỉ nhắc bằng văn bản tại đó; không triển khai logic, nút bấm, mục điều hướng hay màn hình chờ. Ngưỡng “sắp cần mua” và phạm vi quỹ nhóm để lại cho Phase 2.
 
 ### Quyết định còn mở
 
@@ -1207,11 +1308,10 @@ Bảng từng việc kèm tệp, phụ thuộc và nghiệm thu: [project-plan.m
 | ☐ | Ví dụ mua xe (thu nhập 12.000.000) nằm chung hồ sơ demo 4.000.000, lưu riêng trong `plan.goal` | Giữ chung; hai bộ số không cộng vào nhau | Trước khi demo |
 | ☐ | Khoản giá 0 đ: không có nút thanh toán vì số tiền phải dương | Đã làm; bản v3 có khoản 0 đ đã trả vẫn đọc được | Nhóm xác nhận |
 | ☐ | Nhãn Lịch sử của lần trả nốt | Đang ghi "Trả một phần" vì số tiền nhỏ hơn giá khoản | Nhóm xác nhận |
-| ☐ | Ghi nhận thanh toán cho tiền trọ, tiền ăn; hoàn tác lần ghi nhầm | Chưa có | Hạng mục sau của Chặng 3 |
+| ☐ | Ghi nhận thanh toán cho tiền trọ, tiền ăn; hoàn tác lần ghi nhầm | Đã làm ở Chặng 3: trả được tiền trọ, tiền ăn; ghi nhầm thì sửa hoặc đảo ở Lịch sử | Nhóm xác nhận |
 | ☐ | Điều chỉnh số dư trong Thiết lập khi đã có sổ giao dịch: ghi đè hay tạo bút toán điều chỉnh | Đang ghi đè, không tạo giao dịch | Khi mở rộng sổ giao dịch |
 | ☐ | G6: trả vượt dự kiến | Hiện chặn số tiền vượt phần còn phải trả, theo yêu cầu trả một phần. Giả định cũ (cho vượt, số dư giảm đủ) chưa làm | Nhóm xác nhận |
 | ☐ | G8: "tiền ăn" để dự báo gồm những gì | Ăn cơ bản và ăn ngoài | ML |
 | ☐ | Ngưỡng "giảm sai số ổn định" của FNN | MAE giảm ≥ 10%, thắng ≥ 4/5 đoạn thời gian, giữ với 5 seed; chốt trước khi xem kết quả | ML |
 | ☐ | Ngưỡng vàng của thử ngân sách 7 ngày (ảnh 06 tô vàng dù đúng nhịp) | Xanh nếu không vượt nhịp, vàng nếu vượt nhịp, đỏ nếu vượt hạn mức | Chặng 5 |
-| ☐ | Ngưỡng "sắp cần mua"; quỹ nhóm 5.000.000 và phần góp 2.000.000 có cùng phạm vi không | Coi là hai quỹ; ngưỡng chưa có | Chặng 6 |
 | ☐ | Hạn nộp chính thức | Chưa có. Nếu gấp, cắt từ Chặng 4 và giữ Chặng 1–3 | Sớm nhất có thể |

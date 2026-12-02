@@ -1,10 +1,16 @@
 /** @import { Draft, GoalDraft, PaymentRequest, Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
 import { addDays, toUtcDay } from '../core/dates.js';
-import { addContribution, goalPurchases, trackGoal, trackRoute } from '../core/goal-progress.js';
-import { addFoodExpense, addPayment, hasPayments, parsePayment, summarizePayments } from '../core/ledger.js';
 import {
-  applyMenuProposal, foodExpenses, menuWithLedger, pickStoredMenu, planMenu, recordMeal, replanMenu, summarizeMenu,
+  addContribution, goalPurchases, removeContribution as withoutContribution, trackGoal, trackRoute, updateContribution,
+} from '../core/goal-progress.js';
+import {
+  addEntry, addFoodExpense, addPayment, correctionBlock, correctionError, correctTransaction, EXPENSE_CATEGORIES,
+  hasPayments, ITEM_CATEGORIES, parsePayment, summarizePayments,
+} from '../core/ledger.js';
+import {
+  applyMenuProposal, foodExpenses, menuWithLedger, pickStoredMenu, planMenu, recordMeal, reopenMeal, replanMenu,
+  summarizeMenu,
 } from '../core/menu.js';
 import { parseVnd } from '../core/money.js';
 import { parseName } from '../core/name.js';
@@ -20,6 +26,7 @@ import { createPlanStorage } from '../storage/localStore.js';
 import { createSampleDishes } from '../data/sample-dishes.js';
 
 const DEFAULT_NAME = 'Khoản muốn mua';
+const CATEGORY_IDS = new Set(EXPENSE_CATEGORIES.map(({ id }) => id));
 
 const NOTICES = {
   corrupt: 'corrupt_data',
@@ -211,10 +218,9 @@ export function createStore({
     return item.status === 'paid' ? 'already_paid' : 'has_payments';
   }
 
-  /** Lý do chưa ghi nhận thanh toán được cho khoản; null khi được. */
+  /** Lý do chưa ghi nhận thanh toán được cho khoản; null khi được. Tiền trọ, tiền ăn của hồ sơ cũng trả được. */
   function paymentBlock(itemId) {
     if (hasDraft()) return 'draft_in_progress';
-    if (base.plannedItems.some(({ id }) => id === itemId)) return 'item_protected';
     const item = plan.plannedItems.find(({ id }) => id === itemId);
     if (item?.status === 'paid') return 'already_paid';
     if (item?.status !== 'confirmed') return 'item_unavailable';
@@ -257,6 +263,118 @@ export function createStore({
       return { status: 'outside_menu_period' };
     }
     return { status: 'valid', entry: { id: request.id, name: name.value, amount: amount.value, date, mealId: meal?.id } };
+  }
+
+  /** Đọc khoản thu hoặc khoản chi phát sinh đang nhập. Chỉ đọc. */
+  function readEntry({ type, nameText, amountText, date, category }) {
+    if (type !== 'income' && type !== 'expense') return { status: 'invalid_type' };
+    const name = parseName(nameText);
+    if (!name.ok) return { status: 'invalid_name' };
+    const amount = parseVnd(amountText);
+    if (!amount.ok) return { status: 'invalid_amount', error: amount.error };
+    if (amount.value === 0) return { status: 'invalid_amount', error: 'zero' };
+    try {
+      toUtcDay(date);
+    } catch {
+      return { status: 'invalid_date' };
+    }
+    if (type === 'expense' && !CATEGORY_IDS.has(category)) return { status: 'invalid_category' };
+    if (type === 'expense' && amount.value > plan.balance) return { status: 'invalid_amount', error: 'over_balance' };
+    return {
+      status: 'valid',
+      entry: { type, name: name.value, amount: amount.value, date, ...(type === 'expense' && { category }) },
+    };
+  }
+
+  const menuPeriod = () => (plan.menu
+    ? { startDate: plan.menu.startDate, endDate: addDays(plan.menu.startDate, plan.menu.days - 1) } : null);
+
+  /**
+   * Kế hoạch sau khi sửa hoặc đảo giao dịch, kèm số trước và sau để xem lại. Chỉ đọc.
+   * change: {kind: 'reverse'} hoặc {kind: 'edit', nameText, amountText, date, category}.
+   */
+  function buildCorrection(request, change) {
+    const block = correctionBlock(plan, request.transactionId);
+    if (block) return { status: block };
+    const original = plan.transactions.find(({ id }) => id === request.transactionId);
+    let next = null;
+    if (change?.kind === 'edit') {
+      const name = parseName(change.nameText);
+      if (!name.ok) return { status: 'invalid_name' };
+      const amount = parseVnd(change.amountText);
+      if (!amount.ok) return { status: 'invalid_amount', error: amount.error };
+      if (amount.value === 0) return { status: 'invalid_amount', error: 'zero' };
+      try {
+        toUtcDay(change.date);
+      } catch {
+        return { status: 'invalid_date' };
+      }
+      // Khoản thu không có danh mục. Thanh toán khoản mua từ bản cũ chưa có danh mục thì giữ như cũ.
+      const fixedCategory = original.type === 'income'
+        || (original.plannedItemId !== undefined && original.category === undefined);
+      next = {
+        id: request.replacementId, type: original.type, name: name.value, amount: amount.value, date: change.date,
+        plannedItemId: original.plannedItemId, mealId: original.mealId,
+        category: fixedCategory ? original.category : change.category,
+      };
+    } else if (change?.kind !== 'reverse') {
+      return { status: 'invalid_change' };
+    }
+    const error = correctionError(plan, original, next, {
+      menuPeriod: original.mealId !== undefined ? menuPeriod() : undefined,
+    });
+    if (['over_balance', 'over_remaining', 'too_large'].includes(error)) return { status: 'invalid_amount', error };
+    if (error) return { status: error };
+
+    let candidate = correctTransaction(plan, {
+      transactionId: original.id,
+      reversalId: request.reversalId,
+      date: plan.asOf,
+      replacement: next && { id: next.id, name: next.name, amount: next.amount, date: next.date, category: next.category },
+    });
+    const reopened = !next && original.mealId !== undefined;
+    if (reopened) candidate = { ...candidate, menu: reopenMeal(plan.menu, original.mealId) };
+    const itemId = original.plannedItemId;
+    const item = itemId !== undefined && {
+      name: plan.plannedItems.find(({ id }) => id === itemId).name,
+      before: summarizePayments(plan)[itemId],
+      after: summarizePayments(candidate)[itemId],
+      paidAfter: candidate.plannedItems.find(({ id }) => id === itemId).status === 'paid',
+    };
+    return {
+      status: 'valid',
+      candidate,
+      preview: {
+        kind: next ? 'edit' : 'reverse',
+        original: { ...original },
+        replacement: next && candidate.transactions.at(-1),
+        balance: { before: plan.balance, after: candidate.balance },
+        item: item || null,
+        meal: original.mealId !== undefined
+          ? { ...plan.menu.meals.find(({ id }) => id === original.mealId), reopened } : null,
+      },
+    };
+  }
+
+  /** Lý do chưa sửa hoặc xóa được lần ghi tiền đã dành; null khi được. */
+  function contributionEditBlock(contributionId) {
+    if (hasDraft()) return 'draft_in_progress';
+    if (!plan.goal) return 'no_goal';
+    return (plan.goal.contributions ?? []).some(({ id }) => id === contributionId) ? null : 'not_found';
+  }
+
+  /** Tiến độ nếu lần ghi có số tiền mới. Chỉ đọc. */
+  function readContributionEdit(request, text) {
+    const parsed = parseContribution(text);
+    if (!parsed.ok) return { status: 'invalid_amount', error: parsed.error };
+    const current = plan.goal.contributions.find(({ id }) => id === request.contributionId);
+    if (current.amount === parsed.value) return { status: 'no_change', progress: progressOf(plan) };
+    try {
+      const candidate = updateContribution(plan, { id: request.contributionId, amount: parsed.value });
+      return { status: 'valid', candidate, amount: parsed.value, progress: progressOf(candidate) };
+    } catch {
+      return { status: 'invalid_amount', error: 'too_large' };
+    }
   }
 
   loadPlan();
@@ -442,10 +560,89 @@ export function createStore({
       if (planRevision !== plan.revision) return { status: 'plan_changed' };
       const parsed = parseRequest(request, text);
       if (!parsed.ok) return { status: 'invalid_amount', error: parsed.error };
-      const candidate = addPayment(plan, itemId, parsed.value, id);
+      // Thanh toán tiền ăn mang danh mục Ăn uống nên cùng giao dịch được Thực đơn và kỳ thử 7 ngày đọc.
+      const category = baseIds.has(itemId) ? ITEM_CATEGORIES[itemId] : undefined;
+      const candidate = addPayment(plan, itemId, parsed.value, id, { category });
       const { name } = plan.plannedItems.find((item) => item.id === itemId);
       const { remaining } = summarizePayments(candidate)[itemId];
       return persist(candidate, { itemId, name, amount: parsed.value, remaining });
+    },
+
+    /** Mở một lần ghi khoản thu hoặc khoản chi phát sinh. Mã được cấp ngay nên xác nhận lặp không ghi thêm. */
+    startEntry() {
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      return {
+        status: 'ready',
+        request: { id: createId(), planRevision: plan.revision, date: plan.asOf, balance: plan.balance },
+      };
+    },
+
+    /**
+     * Ghi khoản thu (cộng số dư) hoặc khoản chi phát sinh có danh mục (trừ số dư) trong một lần lưu.
+     * fields: {type: 'income' | 'expense', nameText, amountText, date, category}.
+     */
+    recordEntry(request, fields) {
+      if (plan.transactions.some(({ id }) => id === request.id)) return { status: 'already_recorded' };
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      if (request.planRevision !== plan.revision) return { status: 'plan_changed' };
+      const result = readEntry(fields);
+      if (result.status !== 'valid') return result;
+      let candidate;
+      try {
+        candidate = addEntry(plan, { id: request.id, ...result.entry });
+      } catch {
+        return { status: 'invalid_amount', error: 'too_large' };
+      }
+      return persist(candidate, { ...result.entry });
+    },
+
+    /**
+     * Mở lần sửa hoặc đảo một giao dịch còn hiệu lực. Mã dòng đảo và mã bản sửa được cấp ngay, nên xác nhận lặp
+     * không ghi thêm. Chỉ đọc.
+     */
+    startCorrection(transactionId) {
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      const block = correctionBlock(plan, transactionId);
+      if (block) return { status: block };
+      const original = plan.transactions.find(({ id }) => id === transactionId);
+      const item = original.plannedItemId !== undefined
+        ? plan.plannedItems.find(({ id }) => id === original.plannedItemId) : null;
+      const meal = original.mealId !== undefined ? plan.menu.meals.find(({ id }) => id === original.mealId) : null;
+      return {
+        status: 'ready',
+        request: {
+          transactionId,
+          reversalId: createId(),
+          replacementId: createId(),
+          planRevision: plan.revision,
+          transaction: { ...original },
+          balance: plan.balance,
+          item: item && { id: item.id, name: item.name, amount: item.amount, ...summarizePayments(plan)[item.id] },
+          meal: meal && { id: meal.id, name: meal.name, date: meal.date, slot: meal.slot },
+          menuPeriod: original.mealId !== undefined ? menuPeriod() : null,
+        },
+      };
+    },
+
+    /** Xem lại kết quả sửa hoặc đảo trước khi xác nhận. Chỉ đọc. */
+    previewCorrection(request, change) {
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      if (request.planRevision !== plan.revision) return { status: 'plan_changed' };
+      const { candidate, ...result } = buildCorrection(request, change);
+      return structuredClone(result);
+    },
+
+    /**
+     * Đảo giao dịch, hoặc sửa bằng cách đảo rồi ghi bản thay thế. Giao dịch gốc giữ làm dấu vết; số dư, phần đã trả,
+     * trạng thái khoản và bữa liên kết đổi trong cùng một lần lưu.
+     */
+    applyCorrection(request, change) {
+      if (plan.transactions.some(({ id }) => id === request.reversalId)) return { status: 'already_recorded' };
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      if (request.planRevision !== plan.revision) return { status: 'plan_changed' };
+      const result = buildCorrection(request, change);
+      if (result.status !== 'valid') return result;
+      return persist(result.candidate, { kind: result.preview.kind, preview: structuredClone(result.preview) });
     },
 
     /** Bỏ nháp. Nếu nơi khác đã lưu bản mới hơn thì mở bản đã lưu. */
@@ -598,6 +795,60 @@ export function createStore({
         return { status: 'invalid_amount', error: 'too_large' };
       }
       return persist(candidate, { amount: parsed.value, progress: progressOf(candidate) });
+    },
+
+    /** Mở lần sửa số tiền của một lần ghi tiền đã dành. Chỉ đọc. */
+    startContributionEdit(contributionId) {
+      const block = contributionEditBlock(contributionId);
+      if (block) return { status: block };
+      const { amount, date } = plan.goal.contributions.find(({ id }) => id === contributionId);
+      return {
+        status: 'ready',
+        request: {
+          contributionId, planRevision: plan.revision, amount, date, progress: progressOf(plan), balance: plan.balance,
+        },
+      };
+    },
+
+    /** Xem trước tiến độ nếu lần ghi có số tiền đang nhập. Chỉ đọc. */
+    checkContributionEdit(request, text) {
+      const block = contributionEditBlock(request.contributionId);
+      if (block) return { status: block };
+      const { candidate, ...result } = readContributionEdit(request, text);
+      return result;
+    },
+
+    /** Lưu số tiền mới của lần ghi. Số dư và giao dịch giữ nguyên (G5). */
+    saveContributionEdit(request, text) {
+      const block = contributionEditBlock(request.contributionId);
+      if (block) return { status: block };
+      if (request.planRevision !== plan.revision) return { status: 'plan_changed' };
+      const result = readContributionEdit(request, text);
+      if (result.status !== 'valid') return { status: result.status, error: result.error };
+      return persist(result.candidate, { amount: result.amount, progress: result.progress });
+    },
+
+    /** Mở lần xóa một lần ghi tiền đã dành, kèm tiến độ trước và sau khi xóa. Chỉ đọc. */
+    startContributionRemoval(contributionId) {
+      const block = contributionEditBlock(contributionId);
+      if (block) return { status: block };
+      const { amount, date } = plan.goal.contributions.find(({ id }) => id === contributionId);
+      return {
+        status: 'ready',
+        request: {
+          contributionId, planRevision: plan.revision, amount, date,
+          progress: progressOf(plan), after: progressOf(withoutContribution(plan, contributionId)),
+        },
+      };
+    },
+
+    /** Xóa lần ghi tiền đã dành. Số dư và giao dịch giữ nguyên (G5). Xóa lặp không xóa gì thêm. */
+    removeContribution(request) {
+      const block = contributionEditBlock(request.contributionId);
+      if (block) return { status: block };
+      if (request.planRevision !== plan.revision) return { status: 'plan_changed' };
+      const candidate = withoutContribution(plan, request.contributionId);
+      return persist(candidate, { amount: request.amount, progress: progressOf(candidate) });
     },
 
     /** Kết quả nếu dùng số dư và dự phòng đang nhập. Chỉ đọc. */

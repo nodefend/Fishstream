@@ -41,7 +41,7 @@ uiTest('ngân sách 7 ngày: dùng chung sổ với Thực đơn, đối chiếu
   await logFood(app, { name: 'Chi sau kỳ', amount: '15.000', date: '2026-12-25' });
   await app.go('overview');
   await app.commit('100.000');
-  app.$('[data-pay]').click();
+  app.$('[data-pay]:not([data-pay="rent"]):not([data-pay="living"])').click();
   await app.click('pay-accept');
   await app.go('history');
   const historyIds = transactionIds(app, 'transaction');

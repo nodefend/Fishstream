@@ -42,7 +42,7 @@ export function createPayDialog({ onCheck, onAccept, onCancel }) {
       el('dt', {}, 'Số dư thực tế'), balance),
     el('div', {}, el('label', { for: 'pay-amount' }, 'Số tiền đã trả lần này (đ)'), input, error),
     el('p', { id: 'pay-note', class: 'muted' }, 'Chỉ ghi số tiền bạn đã trả thật. Số dư thực tế giảm đúng số này. '
-      + 'App không chuyển tiền và chưa hoàn tác được lần ghi này.')),
+      + 'App không chuyển tiền. Ghi nhầm thì sửa hoặc đảo giao dịch ở Lịch sử.')),
   el('div', { class: 'actions' },
     el('button', {
       type: 'button', class: 'button', 'data-action': 'pay-cancel', onclick: () => node.close(),

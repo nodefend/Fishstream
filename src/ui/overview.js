@@ -51,17 +51,20 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
     const isSample = sampleItemIds.includes(item.id);
     const amount = formatVnd(remaining);
     const note = describeDue({ isSample, overdue: item.dueDate < asOf, paid, amount: item.amount });
+    const payButton = item.status === 'confirmed' && remaining > 0 ? [el('button', {
+      type: 'button', class: 'button small', 'data-pay': item.id,
+      'aria-label': `Ghi nhận thanh toán ${item.name}, còn phải trả ${amount}`,
+      // Cú bấm nối tiếp sau khi xác nhận không được mở thêm một lần thanh toán.
+      onclick: (event) => { if (event.detail <= 1) onPay(item.id); },
+    }, 'Ghi nhận thanh toán')] : [];
     return el('li', { 'data-item': item.id },
       el('span', { class: 'item-name' }, item.name),
       el('span', { class: 'item-amount' }, amount),
       el('span', { class: 'muted item-note' }, note),
-      ...(isSample ? [] : [el('div', { class: 'item-actions' },
-        ...(item.status === 'confirmed' && remaining > 0 ? [el('button', {
-          type: 'button', class: 'button small', 'data-pay': item.id,
-          'aria-label': `Ghi nhận thanh toán ${item.name}, còn phải trả ${amount}`,
-          // Cú bấm nối tiếp sau khi xác nhận không được mở thêm một lần thanh toán.
-          onclick: (event) => { if (event.detail <= 1) onPay(item.id); },
-        }, 'Ghi nhận thanh toán')] : []),
+      // Tiền trọ, tiền ăn của hồ sơ chỉ ghi nhận thanh toán; không sửa, không xóa.
+      ...(isSample ? (payButton.length ? [el('div', { class: 'item-actions' }, ...payButton)] : [])
+        : [el('div', { class: 'item-actions' },
+        ...payButton,
         // Khoản đã có giao dịch thì không sửa, không xóa được.
         ...(paid > 0 ? [] : [el('button', {
           type: 'button', class: 'button small', 'data-edit': item.id,

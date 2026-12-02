@@ -272,10 +272,10 @@ test('lớp nháp không sửa, không bỏ khoản đã có giao dịch', () =>
   throws(() => dismissItem(plan, itemId), /để bỏ/);
 });
 
-test('không thanh toán khoản hồ sơ, khoản lạ, khoản đã xóa, khi đang có nháp, khoản giá 0 đ', () => {
+test('không thanh toán khoản lạ, khoản đã xóa, khi đang có nháp, khoản giá 0 đ', () => {
   const { store, itemId, storage } = setup();
   const first = request(store, itemId);
-  deepEqual(store.startPayment('rent'), { status: 'item_protected' });
+  equal(store.startPayment('rent').status, 'ready');
   deepEqual(store.startPayment('unknown'), { status: 'item_unavailable' });
   store.startNewTrial({ name: 'Miễn phí', priceText: '0' });
   for (const result of [

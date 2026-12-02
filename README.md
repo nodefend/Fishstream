@@ -5,11 +5,12 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi trướ
 Hiện có, chạy với dữ liệu minh họa:
 
 - **Thử khoản chi:** xem kế hoạch, thử giá, so sánh, chốt hoặc hủy. Đặt tên (để trống thì dùng tên tự động), sửa hoặc xóa khoản đã chốt. Xóa phải xác nhận, xóa xong có nút Hoàn tác.
-- **Ghi nhận thanh toán:** ghi sổ số tiền bạn đã trả cho một khoản mua đã chốt, trả hết hoặc từng phần. Số dư giảm đúng số đã trả, mỗi lần là một giao dịch ở trang Lịch sử. App không chuyển tiền.
+- **Ghi nhận thanh toán:** ghi sổ số tiền bạn đã trả cho một khoản mua đã chốt, cho tiền trọ hoặc tiền ăn, trả hết hoặc từng phần. Số dư và phần còn phải trả đổi trong cùng một lần lưu, mỗi lần là một giao dịch ở trang Lịch sử. Thanh toán tiền ăn mang danh mục Ăn uống nên cùng giao dịch đó được Thực đơn và Thử ngân sách 7 ngày đọc. App không chuyển tiền.
+- **Sổ giao dịch và Lịch sử:** ghi khoản thu (cộng số dư) hoặc khoản chi phát sinh có danh mục Ăn uống, Nhà ở, Đi lại, Học tập, Khác (trừ số dư). Sửa hoặc đảo một giao dịch đã ghi qua bước xem lại rồi xác nhận. Giao dịch gốc được giữ làm dấu vết; số dư, phần đã trả, trạng thái khoản dự kiến và tổng chi theo kỳ được tính lại trong cùng một lần lưu. Giao dịch gắn với bữa ăn phải giữ danh mục Ăn uống và ngày trong kỳ thực đơn; đảo thì bữa về chưa thực hiện.
 - **Chi ăn uống và Thực đơn:** từ Lịch sử, ghi tên, ngày và số tiền đã chi. Thực đơn lấy số đã chi trong kỳ từ sổ giao dịch, giữ nguyên bữa đã ăn và cho xem trước đề xuất xếp lại trước khi áp dụng.
 - **Khoản quá hạn:** khoản chưa trả mang nhãn “Quá hạn, chưa trả tiền”. Phần còn phải trả vẫn được tính trong tổng phải trả.
 - **Mục tiêu:** tạo mục tiêu, so sánh các lộ trình, xem trước, chốt.
-- **Tiết kiệm thực tế:** ở trang Mục tiêu, ghi nhận số tiền bạn đã để riêng cho mục tiêu (xem trước rồi xác nhận). Trang hiện tổng đã dành, số còn thiếu và tháng dự kiến đủ tiền. Tháng đã ghi nhận dùng số thực góp; các tháng khác dùng mức dành của phương án, trừ khoản mua thêm trong tháng đó. Tiền đã để riêng nằm ngoài số dư nên số dư không đổi; app không chuyển tiền. Khi thử lộ trình khác, mỗi phương án được so sánh từ số đã dành thực tế và ngày bắt đầu hiện tại. Chốt lại lộ trình hay thử khoản chi không tự thêm tiền đã dành.
+- **Tiết kiệm thực tế:** ở trang Mục tiêu, ghi nhận số tiền bạn đã để riêng cho mục tiêu (xem trước rồi xác nhận). Trang hiện tổng đã dành, số còn thiếu và tháng dự kiến đủ tiền. Tháng đã ghi nhận dùng số thực góp; các tháng khác dùng mức dành của phương án, trừ khoản mua thêm trong tháng đó. Tiền đã để riêng nằm ngoài số dư nên số dư không đổi; app không chuyển tiền. Khi thử lộ trình khác, mỗi phương án được so sánh từ số đã dành thực tế và ngày bắt đầu hiện tại. Chốt lại lộ trình hay thử khoản chi không tự thêm tiền đã dành. Sửa số tiền hoặc xóa một lần ghi phải xác nhận; tiến độ và mốc được tính lại, số dư không đổi.
 - **So sánh khi gửi tiết kiệm:** xem một lộ trình khi không tính lãi, lãi đơn và lãi kép, theo lãi suất giả định tự nhập. Chỉ để xem, không lưu.
 - **Thiết lập:** số dư khai báo và quỹ dự phòng muốn giữ.
 
@@ -48,7 +49,7 @@ Lệnh này tự mở trình duyệt Chromium tương thích ở chế độ ẩ
 
 ## Dữ liệu
 
-Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Ứng dụng đọc bản lưu phiên bản 1–6. Bản lưu có chi ăn uống hoặc thực đơn dùng phiên bản 5; bản lưu có tiền đã dành được ghi nhận cho mục tiêu dùng phiên bản 6. Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
+Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không mã hóa. Ứng dụng đọc bản lưu phiên bản 1–7. Bản lưu có chi ăn uống hoặc thực đơn dùng phiên bản 5; bản lưu có tiền đã dành được ghi nhận cho mục tiêu dùng phiên bản 6; bản lưu có khoản thu, giao dịch đã sửa hoặc đảo, danh mục ngoài Ăn uống hoặc thanh toán tiền trọ, tiền ăn dùng phiên bản 7. Muốn về hồ sơ mẫu, xóa dữ liệu trang của `127.0.0.1` trong trình duyệt.
 
 ## Thư mục
 
