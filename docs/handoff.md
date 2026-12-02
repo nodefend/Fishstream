@@ -4,6 +4,9 @@
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
+**Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
+Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
+
 ## 02/12/2026 · AI-2 — Nghiệm thu chat xếp lại bữa theo kỳ thử 7 ngày
 
 Nhánh `feature/ai-meal-replan`, commit đã kiểm
@@ -466,7 +469,7 @@ và giá viết hoàn toàn bằng chữ chưa được đọc. Xem mục AI-1 l
 | Đặt tên, sửa, xóa khoản muốn mua | `src/core/name.js`, `src/simulation/draft.js`, `src/app/store.js`, `src/ui/simulator.js`, `overview.js`, `item-confirm.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
 | Ghi nhận thanh toán (trả đủ, trả một phần), Lịch sử | `src/core/ledger.js`, `src/app/store.js`, `src/ui/pay-dialog.js`, `history.js` | Đã triển khai; test tự động và thao tác trình duyệt tự động. **Chưa có người kiểm tra tay** |
 | G7: khoản quá hạn nằm trong tổng còn phải trả | `src/core/budget.js`, `src/ui/overview.js` | Đã triển khai; có test tự động. **Chưa có người kiểm tra tay** |
-| Sửa/đảo giao dịch, ghi khoản phát sinh, thu nhập, góp tiết kiệm, kho, nhóm, trợ lý AI, ML | – | **Chưa làm** |
+| Sửa/đảo giao dịch, ghi khoản phát sinh, thu nhập, góp tiết kiệm, trợ lý AI, ML | – | **Chưa làm** |
 | FS-07 thực đơn: bộ lập, đổi món, xếp lại (lõi) | `src/core/menu.js`, `src/data/sample-dishes.js` | Đã triển khai hàm thuần, có test tự động. **Chưa có giao diện, chưa lưu, chưa nối giao dịch** |
 
 ### Tiến độ Chặng 3
@@ -614,7 +617,7 @@ Hàm thuần trong `src/core/menu.js`, theo đặc tả AI cập nhật. Chưa m
 - Đổi một bữa thì giữ các bữa khác; chỉ khi vượt phần còn lại mới xếp lại. `fresh: true` chọn lại từ đầu.
 - Trả `unknown_terms` khi tên cần tránh hoặc sở thích không có trong danh mục, `over_budget` kèm số thiếu, `no_dish` kèm loại bữa (không có số thiếu).
 
-**Giới hạn:** danh mục 30 món và giá là **số minh họa**, không phải giá khảo sát. Cần tránh lọc theo món và nguyên liệu có khai báo trong danh mục; **không dùng để bảo đảm an toàn dị ứng**. Một món một bữa, chưa ghép nhiều món. Chưa có dinh dưỡng, gom nguyên liệu, tồn kho. Bữa ở ngày đã qua mà chưa ghi vẫn được coi là chưa thực hiện, vì bộ tính không đọc ngày hiện tại.
+**Giới hạn:** danh mục 30 món và giá là **số minh họa**, không phải giá khảo sát. Cần tránh lọc theo món và nguyên liệu có khai báo trong danh mục; **không dùng để bảo đảm an toàn dị ứng**. Một món một bữa, chưa ghép nhiều món. Chưa có dinh dưỡng tham khảo hoặc tổng hợp nguyên liệu theo khẩu phần. Bữa ở ngày đã qua mà chưa ghi vẫn được coi là chưa thực hiện, vì bộ tính không đọc ngày hiện tại.
 
 | Ca nghiệm thu | Kết quả thật |
 |---|---|
@@ -1183,17 +1186,24 @@ Các bước này chạy **trước** khi có Chặng 2. Không gặp trang tr�
 - Ảnh 07 tô màu các lộ trình và ghi "9 triệu đ". App dùng nền trung tính kèm chữ "Đúng hạn"/"Muộn 2 tháng", và ghi đủ `9.000.000 đ`.
 - Ảnh 05 có màn Thiết lập kế hoạch với hồ sơ và "Mục tiêu: Giữ tiền cho chi phí tháng". Chặng 2 chỉ làm số dư và dự phòng.
 
-### Việc sau đó, theo thứ tự
+### Thứ tự triển khai bản nộp
 
-Bảng từng việc kèm tệp, phụ thuộc và nghiệm thu: [project-plan.md](project-plan.md) (bản lịch sử, có ghi phần chưa khôi phục được).
+Bảng công việc, phụ thuộc và nghiệm thu nằm ở [project-plan.md](project-plan.md).
 
-1. **Chặng 3 · Giao dịch:** đã có ghi nhận trả đủ, trả một phần, khoản quá hạn (G7) và Lịch sử. Còn lại: sửa hoặc đảo giao dịch, ghi khoản phát sinh, xác nhận tiết kiệm, khoản mua làm lùi mốc mục tiêu. FS-04, FS-06. Xong chặng này là đủ hai luồng lõi.
-2. **Chặng 4 · Mô phỏng đầy đủ:** dòng tiền theo ngày, hoãn mua, giảm chi, thu nhập trễ, khoản lặp và bằng chứng, Minh/Lan, làm quen. FS-01, FS-02, FS-03, FS-05, FS-12.
-3. **Chặng 5 · Cá nhân:** thực đơn, thử ngân sách 7 ngày, tái tính. FS-07, FS-11, FS-12.
-4. **Chặng 6 · Nhóm trên một máy:** kho, danh sách mua, chia chi phí, vai trò. FS-08, FS-09, FS-10. Vai trò ở chặng này chưa phải bảo mật.
-5. **Chặng 7 · Nhiều máy:** tài khoản, quyền thật, đồng bộ. Lần đầu cần backend.
-6. **Chặng 8 · Mở rộng:** xuất báo cáo (FR-14), thông báo, quét hóa đơn, nguồn giá, nghiên cứu MPC, hướng kết nối MoMo.
-7. **Song song từ khi có định dạng giao dịch ở Chặng 3 · ML:** trung vị 4 tuần và FNN/MLP. Lịch sử mẫu theo đặc tả cho tối đa 8 mẫu và là dữ liệu giả, chưa đủ để kết luận.
+1. **Hoàn thiện Chặng 3–5.** Chặng 3 ưu tiên ghi thu, ghi chi có danh mục, sửa hoặc đảo giao dịch và chỉnh lần ghi tiết kiệm. Chặng 4 nghiệm thu Hoãn mua, hoàn tất các kịch bản và giao diện còn lại. Chặng 5 hoàn tất thực đơn cá nhân và kiểm hồi quy luồng thử ngân sách, xếp lại bữa và chat.
+2. **Tích hợp vào `main`.** Duyệt phạm vi thay đổi, ghép các nhánh đã nghiệm thu rồi chạy lại test và luồng demo trên cùng bản tích hợp. Dùng commit đã kiểm trên `main` làm nền cho Chặng 7.
+3. **Chặng 7 · Tài khoản và đồng bộ.** Làm backend, cơ sở dữ liệu, đăng nhập, mời thành viên, kiểm tra quyền ở máy chủ và đồng bộ dữ liệu các luồng hiện có trên nhiều thiết bị. Kiểm cả truy cập ngoài phạm vi quyền và ghi đồng thời.
+4. **Chặng 8 · Đóng gói bàn giao.** Chạy nghiệm thu bản demo, chốt hướng dẫn chạy và cập nhật tài liệu nộp, slide theo đúng phạm vi đã triển khai.
+
+**Dự báo ML** vẫn là thử nghiệm song song khi có dữ liệu giao dịch phù hợp. So trung vị bốn tuần với FNN/MLP trên cùng mốc kiểm thử theo thời gian. Lịch sử mẫu theo đặc tả là dữ liệu giả và chỉ cho tối đa 8 mẫu.
+
+### Phạm vi giao việc cho Claude
+
+Dùng thứ tự trên cho các prompt triển khai và nghiệm thu ở các lượt sau. Ở mỗi lượt, nêu nhánh và commit nền đã xác minh, mục cần hoàn thành, ca kiểm thử và kết quả cần bàn giao. Sau khi hợp nhất Chặng 3–5, prompt Chặng 7 lấy commit đã kiểm trên `main` làm nền; prompt Chặng 8 lấy bản Chặng 7 đã nghiệm thu. Tham chiếu mục mở rộng bên dưới khi viết nội dung bài nộp hoặc kiểm phạm vi giao diện.
+
+### Lộ trình mở rộng tương lai
+
+**Phase 2 / Future Work — Chặng 6 · Kho và mua sắm nhóm** (FS-08–FS-10) gồm tồn kho, danh sách mua, phân công và chia chi phí. Giữ ở mức ý tưởng trong tài liệu nộp và bài thuyết trình. Nếu giao diện có mục lộ trình tương lai, chỉ nhắc bằng văn bản tại đó; không triển khai logic, nút bấm, mục điều hướng hay màn hình chờ. Ngưỡng “sắp cần mua” và phạm vi quỹ nhóm để lại cho Phase 2.
 
 ### Quyết định còn mở
 
@@ -1213,5 +1223,4 @@ Bảng từng việc kèm tệp, phụ thuộc và nghiệm thu: [project-plan.m
 | ☐ | G8: "tiền ăn" để dự báo gồm những gì | Ăn cơ bản và ăn ngoài | ML |
 | ☐ | Ngưỡng "giảm sai số ổn định" của FNN | MAE giảm ≥ 10%, thắng ≥ 4/5 đoạn thời gian, giữ với 5 seed; chốt trước khi xem kết quả | ML |
 | ☐ | Ngưỡng vàng của thử ngân sách 7 ngày (ảnh 06 tô vàng dù đúng nhịp) | Xanh nếu không vượt nhịp, vàng nếu vượt nhịp, đỏ nếu vượt hạn mức | Chặng 5 |
-| ☐ | Ngưỡng "sắp cần mua"; quỹ nhóm 5.000.000 và phần góp 2.000.000 có cùng phạm vi không | Coi là hai quỹ; ngưỡng chưa có | Chặng 6 |
 | ☐ | Hạn nộp chính thức | Chưa có. Nếu gấp, cắt từ Chặng 4 và giữ Chặng 1–3 | Sớm nhất có thể |
