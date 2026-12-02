@@ -3,10 +3,10 @@ import { describeBudget, formatPerDay } from '../explain/templates.js';
 import { el } from './dom.js';
 
 const GREETING = 'Chào bạn! Tôi là trợ lý Fishstream. Tôi giải thích từ số liệu kế hoạch hiện tại. '
-  + 'Bạn có thể hỏi mức chi mỗi ngày, thử một khoản mua hoặc xem lộ trình mục tiêu.';
+  + 'Bạn có thể hỏi mức chi mỗi ngày, thử một khoản mua, xem lộ trình mục tiêu hoặc xếp lại bữa theo ngân sách 7 ngày.';
 
 /** Hội thoại chỉ giữ trong bộ nhớ của lần mount app này. */
-export function createChatbox({ onAction }) {
+export function createChatbox({ onAction, getTrial7 }) {
   let state = null;
   let chipSignature = '';
 
@@ -96,7 +96,7 @@ export function createChatbox({ onAction }) {
   function submit(text) {
     const question = text.trim().slice(0, 240);
     if (!question || !state) return;
-    const answer = answerUserQuery(question, state);
+    const answer = answerUserQuery(question, state, { trial7: getTrial7() });
     const response = bubble('assistant', answer.text);
     if (answer.metrics) {
       const description = describeBudget(answer.metrics);

@@ -71,6 +71,10 @@ const LATER_PERIOD = new RegExp(String.raw`(?:^|\s)(?:sang|qua|den|toi|vao|cho|d
 const GOAL_TOPIC = /muc tieu|lo trinh/;
 // Đề bài, bài tập: số tiền và chữ "mua" trong đó không phải khoản của người dùng.
 const HOMEWORK = /(?:^|[^a-z])(?:de bai|bai toan|bai tap|giai bai|giai (?:giup|gium|ho)|bai van|doan van|cau van|de thi|de kiem tra)(?![a-z])/;
+const MEAL_REPLAN = /\b(?:xep lai|sap xep lai|doi|thay|dieu chinh) (?:(?:cac|nhung) )?(?:mon|bua|thuc don)\b/;
+const TRIAL7_SCOPE = /\b(?:ngan sach|han muc|ky thu)(?: (?:an uong|ngan sach|thu))? (?:7|bay) ngay\b/;
+const SPECIFIC_MEAL = /\bbua (?:sang|trua|toi)\b/;
+const NEGATED_MEAL_REPLAN = /\b(?:dung|khong(?: (?:can|muon|nen))?) (?:xep lai|sap xep lai|doi|thay|dieu chinh)\b/;
 
 function features(text) {
   const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
@@ -106,8 +110,7 @@ function classify(text) {
 }
 
 /** Lý do chặn theo mục đích của cả câu, xét trước bộ phân loại và trước mọi từ khóa; null nếu không chặn. */
-function blockReason(text) {
-  const folded = fold(text);
+function blockReason(text, folded) {
   if (HOMEWORK.test(folded)) return 'citation';
   if ((DEFER_VERB.test(text) || LATER_PERIOD.test(folded)) && !GOAL_TOPIC.test(folded)) return 'defer';
   if (OUT_OF_SCOPE.test(text)) return 'action';
@@ -116,15 +119,23 @@ function blockReason(text) {
 }
 
 /**
- * Ý định của câu: 'simulate' (thử một khoản chi), 'explain' (hỏi ngân sách) hoặc 'other'.
+ * 'meal_replan' nhận diện đổi món hoặc xếp lại bữa. scope là 'trial7' khi câu chỉ rõ kỳ thử 7 ngày.
  * blocked: bên gọi không được mở thao tác từ câu này; reason cho biết vì sao: 'citation' (đề bài, bài tập),
  * 'defer' (dời khoản mua sang kỳ sau), 'action' (nhờ làm thay), 'negated' (câu phủ định).
- * @returns {{intent: 'simulate' | 'explain' | 'other', blocked: boolean, reason?: string}}
+ * @returns {{intent: 'simulate' | 'explain' | 'meal_replan' | 'other', blocked: boolean, reason?: string, scope?: 'trial7' | null}}
  */
 export function detectIntent(input) {
   const text = typeof input === 'string' ? input.trim().normalize('NFC') : '';
   if (!text) return { intent: 'other', blocked: false };
-  const reason = blockReason(text);
-  if (reason) return { intent: 'other', blocked: true, reason };
+  const folded = fold(text);
+  const query = folded.replace(/\s+/g, ' ');
+  const isMealReplan = MEAL_REPLAN.test(query);
+  const reason = blockReason(text, folded);
+  if (reason) return { intent: isMealReplan ? 'meal_replan' : 'other', blocked: true, reason };
+  if (isMealReplan) {
+    if (NEGATED_MEAL_REPLAN.test(query)) return { intent: 'meal_replan', blocked: true, reason: 'negated' };
+    const scope = TRIAL7_SCOPE.test(query) && !SPECIFIC_MEAL.test(query) ? 'trial7' : null;
+    return { intent: 'meal_replan', blocked: false, scope };
+  }
   return { intent: classify(text.replace(MONEY_WITH_UNIT, ' ')), blocked: false };
 }

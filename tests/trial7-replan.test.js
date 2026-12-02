@@ -1,3 +1,4 @@
+import { detectIntent } from '../src/assistant/intent.js';
 import { addDays } from '../src/core/dates.js';
 import { FOOD_CATEGORY } from '../src/core/ledger.js';
 import { applyMenuProposal, menuWithLedger, summarizeMenu } from '../src/core/menu.js';
@@ -141,12 +142,16 @@ function fixture(menu = menuFixture(), entries = transactions) {
   return { storage };
 }
 
-async function openPreview(app, limit = '630.000') {
+async function submitTrial7(app, limit = '630.000') {
   await app.go('menu');
   app.$('[data-tool="trial7"]').click();
   await app.fill('trial7-limit', limit);
   await app.fill('trial7-start', trial.startDate);
   await app.click('trial7-try');
+}
+
+async function openPreview(app, limit) {
+  await submitTrial7(app, limit);
   await app.click('trial7-replan');
   equal(app.dialog('menu-preview').open, true);
 }
@@ -227,3 +232,125 @@ uiTest('đổi món 7 ngày: chưa có số người hoặc phạm vi bữa thì
   equal(app.$('[data-action="menu-apply"]').hidden, true);
   await app.click('menu-cancel');
 });
+const mealRequest = 'Xếp lại các bữa còn lại cho vừa ngân sách 7 ngày';
+
+test('AI-2: nhận diện xếp lại bữa theo kỳ thử 7 ngày mà giữ nguyên bộ phân loại thử khoản chi', () => {
+  for (const question of [mealRequest, 'Dieu chinh thuc don theo ky thu 7 ngay',
+    'Sắp xếp lại bữa ăn theo hạn mức bảy ngày']) {
+    deepEqual(detectIntent(question), { intent: 'meal_replan', blocked: false, scope: 'trial7' });
+  }
+  for (const question of ['Đổi món giúp mình', 'Đổi món cho bữa tối theo ngân sách 7 ngày']) {
+    deepEqual(detectIntent(question), { intent: 'meal_replan', blocked: false, scope: null });
+  }
+  equal(detectIntent('Dung xep lai cac bua cho vua ngan sach 7 ngay').blocked, true);
+  equal(detectIntent('Mô phỏng khoản mua máy tính').intent, 'simulate');
+});
+
+async function askChat(app, question) {
+  if (app.$('[data-part="chat-panel"]').hidden) await app.click('chat-toggle');
+  await app.fill('chat-question', question);
+  await app.click('chat-send');
+  return app.$('[data-part="chat-messages"]').lastElementChild;
+}
+
+const chatAction = (reply) => reply.querySelector('[data-action="chat-action"]');
+
+uiTest('AI-2: thiếu Thực đơn hoặc kỳ thử thì hướng dẫn bổ sung đúng dữ liệu', async (app) => {
+  const missingBoth = await askChat(app, mealRequest);
+  has(missingBoth.textContent, 'cần lập Thực đơn');
+  has(missingBoth.textContent, 'hạn mức và ngày bắt đầu');
+  equal(chatAction(missingBoth).textContent, 'Mở Thực đơn');
+  equal(app.dialog('menu-preview').open, false);
+  await submitTrial7(app);
+  const missingMenu = await askChat(app, mealRequest);
+  has(missingMenu.textContent, 'cần lập Thực đơn');
+  equal(chatAction(missingMenu).textContent, 'Mở Thực đơn');
+  equal(app.dialog('menu-preview').open, false);
+  equal(app.storage.writes, 0);
+});
+
+uiTest('AI-2: có Thực đơn nhưng chưa Thử thì mở biểu mẫu và yêu cầu hạn mức, ngày bắt đầu', async (app) => {
+  const writes = app.storage.writes;
+  const reply = await askChat(app, mealRequest);
+  has(reply.textContent, 'Hãy nhập hạn mức và ngày bắt đầu');
+  equal(chatAction(reply).textContent, 'Mở Thử ngân sách 7 ngày');
+  chatAction(reply).click();
+  equal(app.$('[data-tool="trial7"]').getAttribute('aria-current'), 'page');
+  equal(app.$('#trial7-limit').value, '');
+  equal(app.dialog('menu-preview').open, false);
+  equal(app.storage.writes, writes);
+}, () => fixture());
+
+uiTest('AI-2: câu mơ hồ hỏi lại và câu phủ định hoặc trích dẫn không có nút đề xuất', async (app) => {
+  await submitTrial7(app);
+  const ambiguous = await askChat(app, 'Đổi món giúp mình');
+  has(ambiguous.textContent, 'Bạn muốn đổi một bữa cụ thể hay xếp lại các bữa còn lại');
+  equal(chatAction(ambiguous), null);
+  for (const question of [`Đừng ${mealRequest.toLowerCase()}`, `Dòng ghi chú “${mealRequest}”`]) {
+    equal(chatAction(await askChat(app, question)), null, question);
+  }
+  equal(app.dialog('menu-preview').open, false);
+}, () => fixture());
+
+uiTest('AI-2: chat mở hộp FS-12, Hủy giữ nguyên và Áp dụng chỉ lưu Thực đơn', async (app) => {
+  const before = app.state().plan;
+  const saved = [...app.storage.data];
+  const writes = app.storage.writes;
+  await submitTrial7(app);
+  const reply = await askChat(app, mealRequest);
+  has(reply.textContent, '630.000 đ');
+  has(reply.textContent, '18/12/2026');
+  equal(chatAction(reply).textContent, 'Xem đề xuất điều chỉnh bữa còn lại');
+  equal(app.dialog('menu-preview').open, false);
+  equal(app.storage.writes, writes);
+  chatAction(reply).click();
+  equal(app.$('[data-part="chat-panel"]').hidden, true);
+  equal(app.dialog('menu-preview').open, true);
+  has(app.$('[data-part="menu-preview-summary"]').textContent, 'Trần áp dụng: 160.000 đ');
+  await app.click('menu-cancel');
+  deepEqual([...app.storage.data], saved);
+  deepEqual(app.state().plan, before);
+
+  chatAction(await askChat(app, mealRequest)).click();
+  await app.click('menu-apply');
+  const { plan } = app.state();
+  equal(app.storage.writes, writes + 1);
+  deepEqual(plan, { ...before, menu: plan.menu, revision: before.revision + 1 });
+  const outside = ({ date }) => date < '2026-12-23' || date > '2026-12-24';
+  deepEqual(plan.menu.meals.filter(outside), before.menu.meals.filter(outside));
+  equal(plan.menu.meals.filter((meal) => !outside(meal)).reduce((total, meal) => total + meal.cost, 0), 159_000);
+  app.reopen();
+  deepEqual(app.state().plan, plan);
+}, () => fixture());
+
+uiTest('AI-2: nút chat cũ không đổi kỳ thử khác, kỳ vượt hạn mức vẫn theo FS-12', async (app) => {
+  await submitTrial7(app);
+  const oldAction = chatAction(await askChat(app, mealRequest));
+  await app.click('chat-close');
+  await app.fill('trial7-limit', '400.000');
+  await app.click('trial7-try');
+  await app.click('chat-toggle');
+  oldAction.click();
+  equal(app.dialog('menu-preview').open, false);
+  has(app.$('[data-part="trial7-replan-error"]').textContent, 'đã thay đổi hoặc đã đóng');
+  chatAction(await askChat(app, mealRequest)).click();
+  equal(app.dialog('menu-preview').open, true);
+  has(app.$('[data-part="menu-preview-summary"]').textContent, 'Đã vượt hạn mức 7 ngày 50.000 đ');
+  equal(app.$('[data-action="menu-apply"]').hidden, true);
+  await app.click('menu-cancel');
+}, () => fixture());
+
+uiTest('AI-2: dữ liệu mới từ tab khác làm đề xuất đã mở qua chat hết hiệu lực', async (app) => {
+  await submitTrial7(app);
+  chatAction(await askChat(app, mealRequest)).click();
+
+  const peer = app.newStore();
+  const { request } = peer.startFoodExpense();
+  equal(peer.recordFoodExpense(request, { nameText: 'Chi từ tab khác', amountText: '1.000', date: asOf }).status, 'committed');
+  const saved = [...app.storage.data];
+  const writes = app.storage.writes;
+  await app.click('menu-apply');
+  equal(app.storage.writes, writes);
+  deepEqual([...app.storage.data], saved);
+  has(app.$('[data-part="trial7-replan-error"]').textContent, 'Tải bản mới rồi tính lại đề xuất');
+}, () => fixture());

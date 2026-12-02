@@ -422,8 +422,9 @@ export function mountApp(root, { store, sampleItemIds }) {
     onClose() {},
   });
 
-  // Trợ lý chỉ mở bảng thử hoặc trang; chốt, thanh toán vẫn qua các hộp xác nhận hiện có.
+  // Trợ lý mở trang hoặc xem trước; ghi dữ liệu vẫn qua các bước xác nhận hiện có.
   const chatbox = createChatbox({
+    getTrial7: () => trial7Page.getSubmission(),
     onAction(action) {
       chatbox.close();
       if (action.type === 'OPEN_TRIAL') {
@@ -445,6 +446,10 @@ export function mountApp(root, { store, sampleItemIds }) {
         openPage(action.page);
       } else if (action.type === 'START_GOAL') {
         startGoal();
+      } else if (action.type === 'OPEN_TRIAL7_REPLAN') {
+        if (trial7Page.previewSubmitted(action.trial7)) return;
+        openPage('trial7');
+        trial7Page.showReplanError('Kỳ thử trong câu trả lời đã thay đổi hoặc đã đóng. Hãy chạy lại kỳ thử rồi hỏi lại.');
       }
     },
   });

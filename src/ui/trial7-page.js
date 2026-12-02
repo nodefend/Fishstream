@@ -66,7 +66,7 @@ export function createTrial7Page({ getPlan, onPreview, onInvalidate }) {
     empty, items);
   const preview = el('button', {
     type: 'button', class: 'button', 'data-action': 'trial7-replan',
-    onclick() { if (submitted) onPreview(submitted); },
+    onclick: () => previewSubmitted(),
   }, 'Xem đề xuất điều chỉnh bữa còn lại');
   const results = el('div', { class: 'stack', hidden: true, 'data-part': 'trial7-results' },
     card, progress, el('div', { class: 'card-actions' }, preview), details);
@@ -78,6 +78,13 @@ export function createTrial7Page({ getPlan, onPreview, onInvalidate }) {
     submitted = null;
     replanError.hidden = true;
     results.hidden = true;
+  }
+
+  function previewSubmitted(expected = submitted) {
+    if (!submitted || submitted !== expected) return false;
+    replanError.hidden = true;
+    onPreview(submitted);
+    return true;
   }
 
   for (const entry of [limit, start]) {
@@ -138,12 +145,14 @@ export function createTrial7Page({ getPlan, onPreview, onInvalidate }) {
     }
 
     const { asOf, transactions } = getPlan();
-    submitted = { limit: amount.value, startDate: start.input.value };
+    submitted = Object.freeze({ limit: amount.value, startDate: start.input.value });
     render(calculateTrial7({ ...submitted, asOf, transactions }), asOf);
   }
 
   return {
     node,
+    getSubmission: () => submitted,
+    previewSubmitted,
     focus() { heading.focus(); },
     showReplanError(message) {
       setText(replanError, message);

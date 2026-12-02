@@ -6,7 +6,7 @@ import { evaluateDraft, startNewItem } from '../simulation/draft.js';
 import {
   describeMilestone, describeOption, describeProgressMilestone, describeReach, optionTitle,
 } from './goal-templates.js';
-import { describeBudget, formatPerDay } from './templates.js';
+import { describeBudget, formatDate, formatPerDay } from './templates.js';
 
 const normalize = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replaceAll('đ', 'd');
@@ -273,10 +273,11 @@ function quotedParts(text) {
   return [...text.matchAll(QUOTED)].map((match) => ({ inner: match.slice(1).find((part) => part !== undefined) }));
 }
 
-/** Đoạn trong ngoặc có giá hoặc động từ mua bán là lời trích ("‘mua 3 quyển vở hết 45k’"), không phải tên món. */
+/** Đoạn trong ngoặc có giá hoặc yêu cầu thao tác được xem là lời trích. */
 function isCitation(quoted) {
   const { folded, lower } = foldWithPositions(quoted);
-  return findPriceTokens(folded).length > 0 || SALE_VERB.test(lower);
+  return findPriceTokens(folded).length > 0 || SALE_VERB.test(lower)
+    || detectIntent(quoted).intent === 'meal_replan';
 }
 
 /** Câu sau khi bỏ các lời trích; cited là số đoạn đã bỏ. Tên món trong ngoặc được giữ. */
@@ -336,13 +337,34 @@ function budgetAnswer(budget) {
   };
 }
 
+function mealReplanAnswer(scope, menu, trial7) {
+  if (scope !== 'trial7') return {
+    text: 'Bạn muốn đổi một bữa cụ thể hay xếp lại các bữa còn lại theo kỳ thử 7 ngày? '
+      + 'Nếu muốn dùng kỳ thử, hãy nói “Xếp lại các bữa còn lại cho vừa ngân sách 7 ngày”.',
+  };
+  if (!menu) return {
+    text: 'Bạn cần lập Thực đơn để có các bữa có thể điều chỉnh. Sau đó mở Thử ngân sách 7 ngày, '
+      + 'nhập hạn mức và ngày bắt đầu, bấm Thử rồi hỏi lại.',
+    action: { type: 'NAVIGATE', page: 'menu', label: 'Mở Thực đơn' },
+  };
+  if (!trial7) return {
+    text: 'Cần có kỳ thử 7 ngày đang mở. Hãy nhập hạn mức và ngày bắt đầu, bấm Thử, rồi hỏi lại ngay tại màn đó.',
+    action: { type: 'NAVIGATE', page: 'trial7', label: 'Mở Thử ngân sách 7 ngày' },
+  };
+  return {
+    text: `Dùng kỳ thử đang mở với hạn mức ${formatVnd(trial7.limit)}, bắt đầu ngày ${formatDate(trial7.startDate)}. `
+      + 'Bấm để xem đề xuất cho các bữa còn lại. Thực đơn chỉ được cập nhật khi bạn bấm Áp dụng.',
+    action: { type: 'OPEN_TRIAL7_REPLAN', label: 'Xem đề xuất điều chỉnh bữa còn lại', trial7 },
+  };
+}
+
 /**
  * Chỉ đọc snapshot từ store; không lưu, không phụ thuộc DOM hay gọi API.
  * Trả {intent, text, suggestions, metrics?, action?, actions?, error?}. actions có khi phải hỏi lại người dùng
  * chọn một trong nhiều mức giá.
  * metrics giữ số nguyên từ bộ tính; mọi số tiền trong text dùng formatVnd.
  */
-export function answerUserQuery(question, state) {
+export function answerUserQuery(question, state, { trial7 = null } = {}) {
   const reply = (intent, result) => ({ intent, ...result, suggestions: suggestions(state) });
   // Xét mục đích của cả câu trước mọi từ khóa: lời trích trong ngoặc ("đề bài có câu ‘mua 3 quyển vở hết 45k’")
   // không phải khoản của người dùng, nên tên, giá và từ khóa chỉ đọc từ phần còn lại.
@@ -356,6 +378,12 @@ export function answerUserQuery(question, state) {
         + `Nếu muốn thử một khoản, gõ tên và giá không kèm ngoặc, ví dụ "Thử mua tai nghe ${formatVnd(800_000)}".`,
       classifier: model.intent,
     });
+  }
+  if (model.intent === 'meal_replan') {
+    if (model.blocked) return reply('help', {
+      text: 'Khi muốn xếp lại bữa, bạn có thể yêu cầu xem đề xuất theo kỳ thử 7 ngày.',
+    });
+    return reply('meal_replan', mealReplanAnswer(model.scope, state.plan.menu, trial7));
   }
   if (model.reason === 'defer') return reply('help', {
     text: 'Chat chưa hỗ trợ dời khoản mua sang kỳ sau. Tôi không mô phỏng mua ngay và kế hoạch không đổi. '
