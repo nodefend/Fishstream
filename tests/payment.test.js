@@ -281,7 +281,7 @@ test('tab khác đổi giá trước: không trừ theo giá cũ', () => {
 
 test('dữ liệu của bản mới hơn không bị ghi đè khi thanh toán', () => {
   const { storage, open } = setup();
-  const raw = JSON.stringify({ schemaVersion: 8 });
+  const raw = JSON.stringify({ schemaVersion: 9 });
   storage.data.set(KEY, raw);
   const store = open();
   equal(payAll(store, add(store, '400.000')).persisted, false);

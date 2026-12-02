@@ -14,6 +14,7 @@ import {
 } from '../core/menu.js';
 import { parseVnd } from '../core/money.js';
 import { parseName } from '../core/name.js';
+import { addRecurringExpenses, detectRecurringExpenses, matchRecurringExpenses, recurringPlanItem } from '../core/recurring.js';
 import { proposeTrial7Replan } from '../core/replan.js';
 import { compareSavings, parseRate } from '../core/savings.js';
 import {
@@ -27,6 +28,7 @@ import { createSampleDishes } from '../data/sample-dishes.js';
 
 const DEFAULT_NAME = 'Khoản muốn mua';
 const CATEGORY_IDS = new Set(EXPENSE_CATEGORIES.map(({ id }) => id));
+const RECURRING_RESPONSES = new Map([['confirm', 'confirmed'], ['dismiss', 'dismissed'], ['restore', 'pending']]);
 
 const NOTICES = {
   corrupt: 'corrupt_data',
@@ -38,10 +40,10 @@ const NOTICES = {
  * Trạng thái của luồng thử giá, lộ trình và thiết lập. Mọi thao tác trả {status} và không ném lỗi
  * với các tình huống người dùng có thể gặp.
  *
- * @param {{basePlan: Plan, goalTemplate?: Object, getStorage?: () => Storage, createId?: () => string}} options
+ * @param {{basePlan: Plan, goalTemplate?: Object, recurringHistory?: Object[], getStorage?: () => Storage, createId?: () => string}} options
  */
 export function createStore({
-  basePlan, goalTemplate = null, getStorage, createId = () => crypto.randomUUID(),
+  basePlan, goalTemplate = null, recurringHistory = [], getStorage, createId = () => crypto.randomUUID(),
 }) {
   const base = structuredClone(basePlan);
   const planStorage = createPlanStorage({
@@ -49,8 +51,10 @@ export function createStore({
   });
   const listeners = new Set();
   const dishes = createSampleDishes();
+  const declaredKeys = new Map(base.plannedItems.filter(({ merchantKey }) => merchantKey).map(({ id, merchantKey }) => [id, merchantKey]));
 
   let plan;
+  let recurringSuggestions;
   /** 'sample' | 'saved' | 'session' */
   let source;
   let notice;
@@ -72,6 +76,13 @@ export function createStore({
   function loadPlan() {
     const loaded = planStorage.load();
     plan = loaded.plan ?? structuredClone(base);
+    recurringSuggestions = detectRecurringExpenses(recurringHistory, plan);
+    if (recurringSuggestions.length) {
+      // Bản lưu trước FS-05 chưa có khóa của các khoản có sẵn trong hồ sơ mẫu.
+      const declared = plan.plannedItems.map((item) => (!item.merchantKey && declaredKeys.has(item.id)
+        ? { ...item, merchantKey: declaredKeys.get(item.id) } : item));
+      plan = { ...plan, plannedItems: addRecurringExpenses(declared, recurringSuggestions) };
+    }
     source = loaded.status === 'loaded' ? 'saved' : 'sample';
     notice = NOTICES[loaded.status] ?? null;
   }
@@ -120,6 +131,15 @@ export function createStore({
       budget: calculateBudget(plan),
       // Đã trả và còn phải trả theo mã khoản, luôn tính lại từ giao dịch.
       payments: summarizePayments(plan),
+      recurring: matchRecurringExpenses(recurringSuggestions, plan.plannedItems).map(({ suggestion, item }) => ({
+        ...suggestion,
+        id: item?.id ?? suggestion.id,
+        name: item?.name ?? suggestion.name,
+        status: item?.status ?? 'pending',
+        declared: Boolean(item && item.id !== suggestion.id),
+        inPlan: Boolean(item),
+        canDismiss: !item || !hasPayments(plan, item.id),
+      })),
       source,
       notice,
       removed: removed && { itemId: removed.itemId, name: removed.name },
@@ -519,6 +539,30 @@ export function createStore({
       if (!removed) return { status: 'nothing_to_undo' };
       const { itemId, name, status } = removed;
       return persist(restoreItem(plan, itemId, status), { itemId, name });
+    },
+
+    respondToRecurring(itemId, action) {
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      const next = RECURRING_RESPONSES.get(action);
+      if (!next) return { status: 'invalid_action' };
+      const match = matchRecurringExpenses(recurringSuggestions, plan.plannedItems)
+        .find(({ suggestion }) => suggestion.id === itemId);
+      if (!match || (match.item && match.item.id !== itemId)) return { status: 'item_unavailable' };
+      const { suggestion, item } = match;
+      const status = item?.status ?? 'pending';
+      const extra = { itemId, name: suggestion.name, action };
+      if (status === next) return { status: 'unchanged', ...extra };
+      if (item && hasPayments(plan, itemId)) return { status: 'item_unavailable' };
+      if (action === 'confirm' && status !== 'pending') return { status: 'item_unavailable' };
+      if (action === 'restore' && status !== 'dismissed') return { status: 'item_unavailable' };
+      // Khôi phục ứng viên chu kỳ dài về chờ xác nhận, chưa đưa trở lại tổng dự kiến.
+      if (action === 'restore' && suggestion.cadence === 'long') {
+        return persist({ ...plan, plannedItems: plan.plannedItems.filter(({ id }) => id !== itemId) }, extra);
+      }
+      const changed = item ? { ...item, status: next } : recurringPlanItem(suggestion, next);
+      const plannedItems = item ? plan.plannedItems.map((entry) => (entry.id === itemId ? changed : entry))
+        : [...plan.plannedItems, changed];
+      return persist({ ...plan, plannedItems }, extra);
     },
 
     /**

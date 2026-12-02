@@ -1,8 +1,9 @@
 import { formatVnd } from '../core/money.js';
-import { describeBudget, describeDue, formatPerDay } from '../explain/templates.js';
+import { describeBudget, describeDue, formatDate, formatPerDay } from '../explain/templates.js';
 import { el, setText } from './dom.js';
+import { recurringEvidence } from './recurring-evidence.js';
 
-export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, onGoal }) {
+export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, onGoal, onRecurringResponse }) {
   const period = el('p', { class: 'muted' });
   const balance = el('dd', { 'data-part': 'balance' });
   const expected = el('dd', { 'data-part': 'expected' });
@@ -10,6 +11,8 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
   const items = el('ul', { class: 'items', 'data-part': 'items' });
   const paidItems = el('ul', { class: 'items', 'data-part': 'paid-items' });
   const paidGroup = el('div', {}, el('h3', {}, 'Đã thanh toán'), paidItems);
+  const uncounted = el('ul', { class: 'items', 'data-part': 'recurring-uncounted' });
+  const uncountedGroup = el('div', {}, el('h3', {}, 'Khoản lặp ngoài tổng dự kiến'), uncounted);
   const tryButton = el('button', {
     type: 'button', class: 'button primary', 'data-action': 'try', onclick: onTry,
   }, 'Thử khoản chi');
@@ -35,28 +38,56 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
       summaryCard('Dự phòng muốn giữ', reserve)),
     el('div', { class: 'columns' },
       el('section', { class: 'card', 'aria-label': 'Khoản sắp chi' },
-        el('h2', {}, 'Khoản sắp chi'), items, paidGroup,
+        el('h2', {}, 'Khoản sắp chi'), items, uncountedGroup, paidGroup,
         el('div', { class: 'actions' }, tryButton, goalButton)),
       result));
 
-  function paidRow({ id, name, amount }) {
+  function paidRow({ id, name, amount }, recurring) {
     return el('li', { 'data-item': id },
       el('span', { class: 'item-name' }, name),
       el('span', { class: 'item-amount' }, formatVnd(amount)),
-      el('span', { class: 'muted item-note' }, 'Đã thanh toán'));
+      el('span', { class: 'muted item-note' }, 'Đã thanh toán'),
+      ...(recurring ? [recurringEvidence(recurring)] : []));
   }
 
-  /** Số tiền của dòng là phần còn phải trả, để cộng các dòng ra đúng dự kiến. */
-  function itemRow(item, { paid, remaining }, asOf) {
-    const isSample = sampleItemIds.includes(item.id);
+  function paymentButtons(item, remaining) {
     const amount = formatVnd(remaining);
-    const note = describeDue({ isSample, overdue: item.dueDate < asOf, paid, amount: item.amount });
-    const payButton = item.status === 'confirmed' && remaining > 0 ? [el('button', {
+    return item.status === 'confirmed' && remaining > 0 ? [el('button', {
       type: 'button', class: 'button small', 'data-pay': item.id,
       'aria-label': `Ghi nhận thanh toán ${item.name}, còn phải trả ${amount}`,
       // Cú bấm nối tiếp sau khi xác nhận không được mở thêm một lần thanh toán.
       onclick: (event) => { if (event.detail <= 1) onPay(item.id); },
     }, 'Ghi nhận thanh toán')] : [];
+  }
+
+  function recurringRow(recurring, item, payment) {
+    const { id, name, status, dueDate, canDismiss, inPlan } = recurring;
+    const amount = status === 'dismissed' ? item.amount : payment?.remaining ?? recurring.amount;
+    const date = formatDate(dueDate);
+    const labels = { pending: inPlan ? 'Đề xuất lặp' : 'Cần xác nhận', confirmed: 'Đã xác nhận', dismissed: 'Đã bỏ' };
+    const action = (key, label) => el('button', {
+      type: 'button', class: 'button small', 'data-recurring-action': key,
+      'aria-label': `${label} ${name}, ngày ${date}`,
+      onclick: () => onRecurringResponse(id, key),
+    }, label);
+    const actions = status === 'dismissed' ? [action('restore', 'Khôi phục')] : [
+      ...(status === 'pending' ? [action('confirm', 'Xác nhận')] : paymentButtons(item, amount)),
+      ...(canDismiss ? [action('dismiss', 'Bỏ đề xuất')] : []),
+    ];
+    return el('li', { 'data-item': id },
+      el('span', { class: 'item-name' }, name),
+      el('span', { class: 'item-amount' }, formatVnd(amount)),
+      el('span', { class: 'muted item-note' }, `${labels[status]} · Đến hạn ${date}`),
+      el('div', { class: 'item-actions' }, ...actions), recurringEvidence(recurring));
+  }
+
+  /** Số tiền của dòng là phần còn phải trả, để cộng các dòng ra đúng dự kiến. */
+  function itemRow(item, { paid, remaining }, asOf, recurring) {
+    if (recurring && !recurring.declared) return recurringRow(recurring, item, { remaining });
+    const isSample = sampleItemIds.includes(item.id);
+    const amount = formatVnd(remaining);
+    const note = describeDue({ isSample, overdue: item.dueDate < asOf, paid, amount: item.amount });
+    const payButton = paymentButtons(item, remaining);
     return el('li', { 'data-item': item.id },
       el('span', { class: 'item-name' }, item.name),
       el('span', { class: 'item-amount' }, amount),
@@ -75,7 +106,8 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
           type: 'button', class: 'button small', 'data-remove': item.id,
           'aria-label': `Xóa ${item.name}, ${amount}`,
           onclick: () => onRemove(item),
-        }, 'Xóa')]))]));
+        }, 'Xóa')]))]),
+      ...(recurring ? [recurringEvidence(recurring)] : []));
   }
 
   const row = (label, value) => [el('dt', {}, label), el('dd', {}, value)];
@@ -93,8 +125,12 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
     focusPay(itemId) {
       [...items.querySelectorAll('[data-pay]')].find((b) => b.dataset.pay === itemId)?.focus();
     },
+    focusRecurring(itemId) {
+      [...node.querySelectorAll('[data-recurring-evidence]')].find((summary) => summary.dataset.recurringEvidence === itemId)?.focus();
+    },
     render(state) {
-      const { plan, budget } = state;
+      const { plan, budget, recurring } = state;
+      const recurringById = new Map(recurring.map((proposal) => [proposal.id, proposal]));
       setText(period, `Dữ liệu minh họa · Còn ${budget.days} ngày trong kỳ`);
       setText(goalButton, state.goal ? 'Xem mục tiêu' : 'Tạo mục tiêu');
       setText(balance, formatVnd(budget.balance));
@@ -102,10 +138,14 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
       setText(reserve, formatVnd(budget.reserve));
       items.replaceChildren(...plan.plannedItems
         .filter(({ status }) => status !== 'dismissed' && status !== 'paid')
-        .map((item) => itemRow(item, state.payments[item.id], plan.asOf)));
+        .map((item) => itemRow(item, state.payments[item.id], plan.asOf, recurringById.get(item.id))));
+      const uncountedProposals = recurring.filter(({ inPlan, status, declared }) => !declared && (!inPlan || status === 'dismissed'));
+      uncountedGroup.hidden = uncountedProposals.length === 0;
+      uncounted.replaceChildren(...uncountedProposals.map((proposal) => recurringRow(proposal,
+        plan.plannedItems.find(({ id }) => id === proposal.id))));
       const paid = plan.plannedItems.filter(({ status }) => status === 'paid');
       paidGroup.hidden = paid.length === 0;
-      paidItems.replaceChildren(...paid.map(paidRow));
+      paidItems.replaceChildren(...paid.map((item) => paidRow(item, recurringById.get(item.id))));
 
       const text = describeBudget(budget);
       result.dataset.status = budget.status;

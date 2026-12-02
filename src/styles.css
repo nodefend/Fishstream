@@ -42,6 +42,8 @@ main { display: grid; gap: 20px; align-content: start; max-width: 1120px; paddin
 .item-name, .entry-name { overflow-wrap: anywhere; }
 .item-amount { justify-self: end; white-space: nowrap; }
 .item-actions { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 8px; justify-content: flex-end; }
+.recurring-evidence { grid-column: 1 / -1; margin-top: 6px; }
+.recurring-evidence summary { cursor: pointer; }
 .message-action:empty { display: none; }
 
 /* Màu chỉ đi kèm chữ trạng thái */

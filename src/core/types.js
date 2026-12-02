@@ -9,6 +9,7 @@
  * @property {number} amount
  * @property {string} dueDate
  * @property {ItemStatus} status
+ * @property {string} [merchantKey] Khóa của khoản khai báo hoặc đề xuất lặp từ dữ liệu mẫu
  *
  * Giao dịch chi đã xảy ra. Một khoản dự kiến có thể có nhiều giao dịch (trả nhiều lần).
  * @typedef {Object} Transaction

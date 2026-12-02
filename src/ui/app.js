@@ -159,6 +159,17 @@ export function mountApp(root, { store, sampleItemIds }) {
       dropClosedDrafts();
       removeConfirm.open(item);
     },
+    onRecurringResponse(itemId, action) {
+      dropClosedDrafts();
+      const result = store.respondToRecurring(itemId, action);
+      if (result.status === 'committed') {
+        const messages = { confirm: 'Đã xác nhận', dismiss: 'Đã bỏ đề xuất', restore: 'Đã khôi phục đề xuất' };
+        shell.showMessage(`${messages[action]} “${result.name}”. Số dư thực tế không đổi.`);
+      } else if (result.status === 'conflict') {
+        shell.showMessage('');
+      }
+      overview.focusRecurring(itemId);
+    },
     onGoal() {
       if (store.getState().goal) openPage('goal');
       else startGoal();

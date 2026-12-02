@@ -218,7 +218,7 @@ uiTest('bộ lưu bị chặn từ đầu: báo trước khi chốt', async ({ c
 
 for (const [label, raw, part] of [
   ['dữ liệu hỏng', '{hỏng', 'Không đọc được kế hoạch đã lưu'],
-  ['dữ liệu bản mới hơn', '{"schemaVersion":8}', 'phiên bản Fishstream mới hơn'],
+  ['dữ liệu bản mới hơn', '{"schemaVersion":9}', 'phiên bản Fishstream mới hơn'],
 ]) {
   uiTest(`${label}: có thông báo, mở hồ sơ mẫu`, async ({ main }) => {
     has(main('notices'), part);

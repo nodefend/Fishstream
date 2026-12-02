@@ -429,6 +429,46 @@ lại, Hủy, Escape hay chốt lại đều không tạo lần ghi mới; chố
 - Hộp gửi tiết kiệm chỉ ghi "Hạn mong muốn N tháng", chưa nói rõ N là số tháng còn lại tính từ bây giờ.
 - Khoản mua giảm phần dành theo đúng giá, chưa xét khoản đó có thay một khoản tùy chọn đã khai báo hay không.
 
+## 03/12/2026 · Chặng 4: Khoản lặp và bằng chứng (FS-05)
+
+Nhánh `feature/recurring-expense-evidence` tách từ
+`667b8f81b59a971d52b67a9e0066a17a2f397927`.
+
+- Dùng lịch sử mẫu của hồ sơ demo hiện có, tách khỏi sổ giao dịch. Nhóm theo `merchantKey`,
+  lấy tên giao dịch mới nhất và trung vị số tiền của nhóm, làm tròn đến đồng. Nhận diện từ
+  chuỗi gần nhất: tháng cần ít nhất hai lần cùng ngày cách 28–31 ngày, tuần cần ít nhất ba
+  lần cách 7 ngày, nhiều lần mỗi tuần cần ít nhất ba lần cách 2–3 ngày. Hai lần cách 55–65
+  ngày chỉ tạo ứng viên **Cần xác nhận**. Dự kiến từng lần đến hạn trong phần còn lại của kỳ.
+- Trùng `merchantKey` và ngày đến hạn thì giữ khoản khai báo, số tiền và mã của nó, rồi
+  gắn bằng chứng vào cùng dòng. Khoản lặp thông thường vào dự kiến khi còn là đề xuất.
+  Ứng viên chu kỳ dài chỉ vào dự kiến khi xác nhận. **Bỏ đề xuất** đưa khoản ra khỏi tổng,
+  **Khôi phục** trả về trạng thái đề xuất. Thao tác lặp ở cùng trạng thái không ghi lại.
+- Phản hồi lưu cùng kế hoạch theo hồ sơ và mốc, dùng trạng thái của khoản. Bản lưu 8 giữ
+  `merchantKey`; vẫn đọc bản 1–7. Lịch sử mẫu chỉ dùng để hiển thị bằng chứng và tính đề xuất.
+
+### Cách thử lại trên web
+
+1. Chạy `python -B tools/serve.py` và mở **Tổng quan** trong hồ sơ trình duyệt thử mới.
+   Số dư **4.000.000 đ**, dự kiến **3.206.000 đ**. **Tiền trọ** chỉ có một dòng
+   **2.000.000 đ**. Mở **Xem bằng chứng** để thấy hai giao dịch mẫu và trung vị
+   **1.965.000 đ**. Khoản di động có một giao dịch nên không có đề xuất tháng.
+2. Ở **Chợ cuối tuần** ngày **28/12**, kiểm ba giao dịch trong bằng chứng, rồi bấm
+   **Bỏ đề xuất**. Dự kiến còn **3.096.000 đ**. Tải lại, tìm đúng khoản ở **Khoản lặp
+   ngoài tổng dự kiến** và bấm **Khôi phục**. Dự kiến trở về **3.206.000 đ**. Bấm
+   **Xác nhận** rồi tải lại để xem trạng thái **Đã xác nhận**, tổng dự kiến giữ nguyên.
+3. **Gói tập cuối tuần** ngày **28/12** ban đầu hiện **Cần xác nhận**. Xác nhận đưa
+   **190.000 đ** vào dự kiến. Bỏ rồi khôi phục trả khoản về chờ xác nhận. Đối chiếu
+   Lịch sử vẫn trống và số dư vẫn **4.000.000 đ**.
+
+### Kết quả kiểm thử
+
+- `python -B tools/run_tests.py` đạt **896/896**, gồm **8** test FS-05. Có ca ngưỡng
+  chu kỳ, khử trùng, phản hồi lặp, tải lại, bản lưu 7, khóa sai và xung đột giữa hai tab.
+- Trên **Chromium headless**, ca trùng tiền trọ, bằng chứng, bỏ rồi khôi phục, trạng thái
+  sau tải lại và ứng viên chu kỳ dài đều đạt. Gửi lại cùng sự kiện phản hồi chỉ tăng mỗi
+  lần một phiên bản bản lưu. Lịch sử và số dư thực tế giữ nguyên. Tổng quan không cuộn
+  ngang ở **320/360 px**. Chưa kiểm tay hoặc trên thiết bị thật.
+
 ## 03/12/2026 · Chặng 4: Thử giảm chi theo ngày
 
 Nhánh `feature/expense-reduction-simulation` tách từ

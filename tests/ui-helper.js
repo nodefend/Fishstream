@@ -65,12 +65,13 @@ export function holdCloses() {
   };
 }
 
-async function withApp(run, { storage = createFakeStorage() } = {}) {
+async function withApp(run, { storage = createFakeStorage(), basePlan = createStudentPlan(), recurringHistory } = {}) {
   const root = document.createElement('div');
   document.body.append(root);
   let nextId = 0;
   const newStore = () => createStore({
-    basePlan: createStudentPlan(),
+    basePlan,
+    recurringHistory,
     goalTemplate: createCarGoalTemplate(),
     getStorage: () => storage,
     createId: () => `item-${nextId += 1}`,
