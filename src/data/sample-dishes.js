@@ -2,6 +2,7 @@
 
 const BREAKFAST = ['breakfast'];
 const MAIN = ['lunch', 'dinner'];
+const ANY_MEAL = ['breakfast', 'lunch', 'dinner'];
 
 /**
  * Danh mục món minh họa. Giá là ước tính cho một khẩu phần, không phải giá khảo sát.
@@ -40,5 +41,29 @@ export function createSampleDishes() {
     { id: 'bun-dau', name: 'Bún đậu', slots: MAIN, price: 35_000, ingredients: ['bún', 'đậu hũ'], source: 'out' },
     { id: 'mi-xao', name: 'Mì xào rau', slots: MAIN, price: 30_000, ingredients: ['mì', 'rau'], source: 'out' },
     { id: 'com-chay', name: 'Cơm chay', slots: MAIN, price: 28_000, ingredients: ['gạo', 'đậu hũ', 'rau'], source: 'out' },
+  ];
+}
+
+/** Món minh họa cho ngân sách thấp. Giá mỗi món là giá mẫu cho một khẩu phần. @returns {Dish[]} */
+export function createAffordableDishes() {
+  return [
+    { id: 'chao-goi', name: 'Cháo gói', slots: ANY_MEAL, price: 3_000, ingredients: ['gạo'], source: 'home' },
+    { id: 'mi-goi', name: 'Mì gói', slots: ANY_MEAL, price: 4_000, ingredients: ['mì'], source: 'home' },
+    { id: 'pho-binh-dan', name: 'Phở bình dân', slots: ANY_MEAL, price: 8_000, ingredients: ['bánh phở'], source: 'out' },
+    { id: 'bot-chien', name: 'Bột chiên', slots: MAIN, price: 5_000, ingredients: ['bột gạo', 'trứng'], source: 'out' },
+    { id: 'hu-tieu-goi', name: 'Hủ tiếu gói', slots: ANY_MEAL, price: 9_000, ingredients: ['hủ tiếu'], source: 'home' },
+    {
+      id: 'banh-mi-sua', name: 'Bánh mì chấm sữa', slots: BREAKFAST,
+      price: 6_000, ingredients: ['bánh mì', 'sữa'], source: 'home',
+    },
+    {
+      id: 'suat-chay-binh-dan', name: 'Suất chay bình dân (đậu hũ và rau)', slots: MAIN,
+      price: 9_000, ingredients: ['đậu hũ', 'rau'], source: 'out',
+    },
+    { id: 'banh-ran', name: 'Bánh rán', slots: BREAKFAST, price: 4_000, ingredients: ['bột gạo'], source: 'out' },
+    { id: 'goi-cuon', name: 'Gỏi cuốn rau', slots: MAIN, price: 5_000, ingredients: ['bánh tráng', 'rau'], source: 'out' },
+    { id: 'banh-beo', name: 'Bánh bèo', slots: ANY_MEAL, price: 10_000, ingredients: ['bột gạo'], source: 'out' },
+    { id: 'bap-luoc', name: 'Bắp luộc', slots: BREAKFAST, price: 5_000, ingredients: ['bắp'], source: 'home' },
+    { id: 'khoai-lang-luoc', name: 'Khoai lang luộc', slots: BREAKFAST, price: 6_000, ingredients: ['khoai lang'], source: 'home' },
   ];
 }

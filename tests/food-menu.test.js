@@ -1,4 +1,5 @@
 import { createStore } from '../src/app/store.js';
+import { createSampleDishes } from '../src/data/sample-dishes.js';
 import { createStudentPlan } from '../src/data/sample-student.js';
 import { createFakeStorage } from './fake-storage.js';
 import { deepEqual, equal, test } from './harness.js';
@@ -92,6 +93,51 @@ test('Thực đơn: đề xuất cũ không ghi đè giao dịch hoặc thay đ�
   equal(storage.writes, writes);
   store.reload();
   equal(store.getState().menu.summary.spent, 200_000);
+});
+
+test('Thực đơn: danh mục giá thấp lập được 90 bữa trong mức 300.000 đ', () => {
+  const { store, open } = setup();
+  const slots = ['breakfast', 'lunch', 'dinner'];
+  equal(store.createMenu({ ...period, budgetText: '300.000', slots }).status, 'committed');
+  const reopened = open();
+  const { menu, plan } = reopened.getState();
+  const standardIds = new Set(createSampleDishes().map(({ id }) => id));
+  equal(menu.meals.length, 90);
+  equal(menu.meals.some(({ dishId }) => !standardIds.has(dishId)), true);
+  equal(menu.summary.planned <= 300_000, true);
+  equal(reopened.previewMenuReplan().status, 'proposed');
+  equal(plan.balance, 4_000_000);
+  equal(plan.transactions.length, 0);
+});
+
+test('Thực đơn: ngưỡng giá thấp áp dụng theo số ngày của cả kỳ', () => {
+  const standardIds = new Set(createSampleDishes().map(({ id }) => id));
+  for (const [days, budgetText, includesAffordableDishes] of [
+    [7, '105.000', true], [7, '105.001', false], [30, '450.001', false],
+  ]) {
+    const { store } = setup();
+    equal(store.createMenu({ ...period, days, budgetText, slots: ['breakfast'] }).status, 'committed');
+    const { menu } = store.getState();
+    equal(menu.meals.some(({ dishId }) => !standardIds.has(dishId)), includesAffordableDishes);
+  }
+});
+
+uiTest('Thực đơn giá thấp: ngân sách 450.000 đ dùng được khi lập và đổi một bữa', async (app) => {
+  await app.go('menu');
+  await app.fill('menu-budget', '450.000');
+  app.$('.menu-slot input[value="breakfast"]').click();
+  await app.click('menu-create');
+  const { menu, plan } = app.state();
+  equal(menu.meals.length, 90);
+  equal(menu.summary.planned <= 450_000, true);
+  await app.click('meal-swap');
+  const writes = app.storage.writes;
+  await app.click('menu-apply');
+  equal(app.storage.writes, writes + 1);
+  equal(app.state().menu.meals[0].dishId !== menu.meals[0].dishId, true);
+  deepEqual(app.state().menu.meals.slice(1), menu.meals.slice(1));
+  equal(app.state().plan.balance, plan.balance);
+  deepEqual(app.state().plan.transactions, plan.transactions);
 });
 
 uiTest('ghi 1.200.000 đ, hủy đề xuất, áp dụng lại và tải thực đơn từ bản lưu', async (app) => {

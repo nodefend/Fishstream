@@ -24,9 +24,10 @@ import {
   applyGoal, canCommit, evaluateGoal, evaluateGoalDraft, parseGoal, setGoalField, startGoal,
 } from '../simulation/goal-draft.js';
 import { createPlanStorage } from '../storage/localStore.js';
-import { createSampleDishes } from '../data/sample-dishes.js';
+import { createAffordableDishes, createSampleDishes } from '../data/sample-dishes.js';
 
 const DEFAULT_NAME = 'Khoản muốn mua';
+const AFFORDABLE_BUDGET_PER_30_DAYS = 450_000;
 const CATEGORY_IDS = new Set(EXPENSE_CATEGORIES.map(({ id }) => id));
 const RECURRING_RESPONSES = new Map([['confirm', 'confirmed'], ['dismiss', 'dismissed'], ['restore', 'pending']]);
 
@@ -50,7 +51,11 @@ export function createStore({
     profileId: base.profileId, stageId: base.asOf, getStorage,
   });
   const listeners = new Set();
-  const dishes = createSampleDishes();
+  const standardDishes = createSampleDishes();
+  const affordableDishes = [...standardDishes, ...createAffordableDishes()];
+  const dishesForMenu = ({ budget, days, people }) => (
+    budget * 30 <= AFFORDABLE_BUDGET_PER_30_DAYS * days * people ? affordableDishes : standardDishes
+  );
   const declaredKeys = new Map(base.plannedItems.filter(({ merchantKey }) => merchantKey).map(({ id, merchantKey }) => [id, merchantKey]));
 
   let plan;
@@ -441,7 +446,8 @@ export function createStore({
       try {
         const spent = foodExpenses(plan.transactions, { startDate, days })
           .reduce((total, { amount }) => total + amount, 0);
-        result = planMenu({ budget: budget.value, startDate, days, people: 1, slots, spent }, dishes);
+        const input = { budget: budget.value, startDate, days, people: 1, slots, spent };
+        result = planMenu(input, dishesForMenu(input));
       } catch (error) {
         return { status: 'invalid_menu', error: error.message };
       }
@@ -454,6 +460,7 @@ export function createStore({
       if (hasDraft()) return { status: 'draft_in_progress' };
       const menu = currentMenu();
       if (!menu && !trial7) return { status: 'no_menu' };
+      const dishes = menu ? dishesForMenu(menu) : standardDishes;
       const { scope, ...result } = trial7
         ? proposeTrial7Replan(menu, dishes, plan.transactions, { ...trial7, asOf: plan.asOf })
         : replanMenu(menu, dishes);
@@ -477,7 +484,7 @@ export function createStore({
       if (!meal) return { status: 'meal_not_found' };
       const shown = { id: meal.id, date: meal.date, slot: meal.slot, name: meal.name, cost: meal.cost };
       if (meal.status !== 'planned') return { status: 'meal_locked', meal: shown };
-      const result = swapMeal(menu, dishes, { mealId });
+      const result = swapMeal(menu, dishesForMenu(menu), { mealId });
       if (result.status !== 'proposed') return structuredClone({ ...result, meal: shown });
       const { changes } = result.proposal;
       const own = changes.find((change) => change.mealId === mealId);
