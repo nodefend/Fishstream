@@ -2,6 +2,7 @@ import { describeGoalCommitted, describeSettingsSaved } from '../explain/goal-te
 import {
   describeCommitted, describePaid, describePaymentRefused, describeRemoved, describeRestored,
 } from '../explain/templates.js';
+import { createChatbox } from './chatbox.js';
 import { createCompare } from './compare.js';
 import { createConfirm } from './confirm.js';
 import { createGoalCompare, createGoalForm, createGoalPreview } from './goal-dialogs.js';
@@ -280,24 +281,53 @@ export function mountApp(root, { store, sampleItemIds }) {
     onClose() {},
   });
 
+  // Trợ lý chỉ mở bảng thử hoặc trang; chốt, thanh toán vẫn qua các hộp xác nhận hiện có.
+  const chatbox = createChatbox({
+    onAction(action) {
+      chatbox.close();
+      if (action.type === 'OPEN_TRIAL') {
+        if (store.getState().trial && simulator.isOpen) {
+          confirm.close();
+          store.changePrice(action.priceText);
+          if (action.name) store.changeName(action.name);
+          simulator.open(store.getState());
+          return;
+        }
+        dropClosedDrafts();
+        if (store.getState().goalDraft) {
+          shell.showMessage('Hãy đóng bản nháp mục tiêu trước khi mở bảng Thử khoản chi.');
+          return;
+        }
+        editedItemId = null;
+        openTrial(store.startNewTrial({ name: action.name ?? suggestName(), priceText: action.priceText }));
+      } else if (action.type === 'NAVIGATE') {
+        openPage(action.page);
+      } else if (action.type === 'START_GOAL') {
+        startGoal();
+      }
+    },
+  });
+
   function render(state) {
     shell.render(state);
     overview.render(state);
     goalPage.render(state);
     history.render(state);
+    chatbox.render(state);
     if (state.trial) simulator.render(state);
     if (state.goalDraft) goalForm.render(state);
   }
 
   root.replaceChildren(
     shell.node, simulator.node, compare.node, confirm.node, payDialog.node, removeConfirm.node,
-    goalForm.node, goalCompare.node, goalPreview.node, savings.node,
+    goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node,
   );
   const unsubscribe = store.subscribe(render);
   render(store.getState());
   openPage('overview');
   return () => {
     unsubscribe();
+    chatbox.destroy();
     root.replaceChildren();
   };
 }

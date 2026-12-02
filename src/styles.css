@@ -117,3 +117,29 @@ input + .muted { margin-top: 6px; }
   .pair { grid-template-columns: minmax(0, 1fr); }
   .pair [data-plan="trial"] { order: -1; }
 }
+
+/* Trợ lý: phần hội thoại và listener được dọn cùng app. */
+.chat-launcher { position: fixed; bottom: 24px; right: 24px; z-index: 2; box-shadow: 0 4px 18px rgb(33 33 48 / 15%); }
+.chat-panel { position: fixed; bottom: 88px; right: 24px; z-index: 3; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; width: min(420px, calc(100vw - 24px)); height: min(600px, calc(100dvh - 112px)); overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); box-shadow: 0 8px 32px rgb(33 33 48 / 18%); }
+.chat-header { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; justify-content: space-between; padding: 16px; background: var(--plum-soft); color: var(--plum); }
+.chat-header h2 { font-size: 1.1rem; }
+.chat-header p { margin-top: 2px; color: var(--muted); font-size: .875rem; }
+.chat-controls { display: flex; gap: 8px; }
+.chat-controls .button { color: var(--plum); border-color: var(--plum); }
+.chat-messages { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
+.chat-bubble { flex-shrink: 0; max-width: 100%; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
+.chat-assistant { align-self: stretch; background: #fff; }
+.chat-user { align-self: flex-end; background: var(--plum-soft); color: var(--plum); }
+.chat-text { white-space: pre-wrap; }
+.chat-metrics { margin-top: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.chat-metrics .per-day { font-size: 1.25rem; }
+.chat-action { max-width: 100%; margin-top: 12px; white-space: normal; overflow-wrap: anywhere; }
+.chat-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.chat-chip { max-width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--plum-soft); color: var(--plum); font: inherit; font-size: .875rem; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+.chat-form input { min-width: 0; font-weight: 400; }
+
+@media (max-width: 760px) {
+  .chat-launcher { bottom: 72px; right: 16px; }
+  .chat-panel { width: calc(100vw - 24px); max-width: calc(100% - 24px); right: 12px; bottom: 124px; height: min(560px, calc(100dvh - 136px)); }
+}

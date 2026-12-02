@@ -8,6 +8,7 @@ try {
   await import('./draft.test.js');
   await import('./goal.test.js');
   await import('./savings.test.js');
+  await import('./chat-assistant.test.js');
   const { runMenuCases } = await import('./menu.test.js');
   await import('./store.test.js');
   await import('./item.test.js');
@@ -22,6 +23,8 @@ try {
   await import('./goal-ui.test.js');
   await import('./dialog-close.test.js');
   await import('./savings-ui.test.js');
+  await import('./chat-ui.test.js');
+  await import('./chat-trial.test.js');
   report.results = await runAll();
 
   // Kết quả thật của ba ca demo, in ra để đối chiếu.
