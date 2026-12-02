@@ -18,6 +18,7 @@ try {
   await import('./payment.test.js');
   await import('./partial-payment.test.js');
   await import('./goal-store.test.js');
+  await import('./goal-progress.test.js');
   await import('./reload.test.js');
   await import('./ui.test.js');
   await import('./item-ui.test.js');

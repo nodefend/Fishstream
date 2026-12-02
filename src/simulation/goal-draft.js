@@ -78,7 +78,11 @@ export function canCommit({ status }) {
   return status === 'on_time' || status === 'late' || status === 'no_deadline';
 }
 
-/** Kế hoạch ứng viên có lộ trình. Số dư, dự phòng và khoản dự kiến giữ nguyên. @returns {Plan} */
+/**
+ * Kế hoạch ứng viên có lộ trình. Số dư, dự phòng và khoản dự kiến giữ nguyên.
+ * Chốt lại lộ trình đang có giữ ngày bắt đầu và các lần ghi nhận tiền đã dành: chốt chỉ đổi phần dự kiến,
+ * không thêm hay bớt tiền thực góp. @returns {Plan}
+ */
 export function applyGoal(plan, draft) {
   if (draft.baseRevision !== plan.revision) {
     throw new Error('Bản nháp được tạo từ phiên bản kế hoạch khác');
@@ -87,13 +91,15 @@ export function applyGoal(plan, draft) {
   if (!evaluation?.selected || !canCommit(evaluation.selected)) {
     throw new Error('Chưa có phương án chốt được');
   }
+  const contributions = plan.goal?.contributions ?? [];
   return {
     ...plan,
     goal: {
       ...parseGoal(draft).values,
       optionId: draft.optionId,
-      startDate: plan.asOf,
+      startDate: plan.goal?.startDate ?? plan.asOf,
       cashflow: structuredClone(draft.cashflow),
+      ...(contributions.length > 0 && { contributions: structuredClone(contributions) }),
     },
   };
 }

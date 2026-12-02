@@ -1,6 +1,7 @@
 /** @import { Draft, GoalDraft, PaymentRequest, Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
 import { addDays, toUtcDay } from '../core/dates.js';
+import { addContribution, goalPurchases, trackGoal } from '../core/goal-progress.js';
 import { addFoodExpense, addPayment, hasPayments, parsePayment, summarizePayments } from '../core/ledger.js';
 import {
   applyMenuProposal, foodExpenses, menuWithLedger, pickStoredMenu, planMenu, recordMeal, replanMenu, summarizeMenu,
@@ -79,6 +80,11 @@ export function createStore({
 
   const hasDraft = () => draft !== null || goalDraft !== null;
 
+  // Tiền trọ, tiền ăn của hồ sơ đã nằm trong chi thiết yếu của lộ trình, không phải khoản mua thêm.
+  const baseIds = new Set(base.plannedItems.map(({ id }) => id));
+  /** Tiến độ thực tế và mốc dự kiến của lộ trình đã chốt, theo các khoản mua trong kế hoạch p. */
+  const progressOf = (p) => (p.goal ? trackGoal(p.goal, { asOf: p.asOf, purchases: goalPurchases(p, baseIds) }) : null);
+
   function getState() {
     const menu = currentMenu();
     return structuredClone({
@@ -97,10 +103,13 @@ export function createStore({
         autoName,
         // Giá sai thì không có kết quả, để số cũ không nằm cạnh giá mới.
         evaluation: priceError ? null : evaluateDraft(plan, draft),
+        // Khoản đang thử chỉ đổi phần dự kiến của mục tiêu, không đổi số đã dành thực tế.
+        goalImpact: plan.goal && !priceError
+          ? { before: progressOf(plan), after: progressOf(applyDraft(plan, draft)) } : null,
         confirmation,
       },
       // Kết quả của lộ trình đã chốt, luôn tính lại từ dữ liệu trong plan.goal.
-      goal: plan.goal ? evaluateGoal(plan.goal) : null,
+      goal: plan.goal ? { ...evaluateGoal(plan.goal), progress: progressOf(plan) } : null,
       goalDraft: goalDraft && { draft: goalDraft, ...evaluateGoalDraft(goalDraft) },
     });
   }
@@ -192,8 +201,21 @@ export function createStore({
     return summarizePayments(plan)[itemId].remaining === 0 ? 'nothing_to_pay' : null;
   }
 
+  /** Lý do chưa ghi nhận tiền đã dành được; null khi được. */
+  function contributionBlock() {
+    if (hasDraft()) return 'draft_in_progress';
+    if (!plan.goal) return 'no_goal';
+    return progressOf(plan).remaining === 0 ? 'goal_reached' : null;
+  }
+
+  function parseContribution(text) {
+    const parsed = parseVnd(text);
+    if (parsed.ok && parsed.value === 0) return { ok: false, error: 'zero' };
+    return parsed;
+  }
+
   /** @param {PaymentRequest} request */
-  const parseRequest = ({ itemId }, text) => parsePayment(text, {
+  const parseRequest =({ itemId }, text) => parsePayment(text, {
     remaining: summarizePayments(plan)[itemId].remaining, balance: plan.balance,
   });
 
@@ -503,6 +525,52 @@ export function createStore({
     cancelGoal() {
       if (!goalDraft) return { status: 'no_draft' };
       return cancelDraft();
+    },
+
+    /**
+     * Mở một lần ghi nhận tiền đã để riêng cho mục tiêu. Mã lần ghi được cấp ngay, nên xác nhận lặp không ghi thêm.
+     * Chỉ đọc, chưa lưu gì.
+     */
+    startContribution() {
+      const block = contributionBlock();
+      if (block) return { status: block };
+      return {
+        status: 'ready',
+        request: { id: createId(), planRevision: plan.revision, progress: progressOf(plan), balance: plan.balance },
+      };
+    },
+
+    /** Xem trước tiến độ nếu ghi số tiền đang nhập. Chỉ đọc. */
+    checkContribution(request, text) {
+      const block = contributionBlock();
+      if (block) return { status: block };
+      const parsed = parseContribution(text);
+      if (!parsed.ok) return { status: 'invalid_amount', error: parsed.error };
+      try {
+        return { status: 'valid', progress: progressOf(addContribution(plan, { id: request.id, amount: parsed.value })) };
+      } catch {
+        return { status: 'invalid_amount', error: 'too_large' };
+      }
+    },
+
+    /**
+     * Ghi nhận khoản đã để riêng cho mục tiêu (G5): tăng số đã dành thực tế, không đổi số dư, không ghi giao dịch.
+     * Cùng một lần ghi (cùng mã) chỉ lưu một lần.
+     */
+    recordContribution(request, text) {
+      if ((plan.goal?.contributions ?? []).some(({ id }) => id === request.id)) return { status: 'already_recorded' };
+      const block = contributionBlock();
+      if (block) return { status: block };
+      if (request.planRevision !== plan.revision) return { status: 'plan_changed' };
+      const parsed = parseContribution(text);
+      if (!parsed.ok) return { status: 'invalid_amount', error: parsed.error };
+      let candidate;
+      try {
+        candidate = addContribution(plan, { id: request.id, amount: parsed.value });
+      } catch {
+        return { status: 'invalid_amount', error: 'too_large' };
+      }
+      return persist(candidate, { amount: parsed.value, progress: progressOf(candidate) });
     },
 
     /** Kết quả nếu dùng số dư và dự phòng đang nhập. Chỉ đọc. */

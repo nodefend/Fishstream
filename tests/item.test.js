@@ -185,13 +185,18 @@ test('xóa và hoàn tác không đổi lộ trình, số dư, dự phòng, số
   store.selectGoalOption('cut-all');
   store.commitGoal();
   const before = store.getState();
+  const route = ({ result, selected, milestones }) => ({ result, selected, milestones });
   for (const act of [() => store.removeItem('item-1'), () => store.undoRemove()]) {
     act();
     const { plan, goal } = store.getState();
-    deepEqual(goal, before.goal);
+    // Lộ trình đã chốt và số đã dành thực tế không đổi. Từ mục 3.3, khoản mua chỉ đổi phần dự kiến của kỳ đó.
+    deepEqual(route(goal), route(before.goal));
+    equal(goal.progress.saved, before.goal.progress.saved);
     deepEqual(plan.goal, before.plan.goal);
     deepEqual([plan.balance, plan.reserve], [4_000_000, 300_000]);
   }
+  // Hoàn tác trả lại đúng khoản mua, nên phần dự kiến cũng về như trước.
+  deepEqual(store.getState().goal, before.goal);
 });
 
 test('xóa hết khoản thêm: trở lại số của kế hoạch gốc', () => {

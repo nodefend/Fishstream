@@ -231,14 +231,18 @@ test('thử giá, sửa giá và lộ trình không làm mất nhau', () => {
   equal(state.goal.selected.periods, 8);
 });
 
-test('thiếu tiền kỳ này không đổi lộ trình', () => {
+test('thiếu tiền kỳ này không đổi lộ trình đã chốt và số đã dành; chỉ đổi phần dự kiến của tháng 1', () => {
   const { store } = setup();
   commitGoal(store);
   const before = store.getState().goal;
   store.startNewTrial({ priceText: '1.200.000' });
   store.confirmCommit(store.requestCommit().confirmation);
   equal(store.getState().budget.status, 'short_cost');
-  deepEqual(store.getState().goal, before);
+  const { result, selected, milestones, progress } = store.getState().goal;
+  deepEqual({ result, selected, milestones }, { result: before.result, selected: before.selected, milestones: before.milestones });
+  deepEqual([progress.saved, progress.remaining], [6_000_000, 24_000_000]);
+  deepEqual([progress.current.expected, progress.current.purchases], [1_800_000, 1_200_000]);
+  equal(progress.reachedPeriod, 9);
 });
 
 // Thiết lập

@@ -1,4 +1,5 @@
 import { formatVnd } from '../core/money.js';
+import { describeGoalImpact } from '../explain/goal-templates.js';
 import {
   describeAutoName, describeBudget, formatChange, formatPerDay, NAME_ERRORS, PRICE_ERRORS,
 } from '../explain/templates.js';
@@ -46,6 +47,7 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onSalary
   const current = planColumn('Kế hoạch đang dùng', 'current');
   const trial = planColumn('Phương án đang thử', 'trial');
   const change = el('p', { 'data-part': 'change' });
+  const goalImpact = el('p', { 'data-part': 'goal-impact' });
   const live = el('p', { class: 'sr-only', role: 'status', 'data-part': 'live' });
   const compare = el('button', {
     type: 'button', class: 'button', 'data-action': 'compare', onclick: onCompare,
@@ -65,6 +67,7 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onSalary
       el('label', { for: 'trial-price' }, 'Giá đang thử (đ)'), input, error,
       change,
       el('div', { class: 'pair' }, current.node, trial.node),
+      goalImpact,
       live,
       el('p', { class: 'muted' }, 'Chốt chỉ lưu vào kế hoạch dự kiến, chưa trừ số dư.'),
       el('div', { class: 'actions' },
@@ -105,6 +108,9 @@ export function createSimulator({ onName, onPrice, onCompare, onCommit, onSalary
       current.render(state.budget);
       trial.node.hidden = !evaluation;
       change.hidden = !evaluation;
+      const impact = state.trial.goalImpact;
+      goalImpact.hidden = !evaluation || !impact;
+      setText(goalImpact, evaluation && impact ? describeGoalImpact(state.plan.goal.name, impact) : '');
       if (!evaluation) {
         setText(live, '');
         return;

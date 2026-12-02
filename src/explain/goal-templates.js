@@ -86,7 +86,70 @@ export function describeMilestone({ period, amount }) {
   return `Tháng ${period}: ${formatVnd(amount)}`;
 }
 
-export const CONTRIBUTION_NOTE = 'Khoản dành được lập sau mỗi lần nhận thu nhập, '
+const KIND_LABELS = { actual: 'thực tế', expected: 'dự kiến', missed: 'chưa ghi nhận' };
+
+/** Một mốc của tiến độ: số có ở cuối tháng, thực tế hay dự kiến. */
+export function describeProgressMilestone({ period, kind, amount, reached }) {
+  return `Tháng ${period}: ${formatVnd(amount)}${reached ? ', đủ tiền' : ''} (${KIND_LABELS[kind]})`;
+}
+
+/** Mốc đạt dự kiến so với lộ trình đã chốt. @param {import('../core/types.js').GoalProgress} progress */
+export function describeReach({ reachedPeriod, plannedPeriods, delay }) {
+  if (reachedPeriod === 0) return 'Đã đủ tiền';
+  if (reachedPeriod === null) return 'Chưa thể đủ tiền với mức dành hiện tại';
+  const base = `Dự kiến đủ tiền ở tháng ${reachedPeriod}`;
+  if (delay === null || delay === 0) return `${base}, đúng như lộ trình đã chốt`;
+  return delay > 0
+    ? `${base}, muộn ${delay} tháng so với lộ trình đã chốt (tháng ${plannedPeriods})`
+    : `${base}, sớm ${-delay} tháng so với lộ trình đã chốt (tháng ${plannedPeriods})`;
+}
+
+/** Phần dành của kỳ hiện tại: đã ghi nhận, hoặc dự kiến sau khi trừ khoản mua trong kỳ. */
+export function describeCurrentPeriod({ current, perPeriod }) {
+  if (current.recorded !== null) {
+    return `Tháng ${current.period}: đã ghi nhận ${formatVnd(current.recorded)}. `
+      + 'Khoản mua trong tháng này đã nằm trong số thực góp, không trừ thêm.';
+  }
+  if (current.purchases > 0) {
+    return `Tháng ${current.period}: dự kiến dành ${formatVnd(current.expected)} `
+      + `(${formatVnd(perPeriod)} trừ khoản mua ${formatVnd(current.purchases)} trong tháng).`;
+  }
+  return `Tháng ${current.period}: dự kiến dành ${formatVnd(current.expected)}.`;
+}
+
+/**
+ * Ảnh hưởng của khoản đang thử lên mục tiêu. Chỉ là phần dự kiến; số đã dành thực tế không đổi.
+ * @param {string} name @param {{before: import('../core/types.js').GoalProgress, after: import('../core/types.js').GoalProgress}} impact
+ */
+export function describeGoalImpact(name, { before, after }) {
+  const reach = (progress) => (progress.reachedPeriod === null ? 'chưa thể đủ' : `tháng ${progress.reachedPeriod}`);
+  if (after.current.recorded !== null) {
+    return `Mục tiêu ${name}: tháng ${after.current.period} đã ghi nhận ${formatVnd(after.current.recorded)} tiền đã dành, `
+      + `nên khoản này không đổi mốc dự kiến (${reach(after)}).`;
+  }
+  const saving = after.current.expected === before.current.expected
+    ? `tháng ${after.current.period} vẫn dự kiến dành ${formatVnd(after.current.expected)}`
+    : `tháng ${after.current.period} dự kiến dành ${formatVnd(after.current.expected)} thay vì ${formatVnd(before.current.expected)}`;
+  const time = after.reachedPeriod === before.reachedPeriod
+    ? `mốc đủ tiền giữ ở ${reach(after)}`
+    : `mốc đủ tiền chuyển từ ${reach(before)} sang ${reach(after)}`;
+  return `Mục tiêu ${name}: ${saving}, ${time}. Số đã dành thực tế không đổi.`;
+}
+
+export const CONTRIBUTION_ERRORS = {
+  empty: 'Nhập số tiền đã để riêng.',
+  format: 'Chưa đúng. Nhập số nguyên, ví dụ 2200000 hoặc 2.200.000.',
+  too_large: 'Quá lớn. Mức cao nhất là 1.000.000.000 đ mỗi lần.',
+  zero: 'Số tiền phải lớn hơn 0 đ.',
+};
+
+export function describeContributed({ amount, progress, persisted }) {
+  const text = `Đã ghi nhận ${formatVnd(amount)} tiền đã dành. Đã dành ${formatVnd(progress.saved)}, `
+    + `còn thiếu ${formatVnd(progress.remaining)}. ${describeReach(progress)}. Số dư khả dụng không đổi.`;
+  return persisted ? text : `${text} Dữ liệu chỉ giữ trong phiên này.`;
+}
+
+export const CONTRIBUTION_NOTE ='Khoản dành được lập sau mỗi lần nhận thu nhập, '
   + 'nên chưa tính vào dự kiến của kỳ này.';
 
 export function describeGoalCommitted(persisted) {

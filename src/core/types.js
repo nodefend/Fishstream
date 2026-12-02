@@ -82,6 +82,31 @@
  * @property {string} optionId
  * @property {string} startDate
  * @property {Cashflow} cashflow
+ * @property {GoalContribution[]} [contributions]  Tiền đã để riêng được ghi nhận sau khi chốt
+ *
+ * Một lần ghi nhận tiền đã để riêng cho mục tiêu (G5): không trừ số dư, không phải giao dịch chi.
+ * Kỳ của lần ghi tính từ startDate của lộ trình và date.
+ * @typedef {Object} GoalContribution
+ * @property {string} id      Mã lần ghi; xác nhận lặp cùng mã không ghi thêm
+ * @property {number} amount
+ * @property {string} date
+ *
+ * Tiến độ thực tế và mốc dự kiến của lộ trình đã chốt.
+ * @typedef {Object} GoalProgress
+ * @property {number} target
+ * @property {number} initial          Số đã dành khi lập lộ trình
+ * @property {number} contributed      Tổng các lần ghi nhận
+ * @property {number} saved            Đã dành thực tế = initial + contributed
+ * @property {number} remaining
+ * @property {number} perPeriod        Mức dự kiến mỗi kỳ của phương án
+ * @property {number} currentPeriod
+ * @property {{period: number, recorded: number | null, expected: number, purchases: number}} current
+ * @property {number | null} plannedPeriods  Kỳ đủ tiền theo lộ trình đã chốt
+ * @property {number | null} reachedPeriod   Kỳ đủ tiền dự kiến theo số thực tế; null khi không thể đủ
+ * @property {number | null} delay
+ * @property {{period: number, kind: 'actual' | 'expected' | 'missed', amount: number, purchases: number, total: number}[]} periods
+ * @property {{id: string, amount: number, date: string, period: number}[]} contributions
+ * @property {{period: number, kind: string, amount: number, reached: boolean}[]} milestones
  *
  * @typedef {Object} GoalOption
  * @property {string} id

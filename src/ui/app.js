@@ -1,10 +1,11 @@
-import { describeGoalCommitted, describeSettingsSaved } from '../explain/goal-templates.js';
+import { describeContributed, describeGoalCommitted, describeSettingsSaved } from '../explain/goal-templates.js';
 import {
   describeCommitted, describePaid, describePaymentRefused, describeRemoved, describeRestored,
 } from '../explain/templates.js';
 import { createChatbox } from './chatbox.js';
 import { createCompare } from './compare.js';
 import { createConfirm } from './confirm.js';
+import { createContributionDialog } from './contribution-dialog.js';
 import { createFoodExpenseDialog } from './food-expense.js';
 import { createGoalCompare, createGoalForm, createGoalPreview } from './goal-dialogs.js';
 import { createGoalPage } from './goal-page.js';
@@ -85,6 +86,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   function reload() {
     menuPreview.node.close();
     foodDialog.node.close();
+    contribution.node.close();
     store.reload();
     settings.fill(store.getState());
     finish('Đã tải bản kế hoạch mới.');
@@ -233,7 +235,24 @@ export function mountApp(root, { store, sampleItemIds }) {
     onClose: () => store.cancelMenuReplan(),
   });
 
-  const goalPage = createGoalPage({ onStart: startGoal });
+  const goalPage = createGoalPage({
+    onStart: startGoal,
+    onContribute() {
+      dropClosedDrafts();
+      const result = store.startContribution();
+      if (result.status === 'ready') contribution.open(result.request, store.getState().plan.goal.name);
+    },
+  });
+
+  const contribution = createContributionDialog({
+    onCheck: (request, text) => store.checkContribution(request, text),
+    onAccept(request, text) {
+      const result = store.recordContribution(request, text);
+      if (result.status === 'committed') shell.showMessage(describeContributed(result));
+      goalPage.focusContribute();
+    },
+    onCancel: () => goalPage.focusContribute(),
+  });
 
   const settings = createSettings({
     onPreview: (texts) => store.previewSettings(texts),
@@ -385,6 +404,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   root.replaceChildren(
     shell.node, simulator.node, salaryDelay.node, compare.node, confirm.node, payDialog.node, removeConfirm.node,
     goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node, foodDialog.node, menuPreview.node,
+    contribution.node,
   );
   const unsubscribe = store.subscribe(render);
   render(store.getState());

@@ -3,7 +3,9 @@ import { summarizePayments } from '../core/ledger.js';
 import { formatVnd, MAX_INPUT_VND, parseVnd } from '../core/money.js';
 import { parseName } from '../core/name.js';
 import { evaluateDraft, startNewItem } from '../simulation/draft.js';
-import { describeMilestone, describeOption, optionTitle } from './goal-templates.js';
+import {
+  describeMilestone, describeOption, describeProgressMilestone, describeReach, optionTitle,
+} from './goal-templates.js';
 import { describeBudget, formatPerDay } from './templates.js';
 
 const normalize = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -372,13 +374,17 @@ export function answerUserQuery(question, state) {
         + 'Chọn phương án và chốt lộ trình; số dư và số đã dành thực tế không đổi.',
       action: { type: 'START_GOAL', label: 'Lập lộ trình mục tiêu' },
     });
-    const { result, selected, milestones } = state.goal;
+    const { result, selected, milestones, progress } = state.goal;
     const option = selected ? describeOption(selected, result) : null;
+    // Có tiến độ thì dùng số đã dành thực tế (gồm các lần ghi nhận) và mốc dự kiến theo số thực tế.
+    const saved = progress?.saved ?? result.saved;
+    const remaining = progress?.remaining ?? result.remaining;
     return reply('goal', {
       text: [`Mục tiêu ${state.plan.goal.name}: ${formatVnd(result.target)}.`,
-        `Đã dành ${formatVnd(result.saved)}, còn cần ${formatVnd(result.remaining)}.`,
+        `Đã dành ${formatVnd(saved)}, còn cần ${formatVnd(remaining)}.`,
         ...(selected ? [`Phương án ${optionTitle(selected)}: ${option.saving}. ${option.time}. ${option.gap}`,
-          ...milestones.map(describeMilestone)] : ['Chưa chọn phương án.']),
+          ...(progress ? [`${describeReach(progress)}.`, ...progress.milestones.map(describeProgressMilestone)]
+            : milestones.map(describeMilestone))] : ['Chưa chọn phương án.']),
       ].join(' '),
       action: { type: 'NAVIGATE', page: 'goal', label: 'Xem trang Mục tiêu' },
     });

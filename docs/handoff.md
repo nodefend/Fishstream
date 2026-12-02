@@ -4,6 +4,108 @@
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
+## 02/12/2026 · Mục 3.3: Tiết kiệm thực tế (chưa commit)
+
+Nhánh `feature/savings-progress` tạo từ `677fffb79d8d1c0eb67457012995fb2a8832b029`
+(`feature/salary-delay-simulation`). Trước khi sửa, bản này chạy 762 test, 0 sai.
+
+### Cách hiểu đặc tả
+
+Đặc tả nói tiền đã dành nằm ngoài số dư (G5) và tiến độ "dựa trên khoản tiết kiệm người dùng xác nhận",
+nhưng chưa quy định việc chuyển tiền từ số dư khả dụng vào mục tiêu. Lượt này hiểu **ghi nhận là "ghi nhận tiền đã
+để riêng"**:
+
+- Người dùng tự để riêng tiền, ví dụ chuyển sang tài khoản tiết kiệm, rồi ghi lại số đó.
+- Lần ghi **không trừ số dư**, **không tạo giao dịch chi** và không hiện ở Lịch sử.
+- App **không có luồng chuyển tiền** từ số dư vào mục tiêu.
+
+Nếu nhóm muốn có luồng chuyển tiền, cần chốt thêm cách tính, vì số dư đã trừ thì không được trừ lần nữa (G5).
+
+### Quy tắc ghi nhận
+
+1. **Mục tiêu → Ghi nhận tiền đã dành** mở hộp: nhập số tiền, xem trước (đã dành, còn thiếu, mốc dự kiến), rồi bấm
+   **Xác nhận đã để riêng**. **Hủy** hoặc Escape không ghi gì. Enter trong ô tiền không ghi.
+2. Mỗi lần là `{id, amount, date}` trong `plan.goal.contributions`. `date` lấy theo `asOf`. Tháng của lần ghi tính
+   từ `goal.startDate`: tháng 1 là từ ngày bắt đầu đến trước cùng ngày tháng sau.
+3. **Chống ghi trùng:**
+   - `startContribution` cấp mã cho mỗi lần mở hộp. Gửi lại cùng mã trả `already_recorded`, kể cả với số khác.
+   - Kế hoạch đã đổi (`revision` khác) thì trả `plan_changed`.
+   - Đang có nháp thì trả `draft_in_progress`. Đã đủ tiền thì trả `goal_reached`.
+   - Ở giao diện, cú bấm nối tiếp (`event.detail > 1`) không tính.
+4. Số tiền là số nguyên dương, tối đa 1.000.000.000 đ mỗi lần. Tổng đã dành được vượt số tiền cần.
+5. **Đã dành thực tế** = số đã dành khi lập lộ trình (`goal.saved`) + tổng các lần ghi.
+   Còn thiếu = max(0, mục tiêu − đã dành thực tế).
+6. **Mốc dự kiến** (`trackGoal` trong `src/core/goal-progress.js`) cộng từng tháng:
+   - Tháng đã có lần ghi dùng **số thực góp**. Khoản mua của tháng đó đã nằm trong số thực góp nên **không trừ lần nữa**.
+   - Tháng hiện tại chưa ghi và các tháng sau dùng **mức dự kiến của phương án** trừ khoản mua thêm đến hạn trong
+     tháng, không âm.
+   - Tháng đã qua mà chưa ghi tính 0 đ.
+
+   Mốc đạt là tháng đầu tiên lũy kế ≥ mục tiêu. Mốc hiển thị gồm tháng 1, hạn (nếu trước mốc đạt, ngược lại là
+   giữa chặng) và tháng đạt.
+7. **Khoản mua thêm** là khoản dự kiến không phải tiền trọ, tiền ăn của hồ sơ (hai khoản này đã nằm trong chi thiết
+   yếu của lộ trình) và chưa bị bỏ. Khoản đã trả vẫn tính đúng một lần theo giá, nên ghi thanh toán không đổi mốc.
+   Chi ăn uống ghi ở Lịch sử không tính.
+8. **Thử khoản chi** hiện dòng "Mục tiêu …" trong bảng thử: tháng hiện tại dự kiến dành bao nhiêu và mốc chuyển ra
+   sao. Tháng đó đã ghi nhận thì nói rõ khoản thử không đổi mốc. Thử, hủy, chốt khoản mua **không đổi số đã dành
+   thực tế**.
+9. **Chốt lại lộ trình** giữ nguyên `startDate` và các lần ghi. Chốt chỉ đổi phần dự kiến, không thêm, không bớt
+   tiền thực góp. Ô "Đã dành" trong biểu mẫu lộ trình vẫn là số khi lập lộ trình; so sánh phương án trong biểu mẫu
+   chưa tính các lần ghi (xem phần chưa làm).
+10. **Bản lưu:**
+    - Có ít nhất một lần ghi thì ghi `schemaVersion: 6`, để app bản 5 không đọc rồi lưu đè làm mất các lần ghi.
+    - Chưa có lần ghi thì vẫn ghi 4 hoặc 5 như cũ.
+    - Đọc được bản 1–6. Bản 1–5 có `contributions` thì coi là hỏng.
+    - Lần ghi sai (trùng mã, số 0, ngày sai hoặc trước ngày bắt đầu) thì coi là hỏng và sao lưu.
+11. Chat "Hỏi Fishstream" trả lời mục tiêu bằng số đã dành thực tế và mốc dự kiến mới.
+
+Quy tắc 14 ở mục 3 ("thiếu tiền ở kỳ hiện tại không trừ vào lộ trình ở Chặng 2") vẫn đúng với **lộ trình đã chốt**,
+tức số tháng của phương án. Từ mục này, khoản mua chỉ đổi **mốc dự kiến theo số thực tế**. Hai test cũ so toàn bộ
+`state.goal` được sửa theo đúng ý đó: lộ trình đã chốt và số đã dành thực tế phải giữ nguyên, phần dự kiến đổi
+đúng số.
+
+### Số liệu nghiệm thu (ví dụ trong project-plan.md)
+
+Mua xe 30.000.000 đ, đã dành 6.000.000 đ, phương án giảm tổng 1.000.000 đ, dành 3.000.000 đ/tháng.
+
+| Bước | Đã dành thực tế | Còn thiếu | Tháng 1 | Cuối tháng 8 | Mốc đạt |
+|---|---:|---:|---:|---:|---|
+| Chốt lộ trình | 6.000.000 đ | 24.000.000 đ | 3.000.000 đ (dự kiến) | 30.000.000 đ | Tháng 8 |
+| Chốt khoản mua 800.000 đ | 6.000.000 đ | 24.000.000 đ | 2.200.000 đ (dự kiến) | 29.200.000 đ | Tháng 9, muộn 1 |
+| Ghi nhận 2.200.000 đ tháng 1 (bấm đúp) | **8.200.000 đ** | **21.800.000 đ** | 2.200.000 đ (thực tế) | **29.200.000 đ** | **Tháng 9** |
+| Tải lại; chốt lại lộ trình; thử khoản 500.000 đ rồi hủy | 8.200.000 đ | 21.800.000 đ | 2.200.000 đ (thực tế) | 29.200.000 đ | Tháng 9 |
+
+Ở mọi bước: số dư 4.000.000 đ, không có giao dịch, đúng một lần ghi.
+
+### Kết quả kiểm thử
+
+- `python -B tools/run_tests.py`: **805 test, 805 đạt, 0 sai**. So với 762, có 43 test mới trong
+  `tests/goal-progress.test.js`; sửa 2 test so `state.goal` (xem trên) và 3 test dùng schema 6 làm "bản mới hơn",
+  nay là 7.
+- Chèn 24 lỗi vào các quy tắc mới: test bắt được 23. Lỗi còn lại là bỏ dòng `request = null` trong hộp ghi nhận;
+  store vẫn chặn ghi trùng theo mã nên không có kết quả sai thấy được.
+- **Trên web, kiểm tra tự động** bằng chuột và phím trên app thật (Edge 158, Chrome 158): **34/34** mỗi trình duyệt.
+  Các bước:
+  1. Chốt lộ trình.
+  2. Thử rồi chốt khoản mua 800.000 đ.
+  3. Ghi nhận rồi Hủy, ghi nhận rồi Escape.
+  4. Ghi nhận 2.200.000 đ, bấm đúp Xác nhận.
+  5. Tải lại.
+  6. Chốt lại lộ trình.
+  7. Thử khoản 500.000 đ rồi hủy.
+
+  Kiểm thêm: rộng 360 và 320 px không cuộn ngang; Console không lỗi; không gọi ra ngoài.
+- **Hồi quy trên web:** ghi chi ăn uống và xếp lại thực đơn 26/26; lương về trễ 35/35, mỗi trình duyệt.
+
+### Chưa kiểm, chưa làm
+
+- Chưa có người thật thao tác; chưa thử trình đọc màn hình.
+- Ngày demo cố định ở 22/12/2026 nên trên web chỉ ghi được cho tháng 1. Tháng sau và tháng bị bỏ lỡ chỉ có test
+  bộ tính.
+- Chưa sửa hoặc xóa được lần ghi nhận; chưa có luồng chuyển tiền từ số dư vào mục tiêu.
+- So sánh phương án trong biểu mẫu "Thử lộ trình khác" chưa tính các lần ghi; trang Mục tiêu thì có.
+- Khoản mua giảm phần dành theo đúng giá, chưa xét khoản đó có thay một khoản tùy chọn đã khai báo hay không.
+
 ## 02/12/2026 · Chặng 4: Mô phỏng lương về trễ
 
 Nhánh `feature/salary-delay-simulation` tách từ
@@ -179,7 +281,7 @@ và giá viết hoàn toàn bằng chữ chưa được đọc. Xem mục AI-1 l
 |---|---|---|
 | 3.1 Sổ giao dịch | Trả đủ, trả một phần, G7, chống ghi trùng | Sửa hoặc đảo giao dịch, thu nhập, tiền trọ và tiền ăn |
 | 3.2 Lịch sử | Trang Lịch sử chỉ đọc | Ghi khoản phát sinh, danh mục |
-| 3.3 Tiết kiệm thực tế | – | Toàn bộ: góp tiền, tiến độ, khoản mua làm lùi mốc |
+| 3.3 Tiết kiệm thực tế | Ghi nhận tiền đã để riêng, tiến độ, khoản mua làm lùi mốc (nhánh `feature/savings-progress`, chưa commit) | Sửa hoặc xóa lần ghi; luồng chuyển tiền từ số dư |
 
 ### AI-1: Naive Bayes trong chat (FS-03, FS-12; 02/12/2026, commit `e261443`)
 
@@ -679,7 +781,7 @@ Xem lại tệp HAR và ảnh chụp trước khi chia sẻ, để không lộ t
 9. Tiền là **VND nguyên**, mỗi ô nhập từ 0 đến 1.000.000.000, hiển thị đủ chữ số. Ngày lấy từ hồ sơ, không đọc đồng hồ máy.
 10. Hồ sơ demo là **hồ sơ riêng**, ngoài Minh và Lan; từ 22/12 đến 31/12/2026, tính cả hai đầu là 10 ngày.
 11. **G5:** tiền đã dành cho mục tiêu nằm ngoài số dư, không trừ lần nữa. Khoản dành được lập sau khi nhận thu nhập nên không vào dự kiến kỳ này.
-12. **Chốt lộ trình** chỉ lưu phương án dự kiến: không ghi giao dịch, không đổi số dư, không tăng số đã dành.
+12. **Chốt lộ trình** chỉ lưu phương án dự kiến: không ghi giao dịch, không đổi số dư, không tăng số đã dành. Chốt lại giữ nguyên các lần ghi nhận tiền đã dành (mục 3.3).
 13. **Dự phòng giữ lại (300.000 đ, so với số dư) và dự phòng mỗi tháng (1.000.000 đ, trừ vào thu nhập) là hai trường riêng.** Sửa quỹ dự phòng trong Thiết lập không đổi lộ trình.
 14. **Thiếu tiền ở kỳ hiện tại không trừ vào lộ trình** ở Chặng 2. Khoản mua làm lùi mốc thuộc Chặng 3.
 15. **Xóa khoản muốn mua phải xác nhận.** Hộp hỏi hiện tên và số tiền. Hủy hoặc Escape thì khoản còn nguyên và không lưu gì. Xác nhận mới xóa và lưu; số dư, dự phòng và lộ trình không đổi. Tiền trọ, tiền ăn không xóa được.
