@@ -8,7 +8,7 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 
 Nhánh `feature/savings-progress` tạo từ `677fffb79d8d1c0eb67457012995fb2a8832b029`
 (`feature/salary-delay-simulation`). Trước khi sửa, bản này chạy 762 test, 0 sai. Phần ghi nhận và tiến độ đã vào
-commit `f587341` (đã push). Phần so sánh khi chốt lại lộ trình (quy tắc 9) **chưa commit**.
+commit `f587341` (đã push). Phần so sánh khi chốt lại lộ trình (quy tắc 9) đã lưu ở commit `9860045`, nghiệm thu 816/816 test.
 
 ### Cách hiểu đặc tả
 
@@ -319,7 +319,7 @@ và giá viết hoàn toàn bằng chữ chưa được đọc. Xem mục AI-1 l
 |---|---|---|
 | 3.1 Sổ giao dịch | Trả đủ, trả một phần, G7, chống ghi trùng | Sửa hoặc đảo giao dịch, thu nhập, tiền trọ và tiền ăn |
 | 3.2 Lịch sử | Trang Lịch sử chỉ đọc | Ghi khoản phát sinh, danh mục |
-| 3.3 Tiết kiệm thực tế | Ghi nhận tiền đã để riêng, tiến độ, khoản mua làm lùi mốc (nhánh `feature/savings-progress`, chưa commit) | Sửa hoặc xóa lần ghi; luồng chuyển tiền từ số dư |
+| 3.3 Tiết kiệm thực tế | Ghi nhận tiền đã để riêng, tiến độ, khoản mua làm lùi mốc, so sánh khi chốt lại lộ trình (nhánh `feature/savings-progress`, commit `f587341` và `9860045`, nghiệm thu 816/816 test) | Sửa hoặc xóa lần ghi; luồng chuyển tiền từ số dư |
 
 ### AI-1: Naive Bayes trong chat (FS-03, FS-12; 02/12/2026, commit `e261443`)
 
