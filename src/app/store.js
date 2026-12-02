@@ -8,6 +8,7 @@ import {
 } from '../core/menu.js';
 import { parseVnd } from '../core/money.js';
 import { parseName } from '../core/name.js';
+import { proposeTrial7Replan } from '../core/replan.js';
 import { compareSavings, parseRate } from '../core/savings.js';
 import {
   applyDraft, dismissItem, evaluateDraft, restoreItem, setName, setPrice, startEditItem, startNewItem,
@@ -310,14 +311,16 @@ export function createStore({
       return persist({ ...plan, menu: pickStoredMenu(result.menu) });
     },
 
-    previewMenuReplan() {
+    previewMenuReplan(trial7 = null) {
       menuPreview = null;
       if (hasDraft()) return { status: 'draft_in_progress' };
       const menu = currentMenu();
-      if (!menu) return { status: 'no_menu' };
-      const result = replanMenu(menu, dishes);
+      if (!menu && !trial7) return { status: 'no_menu' };
+      const { scope, ...result } = trial7
+        ? proposeTrial7Replan(menu, dishes, plan.transactions, { ...trial7, asOf: plan.asOf })
+        : replanMenu(menu, dishes);
       if (result.status === 'proposed') {
-        menuPreview = { revision: plan.revision, proposal: result.proposal };
+        menuPreview = { revision: plan.revision, proposal: result.proposal, scope };
       }
       return structuredClone(result);
     },
@@ -327,7 +330,7 @@ export function createStore({
     applyMenuReplan() {
       if (hasDraft()) return { status: 'draft_in_progress' };
       if (!menuPreview || menuPreview.revision !== plan.revision) return { status: 'stale_proposal' };
-      const result = applyMenuProposal(currentMenu(), menuPreview.proposal);
+      const result = applyMenuProposal(currentMenu(), menuPreview.proposal, menuPreview.scope);
       menuPreview = null;
       if (result.status !== 'applied') return result;
       return persist({ ...plan, menu: pickStoredMenu(result.menu) });

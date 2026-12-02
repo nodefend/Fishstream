@@ -167,7 +167,7 @@ const plannedOf = (meals) => meals.filter(({ status }) => status === 'planned');
  * Đề xuất cho các bữa chưa thực hiện. Giữ các bữa khác nếu vẫn trong phần còn lại; vượt thì xếp lại.
  * target là bữa người dùng muốn đổi: chọn đúng dishId, hoặc món khác món đang có.
  */
-function propose(menu, dishes, { spent, committed, fresh = false, target = null }) {
+function propose(menu, dishes, { spent, committed, fresh = false, target = null, scope = null }) {
   assertDishes(dishes);
   assertSpent(spent);
   assertVnd(committed, 'Cam kết chưa trả');
@@ -175,9 +175,12 @@ function propose(menu, dishes, { spent, committed, fresh = false, target = null 
   if (terms.length > 0) return { status: 'unknown_terms', terms };
 
   const next = { ...menu, spent, committed };
-  const limit = remainingOf(next);
-  const planned = plannedOf(menu.meals);
-  const done = menu.meals.filter(({ status }) => status === 'eaten');
+  const limit = scope?.limit ?? remainingOf(next);
+  const allPlanned = plannedOf(menu.meals);
+  const planned = scope ? allPlanned.filter(({ id }) => scope.mealIds.has(id)) : allPlanned;
+  const fixed = menu.meals.filter(({ id, status }) => (
+    status === 'eaten' || (scope && status === 'planned' && !scope.mealIds.has(id))
+  ));
   const entries = planned.map((meal) => {
     const candidates = dishes.filter((dish) => isAllowed(menu, dish, meal.slot));
     if (meal.id !== target?.mealId) return { meal, candidates, kept: candidates.find(({ id }) => id === meal.dishId) };
@@ -195,7 +198,7 @@ function propose(menu, dishes, { spent, committed, fresh = false, target = null 
     const result = fill(
       menu,
       entries.filter(({ kept }) => !kept),
-      [...done, ...keep.map(({ meal }) => meal)],
+      [...fixed, ...keep.map(({ meal }) => meal)],
       limit - sum(keep.map(({ kept }) => costOf(menu, kept))),
     );
     if (result.status === 'filled') {
@@ -206,12 +209,12 @@ function propose(menu, dishes, { spent, committed, fresh = false, target = null 
     const open = entries.map(({ meal, candidates, kept }) => (
       { meal, candidates, keepId: fresh ? undefined : kept?.id }
     ));
-    const result = fill(menu, open, done, limit);
+    const result = fill(menu, open, fixed, limit);
     if (result.status !== 'filled') return result;
     choices = result.choices;
   }
 
-  const plannedBefore = sum(planned.map(({ cost }) => cost));
+  const plannedBefore = sum(allPlanned.map(({ cost }) => cost));
   const changes = planned.flatMap(({ id, date, slot, dishId, name, cost }) => {
     const before = { dishId, name, cost };
     const after = asChoice(menu, choices.get(id));
@@ -233,14 +236,14 @@ function propose(menu, dishes, { spent, committed, fresh = false, target = null 
       plannedAfter,
       totalBefore: menu.spent + menu.committed + plannedBefore,
       totalAfter: spent + committed + plannedAfter,
-      remaining: limit,
+      remaining: remainingOf(next),
     },
   };
 }
 
 /** Xếp lại các bữa chưa thực hiện theo số đã chi mới. fresh: chọn lại từ đầu thay vì đổi ít nhất. */
-export function replanMenu(menu, dishes, { spent = menu.spent, committed = menu.committed, fresh = false } = {}) {
-  return propose(menu, dishes, { spent, committed, fresh });
+export function replanMenu(menu, dishes, { spent = menu.spent, committed = menu.committed, fresh = false, scope = null } = {}) {
+  return propose(menu, dishes, { spent, committed, fresh, scope });
 }
 
 /** Đổi món một bữa chưa thực hiện. Không nêu dishId thì chọn món khác. */
@@ -276,8 +279,11 @@ export function recordMeal(menu, { mealId, status, actualCost = 0, spent = menu.
 }
 
 /** Áp dụng đúng đề xuất đã xem. Đề xuất của phiên bản cũ bị từ chối. @param {Menu} menu @param {MenuProposal} proposal */
-export function applyMenuProposal(menu, proposal) {
+export function applyMenuProposal(menu, proposal, scope = null) {
   if (proposal.baseVersion !== menu.version) return { status: 'stale_proposal' };
+  if (scope && proposal.changes.some(({ mealId }) => !scope.mealIds.has(mealId))) {
+    return { status: 'stale_proposal' };
+  }
   const changes = new Map(proposal.changes.map((change) => [change.mealId, change]));
   const meals = menu.meals.map((meal) => {
     const change = changes.get(meal.id);
@@ -289,6 +295,9 @@ export function applyMenuProposal(menu, proposal) {
     return { ...meal, ...change.after };
   });
   if (changes.size > 0) throw new Error('Đề xuất có bữa không thuộc thực đơn');
+  if (scope && sum(meals.filter(({ id }) => scope.mealIds.has(id)).map(({ cost }) => cost)) > scope.limit) {
+    return { status: 'stale_proposal' };
+  }
   const next = {
     ...menu, version: menu.version + 1, spent: proposal.spent, committed: proposal.committed, meals,
   };

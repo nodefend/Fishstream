@@ -28,6 +28,7 @@ export function mountApp(root, { store, sampleItemIds }) {
   let compared = [];
   let editedItemId = null;
   let currentPage = 'overview';
+  let menuPreviewSource = null;
   /** Số của lượt thử hoặc lượt lập mục tiêu đang mở. */
   let session = 0;
 
@@ -226,11 +227,29 @@ export function mountApp(root, { store, sampleItemIds }) {
     onPreview() {
       dropClosedDrafts();
       const result = store.previewMenuReplan();
-      if (result.status === 'proposed') menuPreview.open(result.proposal);
+      if (result.status === 'proposed') {
+        menuPreviewSource = 'menu';
+        menuPreview.open(result.proposal);
+      }
       return result;
     },
   });
-  const trial7Page = createTrial7Page({ getPlan: () => store.getState().plan });
+  const trial7Page = createTrial7Page({
+    getPlan: () => store.getState().plan,
+    onPreview(input) {
+      dropClosedDrafts();
+      const result = store.previewMenuReplan(input);
+      if (!result.details) {
+        trial7Page.showReplanError('Hãy đóng bản nháp đang mở rồi xem lại đề xuất.');
+        return;
+      }
+      menuPreviewSource = 'trial7';
+      menuPreview.openTrial7(result);
+    },
+    onInvalidate() {
+      if (menuPreviewSource === 'trial7') store.cancelMenuReplan();
+    },
+  });
   const tools = [
     { id: 'menu', label: 'Thực đơn', page: menuPage },
     { id: 'trial7', label: 'Thử ngân sách 7 ngày', page: trial7Page },
@@ -260,9 +279,16 @@ export function mountApp(root, { store, sampleItemIds }) {
       const result = store.applyMenuReplan();
       if (result.status === 'committed') {
         shell.showMessage(result.persisted ? 'Đã lưu thực đơn mới.' : 'Thực đơn mới chỉ giữ trong phiên này.');
+      } else if (menuPreviewSource === 'trial7') {
+        trial7Page.showReplanError(result.status === 'conflict'
+          ? 'Dữ liệu đã đổi ở tab khác. Tải bản mới rồi tính lại đề xuất.'
+          : 'Dữ liệu hoặc hạn mức đã đổi. Hãy tính lại đề xuất trước khi áp dụng.');
       } else if (result.status !== 'conflict') menuPage.showError(result);
     },
-    onClose: () => store.cancelMenuReplan(),
+    onClose() {
+      menuPreviewSource = null;
+      store.cancelMenuReplan();
+    },
   });
 
   const goalPage = createGoalPage({

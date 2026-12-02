@@ -103,21 +103,83 @@ export function createMenuPage({ onCreate, onFoodEntry, onPreview }) {
 export function createMenuPreview({ onApply, onClose }) {
   const summary = el('div', { 'data-part': 'menu-preview-summary' });
   const changes = el('ul', { class: 'items', 'data-part': 'menu-preview-changes' });
+  const cancel = el('button', {
+    type: 'button', class: 'button', 'data-action': 'menu-cancel', onclick: () => node.close(),
+  }, 'Hủy');
+  const apply = el('button', {
+    type: 'button', class: 'button primary', 'data-action': 'menu-apply',
+    onclick(event) {
+      if (!node.open || apply.hidden || event.detail > 1) return;
+      node.close();
+      onApply();
+    },
+  }, 'Áp dụng');
   const node = dialogEl({ class: 'panel', 'aria-labelledby': 'menu-preview-title', onclose: onClose },
     el('header', { class: 'panel-head' }, el('h2', { id: 'menu-preview-title' }, 'Đề xuất xếp lại thực đơn')),
     summary, changes,
-    el('div', { class: 'actions' },
-      el('button', {
-        type: 'button', class: 'button', 'data-action': 'menu-cancel', onclick: () => node.close(),
-      }, 'Hủy'),
-      el('button', {
-        type: 'button', class: 'button primary', 'data-action': 'menu-apply',
-        onclick(event) {
-          if (!node.open || event.detail > 1) return;
-          node.close();
-          onApply();
-        },
-      }, 'Áp dụng')));
+    el('div', { class: 'actions' }, cancel, apply));
+
+  function show(rows, scoped = false) {
+    apply.hidden = scoped && rows.length === 0;
+    setText(cancel, apply.hidden ? 'Đóng' : 'Hủy');
+    changes.replaceChildren(...rows.map(({ date, slot, before, after, difference }) => {
+      const when = el('span', { class: 'muted' }, `${formatDate(date)} · ${MEAL_LABELS[slot]}`);
+      const names = el('span', { class: 'entry-name' }, `${before.name} → ${after.name}`);
+      const prices = scoped ? [el('div', {},
+        when, el('div', {}, names), el('div', {}, `${formatVnd(before.cost)} → ${formatVnd(after.cost)}`))]
+        : [when, names];
+      return el('li', {}, ...prices, el('span', { class: 'item-amount' }, formatVnd(difference)));
+    }));
+    if (!node.open) node.showModal();
+  }
+
+  function budgetCard(label, budget) {
+    return el('section', { class: 'card' }, el('h3', {}, label),
+      el('dl', { class: 'steps' }, ...[
+        ['Hạn mức', budget.limit],
+        ['Đã chi', budget.spent],
+        ['Dự kiến giữ chỗ', budget.reserved],
+        ...(budget.committed ? [['Cam kết chưa trả', budget.committed]] : []),
+        ['Tối đa để đổi món', Math.max(0, budget.cap)],
+      ].flatMap(([title, value]) => [el('dt', {}, title), el('dd', {}, formatVnd(value))])));
+  }
+
+  function averageNote(averages) {
+    if (!averages) {
+      return el('p', { class: 'muted' }, 'Cần biết số người và các bữa hạn mức bao phủ để tính bình quân. Hãy lập Thực đơn trước.');
+    }
+    const { trial, menu, slots } = averages;
+    const low = trial.low || menu.low;
+    return el('section', { class: 'card', 'data-part': 'trial7-average' },
+      el('h3', {}, 'Bình quân cả kỳ'),
+      el('p', { class: 'muted' }, `Giả định cả hai kỳ dành cho ${menu.people} người và các bữa ${slots.map((slot) => MEAL_LABELS[slot].toLowerCase()).join(', ')} theo Thực đơn.`),
+      el('p', {}, `Kỳ thử ${trial.days} ngày · ${formatVnd(trial.perPersonDay)}/người/ngày`),
+      el('p', {}, `Kỳ Thực đơn ${menu.days} ngày · ${formatVnd(menu.perPersonDay)}/người/ngày`),
+      ...(low ? [
+        el('p', { class: 'note', 'data-part': 'trial7-low-budget' },
+          `${trial.low && menu.low ? 'Cả hai kỳ' : trial.low ? 'Kỳ thử' : 'Kỳ Thực đơn'} bình quân dưới 10.000 đ mỗi người mỗi ngày. Nếu bạn tự chi cho tất cả các bữa, mức này có thể khó trang trải đủ bữa theo giá ước tính của Fishstream. Bạn có thực phẩm sẵn hoặc bữa ăn được hỗ trợ không?`),
+        el('p', { class: 'muted' }, 'Phép tính hiện chưa trừ những bữa được hỗ trợ hoặc thực phẩm có sẵn.'),
+      ] : []));
+  }
+
+  function describeTrial7({ status, details, shortage }) {
+    const { trial, menu } = details;
+    if (status === 'trial_over_limit') {
+      return `Đã vượt hạn mức 7 ngày ${formatVnd(details.overLimit)}. Đổi món chỉ thay đổi chi phí dự kiến của các bữa sau, không giảm số đã chi.`;
+    }
+    if (status === 'no_menu') return 'Hãy lập Thực đơn để có bữa có thể điều chỉnh.';
+    if (status === 'no_eligible_meals') return 'Không có bữa chưa thực hiện sau hôm nay trong phần giao giữa hai kỳ.';
+    if (status === 'already_fits') return 'Các bữa đang dự kiến đã vừa cả hai hạn mức.';
+    const binding = trial.cap === menu.cap ? 'cả hai kỳ' : trial.cap < menu.cap ? 'kỳ thử 7 ngày' : 'kỳ Thực đơn';
+    if (status === 'reserved_over_limit') {
+      return `Thực chi và phần giữ chỗ của ${binding} đã vượt hạn mức ${formatVnd(-details.cap)}.`;
+    }
+    if (status === 'over_budget') return `Phương án món rẻ nhất vẫn cần thêm ${formatVnd(shortage)} theo trần của ${binding}.`;
+    if (status === 'no_dish') return 'Danh mục chưa có món phù hợp cho tất cả các bữa trong phạm vi đổi.';
+    if (status === 'unknown_terms') return 'Hãy kiểm tra lại sở thích hoặc món cần tránh trong Thực đơn.';
+    return `Đổi các bữa dưới đây để vừa hạn mức của ${binding}.`;
+  }
+
   return {
     node,
     open(proposal) {
@@ -127,12 +189,22 @@ export function createMenuPreview({ onApply, onClose }) {
         el('p', {}, `Tổng ước tính cả kỳ: ${formatVnd(proposal.totalAfter)}`),
         el('p', {}, proposal.changes.length ? 'Giữ nguyên các bữa đã thực hiện.' : 'Các bữa hiện tại đã phù hợp với số tiền còn lại.'),
       );
-      changes.replaceChildren(...proposal.changes.map(({ date, slot, before, after, difference }) => el('li', {},
-        el('span', { class: 'muted' }, `${formatDate(date)} · ${MEAL_LABELS[slot]}`),
-        el('span', { class: 'entry-name' }, `${before.name} → ${after.name}`),
-        el('span', { class: 'item-amount' }, formatVnd(difference)),
-      )));
-      node.showModal();
+      show(proposal.changes);
+    },
+    openTrial7(result) {
+      const { details, proposal } = result;
+      const reason = describeTrial7(result);
+      summary.replaceChildren(el('div', { class: 'stack' },
+        ...(details.range ? [el('p', {}, `Phạm vi đổi món: ${formatDate(details.range.from)} – ${formatDate(details.range.to)}`)] : []),
+        el('div', { class: 'pair' }, budgetCard('Kỳ thử 7 ngày', details.trial),
+          ...(details.menu ? [budgetCard('Kỳ Thực đơn', details.menu)] : [])),
+        el('p', { class: 'strong', 'data-part': 'trial7-replan-reason' }, reason),
+        ...(proposal ? [
+          el('p', {}, `Trần áp dụng: ${formatVnd(details.cap)} · Các bữa trong phạm vi: ${formatVnd(details.before)} → ${formatVnd(details.after)}`),
+          el('p', {}, `Tổng dự kiến cả kỳ Thực đơn: ${formatVnd(proposal.totalBefore)} → ${formatVnd(proposal.totalAfter)}`),
+        ] : []),
+        averageNote(details.averages)));
+      show(proposal?.changes ?? [], true);
     },
   };
 }

@@ -4,6 +4,92 @@
 
 Fishstream cho người dùng thấy hậu quả của một khoản chi **trước khi** chi và tìm lộ trình đạt mục tiêu tiết kiệm. Đặc tả: [product-spec.md](product-spec.md). Giao diện: [ui-reference.md](design/ui-reference.md). Bảng công việc tổng thể (bản khôi phục): [project-plan.md](project-plan.md).
 
+## 02/12/2026 · Mục 5.3: Điều chỉnh bữa còn lại từ kỳ thử 7 ngày (FS-12)
+
+Nhánh `feature/trial7-meal-replan` tách từ `b8bd5e8c1d63a08d9302f3b8ecef633ca95aed45`
+trên `feature/budget-trial-7d-ui` (827 test ở mốc nền).
+
+### Quy tắc
+
+- Chỉ đổi bữa `planned` từ ngày sau `asOf` trong phần giao của hai kỳ. Các bữa hôm nay,
+  quá ngày, đã ăn, đã bỏ hoặc ngoài phạm vi được giữ nguyên. Mỗi kỳ có trần riêng bằng
+  hạn mức trừ thực chi và chi phí dự kiến của các bữa `planned` được giữ trong kỳ đó.
+  Trần Thực đơn còn trừ cam kết chưa trả theo bộ tính Thực đơn, hiện bằng 0.
+  Bộ xếp món dùng trần nhỏ hơn. Tổng thực chi đọc theo ngày giao dịch từ sổ Ăn uống.
+- Hộp xem trước hiển thị thực chi, dự kiến giữ chỗ, trần của từng kỳ, giá món trước/sau
+  và lý do. **Áp dụng** chỉ hiện khi có món đổi phù hợp cả hai trần. **Hủy** và **Escape**
+  bỏ đề xuất. Áp dụng chỉ lưu kế hoạch món. Sửa đầu vào, thay đổi kế hoạch hoặc lưu từ
+  tab khác làm đề xuất cũ hết hiệu lực và cần xem lại trước khi áp dụng.
+- Bình quân dùng **hạn mức của cả kỳ thử / 7 ngày** và **ngân sách Thực đơn / số ngày
+  của cả kỳ Thực đơn**, mỗi kết quả chia thêm cho số người. Hộp nêu giả định kỳ thử
+  dùng cùng số người và phạm vi bữa với Thực đơn. So sánh ngân sách với
+  `10.000 × số người × số ngày` trước khi làm tròn số hiển thị. Chỉ cảnh báo khi nhỏ hơn.
+  Khi thiếu số người, ngày hoặc phạm vi bữa, cần xác định phạm vi trước khi kết luận.
+- Cảnh báo cho phép xem phép tính và tiếp tục với phương án hợp lệ. Câu hỏi về thực phẩm
+  có sẵn hoặc bữa được hỗ trợ giúp làm rõ chi phí. App hiện chưa có dữ liệu để đưa hai
+  yếu tố này vào phép tính. Cảnh báo không dùng để đánh giá dinh dưỡng, đặt giá 0 đ
+  hay bỏ bữa.
+
+### Cách chạy lại trên web
+
+Chạy `python -B tools/serve.py` từ thư mục gốc. Dùng hồ sơ trình duyệt thử mới.
+Để tái tạo đúng dữ liệu ca chính, chạy đoạn sau trong DevTools Console trên app
+rồi tải lại. Dữ liệu thử này thay bản lưu demo trong hồ sơ đang mở.
+
+```js
+const { createStudentPlan } = await import('/src/data/sample-student.js');
+const { addDays } = await import('/src/core/dates.js');
+const plan = createStudentPlan();
+const slots = ['lunch', 'dinner'];
+const startDate = '2026-12-21';
+const days = 6;
+plan.revision = 1;
+plan.balance = 3_500_000;
+plan.menu = {
+  budget: 860_000, days, startDate, slots, people: 1, version: 1,
+  likes: { dishes: [], ingredients: [] }, avoid: { dishes: [], ingredients: [] },
+  meals: Array.from({ length: days }, (_, i) => addDays(startDate, i)).flatMap((date) =>
+    slots.map((slot) => ({
+      id: `${date}:${slot}`, date, slot, dishId: 'bo-xao', name: 'Cơm bò xào rau', cost: 50_000,
+      status: date === startDate && slot === 'lunch' ? 'eaten' : date <= plan.asOf ? 'skipped' : 'planned',
+    }))),
+};
+plan.transactions = [
+  { id: 'shared', type: 'expense', category: 'food', name: 'Ghi từ bữa ăn', amount: 450_000,
+    date: startDate, mealId: `${startDate}:lunch` },
+  { id: 'menu-only', type: 'expense', category: 'food', name: 'Ngoài kỳ thử', amount: 50_000, date: '2026-12-25' },
+];
+localStorage.setItem(`fishstream:v1:${plan.profileId}:${plan.asOf}`, JSON.stringify({
+  schemaVersion: 5, profileId: plan.profileId, stageId: plan.asOf, plan,
+}));
+```
+
+1. Mở **Công cụ → Thử ngân sách 7 ngày**, nhập **630.000 đ** và **18/12/2026**.
+   Bấm **Thử → Xem đề xuất điều chỉnh bữa còn lại**. Chỉ bữa ngày **23–24/12** được đổi.
+   Kỳ thử đã chi **450.000 đ**, giữ chỗ **0 đ**, trần **180.000 đ**. Thực đơn đã chi
+   **500.000 đ**, giữ chỗ **200.000 đ**, trần **160.000 đ**. Đề xuất giảm bốn bữa từ
+   **200.000 đ** xuống **159.000 đ**.
+2. Thử **Hủy** và **Escape**. Mở lại với hạn mức **400.000 đ**. Hộp báo đã vượt
+   **50.000 đ**, số đã chi vẫn **450.000 đ**, không có nút Áp dụng.
+3. Thử lại **630.000 đ** và **Áp dụng**. Tải lại. Kiểm các bữa ngoài phạm vi, hai
+   dòng Lịch sử và số dư **3.500.000 đ** giữ nguyên.
+
+### Kết quả
+
+- `python -B tools/run_tests.py` chạy **838 test, 838 đạt, 0 sai**, gồm 11 test mới.
+  Ca trần 7 ngày chặt hơn giữ chỗ **100.000 đ** cho bữa hôm nay và quá ngày, để lại
+  **80.000 đ** cho bốn bữa. Đã kiểm món rẻ nhất vẫn vượt trần, kỳ giao một phần,
+  thay đổi đầu vào, cập nhật từ tab khác và bản lưu sau khi áp dụng.
+- **Web trên Chromium headless:** đã xác nhận ca chính **159.000/160.000 đ**, Hủy,
+  Escape, vượt **50.000 đ**, Áp dụng và tải lại. Với dữ liệu ca cảnh báo 1 người trong
+  30 ngày, **300.000 đ** cho **10.000 đ/người/ngày** và không cảnh báo,
+  **270.000 đ** cho **9.000 đ/người/ngày** và vẫn cho áp dụng phương án hợp lệ.
+- **Hồi quy trên web:** FS-11 vẫn đối chiếu đúng giao dịch và số dư ở **320/360 px**.
+  Luồng xếp lại cả kỳ từ Thực đơn vẫn lưu đề xuất **1.799.000 đ** với một giao dịch.
+  Chromium trên máy đám mây dùng wrapper tạm thêm `--no-sandbox`.
+- Chưa kiểm trực tiếp trên thiết bị cảm ứng, trình đọc màn hình hoặc bằng trình duyệt
+  có giao diện. Chưa có dữ liệu bữa được hỗ trợ hoặc thực phẩm sẵn để điều chỉnh giá.
+
 ## 02/12/2026 · Mục 5.2: Thử ngân sách 7 ngày (FS-11)
 
 Nhánh `feature/budget-trial-7d-ui` tách từ `986c92d17937b83e0cc3d4873f9992927d263b43`

@@ -33,7 +33,8 @@ function limitError(input, parsed) {
   return SETTINGS_ERRORS[parsed.error];
 }
 
-export function createTrial7Page({ getPlan }) {
+export function createTrial7Page({ getPlan, onPreview, onInvalidate }) {
+  let submitted = null;
   const heading = el('h1', { tabindex: '-1' }, 'Thử ngân sách 7 ngày');
   const limit = field('trial7-limit', 'Hạn mức ăn uống (đ)', { type: 'text', inputmode: 'numeric', autocomplete: 'off' });
   const start = field('trial7-start', 'Ngày bắt đầu', { type: 'date' });
@@ -63,13 +64,26 @@ export function createTrial7Page({ getPlan }) {
   const details = el('details', { class: 'card' },
     el('summary', { class: 'button', 'data-action': 'trial7-view-transactions' }, 'Xem giao dịch trong kỳ'),
     empty, items);
-  const results = el('div', { class: 'stack', hidden: true, 'data-part': 'trial7-results' }, card, progress, details);
-  const node = el('section', { class: 'tool-page' }, heading, form, results);
+  const preview = el('button', {
+    type: 'button', class: 'button', 'data-action': 'trial7-replan',
+    onclick() { if (submitted) onPreview(submitted); },
+  }, 'Xem đề xuất điều chỉnh bữa còn lại');
+  const results = el('div', { class: 'stack', hidden: true, 'data-part': 'trial7-results' },
+    card, progress, el('div', { class: 'card-actions' }, preview), details);
+  const replanError = el('p', { class: 'error', role: 'status', hidden: true, 'data-part': 'trial7-replan-error' });
+  const node = el('section', { class: 'tool-page' }, heading, form, replanError, results);
+
+  function invalidate() {
+    if (submitted) onInvalidate();
+    submitted = null;
+    replanError.hidden = true;
+    results.hidden = true;
+  }
 
   for (const entry of [limit, start]) {
     entry.input.addEventListener('input', () => {
       setError(entry);
-      results.hidden = true;
+      invalidate();
     });
   }
 
@@ -112,29 +126,34 @@ export function createTrial7Page({ getPlan }) {
 
   function submit(event) {
     event.preventDefault();
+    invalidate();
     const amount = parseVnd(limit.input.value);
     const limitMessage = limitError(limit.input, amount);
     const dateMessage = dateError(start.input);
     setError(limit, limitMessage);
     setError(start, dateMessage);
     if (limitMessage || dateMessage) {
-      results.hidden = true;
       (limitMessage ? limit.input : start.input).focus();
       return;
     }
 
     const { asOf, transactions } = getPlan();
-    render(calculateTrial7({ limit: amount.value, startDate: start.input.value, asOf, transactions }), asOf);
+    submitted = { limit: amount.value, startDate: start.input.value };
+    render(calculateTrial7({ ...submitted, asOf, transactions }), asOf);
   }
 
   return {
     node,
     focus() { heading.focus(); },
+    showReplanError(message) {
+      setText(replanError, message);
+      replanError.hidden = false;
+    },
     reset() {
+      invalidate();
       form.reset();
       setError(limit);
       setError(start);
-      results.hidden = true;
       details.open = false;
       items.replaceChildren();
     },
