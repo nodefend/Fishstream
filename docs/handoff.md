@@ -7,6 +7,49 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
+## 03/12/2026 · Nghiệm thu demo Claymorphism (6923410)
+
+Đã đối chiếu HEAD của worktree với `origin/feature/fishstream-clay-ui`.
+Cả hai cùng trỏ tới `69234109e46d9c853516245ce11f7a3f111e8646`.
+Cây làm việc sạch trước khi kiểm.
+
+### Chế độ khách
+
+Chạy `python tools/serve.py` và kiểm trên Chromium 156 headless ở desktop
+1440 × 960 và mobile 390 × 844. Kết quả **4/4** ca chế độ khách đạt.
+
+| Ca | Kết quả | Đối chiếu |
+| --- | --- | --- |
+| Tổng quan | Đạt trên desktop và mobile | Demo có số dư 4.000.000 đ, dự kiến 3.206.000 đ, dự phòng 300.000 đ và có thể chi thêm 49.400 đ/ngày. Ảnh cục bộ tải đủ, trang không cuộn ngang. |
+| Linh vật cá mở chat | Đạt trên desktop và mobile | Bấm trực tiếp vào hình cá mở khung chat và đặt tiêu điểm ở ô nhập. |
+| Thử khoản chi → Hủy | Đạt trên desktop và mobile | Nhập 250.000 đ rồi bấm Hủy. Số dư vẫn 4.000.000 đ và bản lưu khớp trước và sau. |
+| Chat đổi một bữa → Áp dụng → tải lại | Đạt trên desktop và mobile | Chỉ món của bữa tối 23/12 thay đổi. Tải lại giữ đúng bản lưu, số dư và Lịch sử khớp trước và sau. |
+
+Để chạy lại phần đổi món trên hồ sơ khách mới, chọn demo 4.000.000 đ.
+Trong chat, lập thực đơn 30 ngày cho 2 người, ngân sách 3.000.000 đ, ăn
+trưa và tối, tránh tôm. Áp dụng bản xem trước 60 bữa. Gửi “Đổi bữa tối
+ngày 23/12 giúp mình”, xem đề xuất, áp dụng rồi tải lại. Với cùng thực đơn
+ban đầu, bữa tối 24/12 có thể báo cần đổi thêm bữa khác để vừa ngân sách.
+Nút Áp dụng được ẩn đúng theo điều kiện này.
+
+Bộ test `python -B tools/run_tests.py` đạt **967/967**. Các ca đồng bộ trong
+bộ test dùng Supabase giả. Chưa phát hiện lỗi cản trở kịch bản khách đã kiểm.
+
+### Supabase thử
+
+Workspace và cấu hình môi trường chưa có Project URL và anon public key
+của dự án thử. App mở ở chế độ khách. Tài khoản Minh/Lan trên dự án thử
+chưa xác minh được. Cách cấp cấu hình cục bộ nằm trong
+[hướng dẫn Supabase](supabase-setup.md#3-điền-cấu-hình-cho-app).
+
+| Ca | Kết quả trên Supabase thật |
+| --- | --- |
+| Giữ phiên đăng nhập sau tải lại | Chưa kiểm |
+| Đăng xuất trình duyệt A, trình duyệt B vẫn làm mới phiên và lưu được | Chưa kiểm |
+| Từ chối bản cũ của B ghi đè bản mới của A | Chưa kiểm |
+| RLS tách Minh/Lan, Minh không đọc hoặc sửa được bản lưu Lan | Chưa kiểm |
+| Mất phiên hiển thị yêu cầu đăng nhập lại và giữ dữ liệu khách | Chưa kiểm |
+
 ## 03/12/2026 · ML.1–ML.2: Dự báo chi ăn uống tuần tới
 
 Nhánh `feature/weekly-food-forecast`, nền `26d9178e89df9df86c09670f6987b14e0fc2d925`.
