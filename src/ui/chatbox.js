@@ -27,19 +27,23 @@ export function createChatbox({ onAction, getTrial7, communication, menuCatalog 
   const send = el('button', {
     type: 'submit', class: 'button primary', 'data-action': 'chat-send',
   }, 'Gửi');
+  const fishAsset = new URL('../assets/clay/fish.webp', import.meta.url).href;
   const launcher = el('button', {
     type: 'button', class: 'button primary chat-launcher', 'data-action': 'chat-toggle',
     'aria-expanded': 'false', 'aria-controls': 'fishstream-chat-panel',
     onclick: () => { if (panel.hidden) open(); else close(); },
-  }, 'Hỏi Fishstream');
+  }, el('img', { class: 'chat-launcher-fish', src: fishAsset, alt: '', width: 56, height: 56 }),
+  'Hỏi Fishstream');
   const panel = el('section', {
     id: 'fishstream-chat-panel', class: 'chat-panel', hidden: true, role: 'dialog',
     'aria-labelledby': 'chat-title', 'aria-describedby': 'chat-subtitle', 'data-part': 'chat-panel',
   },
   el('header', { class: 'chat-header' },
-    el('div', {},
-      el('h2', { id: 'chat-title' }, 'Trợ lý Fishstream'),
-      el('p', { id: 'chat-subtitle' }, 'Giải thích từ số liệu kế hoạch')),
+    el('div', { class: 'chat-heading' },
+      el('img', { src: fishAsset, alt: '', width: 72, height: 72 }),
+      el('div', {},
+        el('h2', { id: 'chat-title' }, 'Trợ lý Fishstream'),
+        el('p', { id: 'chat-subtitle' }, 'Giải thích từ số liệu kế hoạch'))),
     el('div', { class: 'chat-controls' },
       el('button', {
         type: 'button', class: 'button small', 'data-action': 'chat-clear',

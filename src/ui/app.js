@@ -451,24 +451,6 @@ export function mountApp(root, {
     },
   });
 
-  const shell = createShell({
-    profileName,
-    profileSessionOnly,
-    pages: [
-      { id: 'overview', label: 'Tổng quan', page: overview },
-      { id: 'goal', label: 'Mục tiêu', page: goalPage },
-      { id: 'menu', label: 'Công cụ', page: toolsPage },
-      { id: 'history', label: 'Lịch sử', page: history },
-      { id: 'settings', label: 'Thiết lập', page: settings },
-    ],
-    onOpen(id) {
-      openPage(id);
-      if (id === 'menu') tools[0].button.focus();
-    },
-    onReload: () => reload(),
-    headerExtra: accountBar?.node ?? null,
-  });
-
   function openCashflowTrial(dialog) {
     if (!simulator.isOpen || store.getState().trial?.draft.mode !== 'add') return;
     simulator.close();
@@ -612,6 +594,25 @@ export function mountApp(root, {
     },
   });
 
+  const shell = createShell({
+    profileName,
+    profileSessionOnly,
+    pages: [
+      { id: 'overview', label: 'Tổng quan', page: overview },
+      { id: 'goal', label: 'Mục tiêu', page: goalPage },
+      { id: 'history', label: 'Lịch sử', page: history },
+      { id: 'menu', label: 'Công cụ', page: toolsPage },
+      { id: 'settings', label: 'Thiết lập', page: settings },
+    ],
+    onOpen(id) {
+      openPage(id);
+      if (id === 'menu') tools[0].button.focus();
+    },
+    onReload: () => reload(),
+    headerExtra: accountBar?.node ?? null,
+    assistant: chatbox.node,
+  });
+
   function render(state) {
     shell.render(state);
     overview.render(state);
@@ -626,7 +627,7 @@ export function mountApp(root, {
   root.replaceChildren(
     shell.node, simulator.node, ...cashflowTrials.map((dialog) => dialog.node),
     compare.node, confirm.node, payDialog.node, removeConfirm.node,
-    goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node, foodDialog.node, menuPreview.node,
+    goalForm.node, goalCompare.node, goalPreview.node, savings.node, foodDialog.node, menuPreview.node,
     contribution.node, contributionRemove.node, entryDialog.node, correction.node,
     ...(accountBar ? [accountBar.dialog] : []),
   );

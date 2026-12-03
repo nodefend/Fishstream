@@ -208,7 +208,7 @@ uiTest('thanh toán: tên có ký tự HTML hiện như chữ thường', async 
   await pay(app);
   deepEqual(names(app, 'history'), [name]);
   deepEqual(names(app, 'paid-items'), [name]);
-  equal(app.$('img'), null);
+  equal(app.$('img[src="x"], [onerror]'), null);
 });
 
 uiTest('khoản đã trả: tên tự động của khoản mới không trùng', async (app) => {

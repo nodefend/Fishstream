@@ -28,18 +28,23 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
     perDay, headline, detail,
     el('details', {}, el('summary', { class: 'button' }, 'Xem cách tính'), steps));
 
-  const summaryCard = (label, value) => el('div', { class: 'card' }, el('dt', {}, label), value);
+  const summaryCard = (label, value, icon) => el('div', { class: `card overview-stat overview-stat-${icon}` },
+    el('dt', {}, label), value,
+    el('img', {
+      class: 'stat-icon', src: new URL(`../assets/clay/${icon}.webp`, import.meta.url).href,
+      alt: '', width: 96, height: 96,
+    }));
 
-  const node = el('section', { class: 'page' },
-    el('h1', {}, 'Kế hoạch tháng'), period,
+  const node = el('section', { class: 'page overview' },
+    el('header', { class: 'page-heading' }, el('h1', {}, 'Kế hoạch tháng'), period),
     el('dl', { class: 'summary' },
-      summaryCard('Số dư thực tế', balance),
-      summaryCard('Dự kiến trong kỳ', expected),
-      summaryCard('Dự phòng muốn giữ', reserve)),
+      summaryCard('Số dư thực tế', balance, 'wallet'),
+      summaryCard('Dự kiến trong kỳ', expected, 'calendar-coin'),
+      summaryCard('Dự phòng muốn giữ', reserve, 'shield')),
     el('div', { class: 'columns' },
-      el('section', { class: 'card', 'aria-label': 'Khoản sắp chi' },
-        el('h2', {}, 'Khoản sắp chi'), items, uncountedGroup, paidGroup,
-        el('div', { class: 'actions' }, tryButton, goalButton)),
+      el('section', { class: 'card overview-expenses', 'aria-label': 'Khoản sắp chi' },
+        el('h2', {}, 'Khoản sắp chi'),
+        el('div', { class: 'actions' }, tryButton, goalButton), items, uncountedGroup, paidGroup),
       result));
 
   function paidRow({ id, name, amount }, recurring) {
@@ -103,7 +108,7 @@ export function createOverview({ sampleItemIds, onTry, onPay, onEdit, onRemove, 
           onclick: () => onEdit(item.id),
         }, 'Sửa'),
         el('button', {
-          type: 'button', class: 'button small', 'data-remove': item.id,
+          type: 'button', class: 'button small button-delete', 'data-remove': item.id,
           'aria-label': `Xóa ${item.name}, ${amount}`,
           onclick: () => onRemove(item),
         }, 'Xóa')]))]),

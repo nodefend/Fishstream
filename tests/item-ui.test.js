@@ -306,7 +306,7 @@ uiTest('tên có ký tự HTML hiện như chữ thường', async (app) => {
   await remove(app, 'item-1');
   has(app.main('message'), name);
   has(app.dialog('remove').textContent, name);
-  equal(app.$('img'), null);
+  equal(app.$('img[src="x"], [onerror]'), null);
 });
 
 uiTest('tên tự đặt không trùng khoản đang có sau khi xóa', async (app) => {

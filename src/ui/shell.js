@@ -2,9 +2,9 @@ import { el, renderNotices, setText } from './dom.js';
 
 /**
  * Khung chung: menu, thông báo và các trang. Mỗi lúc chỉ hiện một trang.
- * headerExtra (nếu có) nằm bên phải tên app, ví dụ góc tài khoản và trạng thái đồng bộ.
+ * headerExtra chứa tài khoản và trạng thái đồng bộ, assistant chứa nút và khung chat.
  */
-export function createShell({ pages, onOpen, onReload, profileName, profileSessionOnly, headerExtra = null }) {
+export function createShell({ pages, onOpen, onReload, profileName, profileSessionOnly, headerExtra = null, assistant }) {
   const notices = el('div', { role: 'status', 'data-part': 'notices' });
   const message = el('p', { class: 'message', role: 'status', 'data-part': 'message' });
   const action = el('div', { class: 'message-action', 'data-part': 'message-action' });
@@ -16,10 +16,12 @@ export function createShell({ pages, onOpen, onReload, profileName, profileSessi
     class: 'brand-profile', 'data-part': 'active-profile',
   }, `${profileName} · Dữ liệu mẫu`)] : [];
   const node = el('div', { class: 'shell' },
-    headerExtra
-      ? el('header', { class: 'brand brand-bar' }, el('span', { class: 'brand-name' }, 'Fishstream', ...profile), headerExtra)
-      : el('header', { class: 'brand' }, 'Fishstream', ...profile),
-    el('nav', { class: 'menu', 'aria-label': 'Menu chính' }, ...links.values()),
+    el('aside', { class: 'sidebar' },
+      el('div', { class: 'sidebar-head' },
+        el('div', { class: 'brand' }, el('span', { class: 'brand-name' }, 'Fishstream'), ...profile),
+        assistant),
+      el('nav', { class: 'menu', 'aria-label': 'Menu chính' }, ...links.values())),
+    ...(headerExtra ? [el('header', { class: 'brand-bar' }, headerExtra)] : []),
     el('main', {}, ...(profileSessionOnly ? [el('p', {
       class: 'notice', role: 'status', 'data-part': 'profile-session-only',
     }, 'Lựa chọn hồ sơ chỉ giữ trong phiên này.')] : []), notices, message, action, ...pages.map(({ page }) => page.node)));
