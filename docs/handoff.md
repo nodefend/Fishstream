@@ -7,6 +7,94 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
+## 03/12/2026 · ML.1–ML.2: Dự báo chi ăn uống tuần tới
+
+Nhánh `feature/weekly-food-forecast`, nền `26d9178e89df9df86c09670f6987b14e0fc2d925`.
+Thực nghiệm bằng [ml/food_forecast.py](../ml/food_forecast.py).
+
+### Dữ liệu và cách kiểm
+
+- Repo và tài liệu đính kèm nêu kỳ mẫu 02/09–30/11/2026. Không tìm thấy
+  sổ giao dịch đầy đủ cho kỳ đó. Lịch sử khoản lặp là bằng chứng minh họa.
+  Hai hồ sơ trong `supabase/demo-states.json` có 1 và 3 giao dịch Ăn uống,
+  đều thiếu xác nhận tuần ghi đủ. Kiểm riêng mỗi hồ sơ cho **0 tuần đủ,
+  0 mẫu và 0 dự báo được chấm**.
+- Lượt chạy bên dưới dùng **dữ liệu giả do script sinh**. Có **12 tuần
+  ghi đủ** từ 07/09 đến 29/11/2026, gồm tuần 05/10 chi **0 đ**. Hai tuần
+  lẻ ở đầu và cuối có giao dịch nhưng thiếu xác nhận. Có **8 mẫu** gồm
+  4 tuần đầu vào liên tiếp và 1 tuần đích. Ba mốc đầu có ít hơn 3 mẫu
+  huấn luyện nên cả hai phương pháp đều bỏ qua. Đặc tả dùng mức chi khai
+  báo ở màn dự báo khi lịch sử có dưới 4 tuần ghi đủ. Các ngày mốc
+  bên dưới là ngày thứ Hai của tuần đích.
+- Mỗi mốc dự báo chỉ dùng giao dịch và xác nhận đã có tới hết Chủ nhật
+  trước đó. Trung vị lấy trên đúng 4 giá trị đầu vào của MLP. Các mốc
+  phát triển mở rộng tập huấn luyện từ 3 lên 5 mẫu. Hai tuần cuối (16/11
+  và 23/11) dành để đánh giá cuối. MLP dùng 6 mẫu đã có tới 15/11 ở cả
+  hai mốc cuối. Dữ liệu tuần 16/11 đã quan sát được dùng làm đầu vào
+  dự báo tuần 23/11, còn tập huấn luyện giữ nguyên.
+- Đặt trước một lớp ẩn 4 nút, solver `lbfgs`, `alpha=0.1` và 5 seed.
+  Seed chính là 42. Mỗi lần huấn luyện, hai `StandardScaler` của đầu vào
+  và đầu ra chỉ học từ mẫu huấn luyện. MAE dùng VND/tuần trên dự báo chưa
+  làm tròn, với dự báo âm của MLP đưa về 0 đ.
+
+### Kết quả trên dữ liệu giả
+
+| Tập | Tuần đích huấn luyện | Tuần đích kiểm thử | Số dự báo mỗi phương pháp | MAE trung vị (đ/tuần) | MAE MLP seed 42 (đ/tuần) |
+| --- | --- | --- | ---: | ---: | ---: |
+| Cuốn chiếu phát triển | 05/10–02/11 | 26/10–09/11 | 3 | 31.666,67 | 406.077,53 |
+| Đánh giá cuối | 05/10–09/11 | 16/11–23/11 | 2 | 23.750,00 | 233.404,02 |
+
+Ở tập đánh giá cuối, MAE MLP qua 5 seed dao động từ **44.083,48** đến
+**233.404,02 đ/tuần**. Kết quả chỉ kiểm chứng quy trình. Dữ liệu giả và
+5 mốc chấm chưa đủ để chọn mô hình dự báo cho dữ liệu thật.
+
+### Chạy lại
+
+Dùng Python 3.12. Lượt chạy đã dùng scikit-learn 1.8.0, NumPy 2.3.5 và SciPy 1.17.0.
+
+```sh
+python -m pip install "scikit-learn==1.8.0" "numpy==2.3.5" "scipy==1.17.0"
+python -B ml/food_forecast.py --demo
+python -B -m unittest discover -s ml -v
+python -B tools/run_tests.py
+```
+
+Khi có sổ của một hồ sơ, chạy:
+
+```sh
+python -B ml/food_forecast.py --ledger ledger.json --coverage coverage.json
+```
+
+`ledger.json` nhận một bản lưu Fishstream có `plan.transactions`, hoặc đối tượng
+có `transactions` trực tiếp. `coverage.json` ghi ngày chốt quan sát (bao gồm
+ngày đó) và ánh xạ **thứ Hai của tuần → ngày xác nhận ghi đủ**, ví dụ:
+
+```json
+{
+  "observed_through": "2026-11-30",
+  "confirmed_weeks": {
+    "2026-11-16": "2026-11-22",
+    "2026-11-23": "2026-11-29"
+  }
+}
+```
+
+Chỉ giao dịch chi có mã `food` và còn hiệu lực được cộng vào tuần của
+`date`. Khoản đã đảo cùng dòng đảo bị loại, bản sửa còn hiệu lực được tính
+theo `date` của giao dịch thay thế. Báo cáo JSON để `null` cho tuần chưa
+xác nhận và `0` cho tuần được xác nhận chi 0 đ. Mặc định giữ 2 tuần lịch
+trọn vẹn mới nhất. Nếu tuần cuối thiếu nhãn, mốc đó bị bỏ qua.
+
+Bản lưu hiện tại thiếu ngày ghi nhận riêng. Với dữ liệu thật, bổ sung
+`available_on` ở từng dòng nếu giao dịch được nhập hoặc sửa sau ngày ghi
+trên sổ. Nếu trường này vắng, script giả định giao dịch hoặc dòng đảo
+có sẵn vào `date`. Bản sửa chỉ có sẵn từ ngày của dòng đảo trở đi. Việc
+đánh giá lại từ bản lưu thiếu ngày ghi nhận có thể sai về thông tin thực
+sự có sẵn ở từng mốc.
+
+**Kiểm thử**. Bộ test ML đạt **9/9**. Bộ test app đạt **967/967**. Hai lần chạy
+`--demo` trên cùng môi trường cho báo cáo JSON giống nhau.
+
 ## 03/12/2026 · Chat lập thực đơn tháng và đổi một bữa (FS-07)
 
 Nhánh `feature/ai-meal-chat-completion` tách từ
