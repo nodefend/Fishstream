@@ -66,3 +66,21 @@ Kế hoạch đã chốt nằm trong `localStorage` của trình duyệt, không
 | `src/ui` | Màn hình |
 | `tests`, `tools` | Kiểm thử, máy chủ cục bộ |
 | `docs` | Đặc tả, thiết kế, bàn giao |
+
+## Dashboard React (prototype độc lập)
+
+Thư mục [`dashboard/`](dashboard/) chứa giao diện thử nghiệm React + TypeScript của nhánh `feature/user-dashboard-design`. Bản demo chính vẫn chạy từ thư mục gốc bằng `python tools/serve.py`. Dashboard dùng dữ liệu mẫu riêng, chưa kết nối store/sổ giao dịch/Supabase thật; không dùng nó thay cho bản demo chính. Xem [hướng dẫn Dashboard](dashboard/README.md).
+
+```sh
+cd dashboard
+npm ci
+npm run dev
+```
+
+## Ghi chú hợp nhất nhánh
+
+- Giữ nguyên mã ứng dụng chính và bộ kiểm thử ở mốc `4ef558da0a1a0881b3b8ec366f841cc21cd97562` (PR #1).
+- `docs/phase-2-roadmap` và `feature/trial7-meal-replan`: nội dung lộ trình Phase 2 và biên bản nghiệm thu đã có trong tài liệu main; giữ bản cập nhật mới hơn, không ghi đè tài liệu.
+- `feature/spending-simulation`: giữ lịch sử commit; trợ lý OpenAI cũ không được đưa vào mã chạy vì đã được thay thế bởi trợ lý cục bộ theo đặc tả bản demo. Không yêu cầu khóa API LLM.
+- `feature/user-dashboard-design`: giữ toàn bộ cây thư mục `dashboard/` riêng biệt; không thay thế giao diện chính.
+- Chưa chạy lại bộ kiểm thử sau hợp nhất; kết quả trong `docs/handoff.md` thuộc các mốc đã ghi ở đó.
