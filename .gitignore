@@ -1,0 +1,5 @@
+__pycache__/
+
+# Chặng 7: cấu hình và khóa Supabase thật không đưa lên Git.
+.env
+src/config/supabase-config.js
