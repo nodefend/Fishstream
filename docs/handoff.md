@@ -40,25 +40,33 @@ bộ test dùng Supabase giả. Bộ test ML `python -B -m unittest discover -s 
 đạt **9/9**. Dự báo chi ăn uống tuần tới là thực nghiệm riêng. Chưa phát
 hiện lỗi cản trở kịch bản khách đã kiểm.
 
-### Supabase thử
+### Rà lại PR #1
 
-Mốc đối chiếu cho lượt nghiệm thu tiếp theo là
-`1cdb695543bf7245f6b145b3d8b1a6130ffe2441`. Cấu hình và tài khoản thử
-được chuẩn bị trên Windows. Worktree Cloud Linux hiện tại chưa truy cập
-được checkout Windows và chưa có cấu hình thử để mở phiên đăng nhập.
-Cách cấp cấu hình cục bộ nằm trong
-[hướng dẫn Supabase](supabase-setup.md#3-điền-cấu-hình-cho-app).
+Khi bắt đầu lượt rà này, HEAD của PR #1, `origin/feature/fishstream-clay-ui`
+và checkout đều là `1a70da1d2b803b7d20ff33148075ac376183ddd1`. Chạy lại
+trên Cloud Linux ở mốc đó, bộ test app đạt **967/967** và demo khách đạt
+**4/4** trên Chromium 156 headless ở desktop 1440 × 960 và mobile
+390 × 844. Bộ test ML **9/9** là kết quả đã ghi ở lượt chốt trước tại
+cùng mốc. Lượt rà này chỉ cập nhật tài liệu.
 
-| Ca | Kết quả trên Supabase thật | Quan sát hoặc bước tiếp theo |
+### Supabase thật
+
+Biên bản cho bốn ca trên Windows chưa có trong PR #1 hoặc workspace hiện
+tại. Cấu hình thử ở Windows chưa được cấp cho worktree Cloud Linux.
+Các kết quả chạy cục bộ với Supabase giả được giữ làm kiểm thử hồi quy.
+
+| Ca | Kết quả | Môi trường, SHA và quan sát |
 | --- | --- | --- |
-| RLS tách Minh/Lan | **Đạt qua API** | Theo kết quả Claude kiểm tại commit `6923410`, Minh đọc được bản lưu của mình, không đọc hoặc sửa được bản lưu Lan. Đối chiếu sau ca kiểm cho thấy bản lưu Lan giữ nguyên. |
-| Giữ phiên đăng nhập sau tải lại | Chưa kiểm | Trong hồ sơ trình duyệt A, đăng nhập Minh rồi tải lại. Kiểm màn vẫn hiển thị tài khoản Minh và dữ liệu cloud đã nạp. |
-| Đăng xuất A, B tiếp tục làm mới phiên và lưu được | Chưa kiểm | Đăng nhập Minh độc lập ở A và B. Đăng xuất A, quan sát yêu cầu làm mới phiên của B thành công rồi lưu. Tải lại B để xác nhận dữ liệu cloud tồn tại. |
-| Từ chối bản cũ của B ghi đè bản mới của A | Chưa kiểm | Giữ cùng một bản ban đầu ở A và B. Lưu A trước, rồi thử lưu B từ bản cũ. Đối chiếu cảnh báo xung đột ở B và nội dung cùng phiên bản trên máy chủ. |
-| Mất phiên hiển thị yêu cầu đăng nhập lại và giữ dữ liệu khách | Chưa kiểm | Chuẩn bị bản khách có dữ liệu dễ nhận biết, đăng nhập rồi cho phiên thử mất hiệu lực. Kiểm thông báo yêu cầu đăng nhập lại và đối chiếu bản khách ban đầu. |
+| RLS tách Minh/Lan | **Đạt** | Kết quả Claude báo qua API Supabase thật tại `69234109e46d9c853516245ce11f7a3f111e8646`. Minh đọc được bản lưu của mình, không đọc hoặc sửa được bản lưu Lan. Bản lưu Lan giữ nguyên sau ca kiểm. |
+| Giữ phiên đăng nhập sau tải lại | **Chưa kiểm** | Chưa có biên bản hoặc SHA nghiệm thu Windows. Ca cần xác nhận app vẫn hiển thị phiên Minh và dữ liệu cloud sau tải lại. |
+| Đăng xuất A, B tiếp tục làm mới phiên và lưu được | **Chưa kiểm** | Chưa có biên bản hoặc SHA nghiệm thu Windows cho hai hồ sơ trình duyệt độc lập. Ca cần xác nhận B làm mới phiên và đọc lại bản lưu cloud sau khi A đăng xuất. |
+| Từ chối bản cũ của B ghi đè bản mới của A | **Chưa kiểm** | Chưa có biên bản hoặc SHA nghiệm thu Windows. Ca cần xác nhận B báo xung đột và bản mới của A giữ nguyên trên máy chủ. |
+| Mất phiên hiển thị yêu cầu đăng nhập lại và giữ dữ liệu khách | **Chưa kiểm** | Chưa có biên bản hoặc SHA nghiệm thu Windows. Ca cần đối chiếu thông báo và bản lưu khách trước, sau khi phiên thử mất hiệu lực. |
 
-Bốn ca còn lại cần chạy trên app với hai hồ sơ trình duyệt riêng.
-Giữ PR ở trạng thái Draft khi các ca cloud còn chờ nghiệm thu.
+Tại lượt rà này, GitHub báo PR #1 là Draft, có thể ghép về mặt kỹ thuật
+và chưa có lượt duyệt. Chưa có quyết định của nhóm về việc chỉ nộp demo
+khách và chưa thấy môi trường triển khai dự thi được chọn. Giữ Draft
+trong khi còn chờ kết quả cloud hoặc quyết định phạm vi của nhóm.
 
 ## 03/12/2026 · ML.1–ML.2: Dự báo chi ăn uống tuần tới
 
