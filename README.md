@@ -14,7 +14,9 @@ Hiện có, chạy với dữ liệu minh họa:
 - **So sánh khi gửi tiết kiệm:** xem một lộ trình khi không tính lãi, lãi đơn và lãi kép, theo lãi suất giả định tự nhập. Chỉ để xem, không lưu.
 - **Thiết lập:** số dư khai báo và quỹ dự phòng muốn giữ.
 
-Chốt chỉ lưu kế hoạch dự kiến: không trừ số dư, không ghi giao dịch, không tăng số đã dành. App không gọi API bên ngoài.
+Chốt chỉ lưu kế hoạch dự kiến: không trừ số dư, không ghi giao dịch, không tăng số đã dành. Ở chế độ khách (mặc định), app không gọi API bên ngoài.
+
+**Tài khoản và đồng bộ cloud (Chặng 7, tùy chọn):** khi có `src/config/supabase-config.js` (chép từ `supabase-config.example.js`, đã gitignore), header có nút Đăng nhập / Đăng ký, nút điền nhanh hai tài khoản dùng thử Minh và Lan, huy hiệu trạng thái đồng bộ và nút Đăng xuất. Kế hoạch được lưu theo từng tài khoản trên Supabase; hai tab hoặc thiết bị cùng sửa thì tab ghi sau được cảnh báo xung đột, không ghi đè. Không có tệp cấu hình thì app chạy chế độ khách với `localStorage` như cũ. Cài đặt: [docs/supabase-setup.md](docs/supabase-setup.md).
 
 ## Trợ lý Chatbox hỗ trợ
 

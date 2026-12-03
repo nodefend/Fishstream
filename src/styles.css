@@ -25,6 +25,15 @@ h3 { font-size: 1rem; }
 .shell { display: grid; grid-template: auto 1fr / 220px minmax(0, 1fr); min-height: 100vh; }
 .brand { grid-column: 1 / -1; padding: 14px 24px; background: var(--plum-soft); color: var(--plum); font-weight: 700; }
 .brand-profile { display: inline-block; margin-inline-start: 14px; color: var(--muted); font-size: .875rem; font-weight: 600; }
+/* Góc tài khoản và trạng thái đồng bộ (Chặng 7) */
+.brand-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding-block: 10px; }
+.account { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; color: var(--ink); font-weight: 400; }
+.sync-badge { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: .875rem; }
+.sync-badge[data-status="synced"] { border-color: var(--ok-line); color: var(--ok); }
+.sync-badge[data-status="saving"], .sync-badge[data-status="loading"] { border-color: var(--warn-line); color: var(--warn); }
+.sync-badge[data-status="conflict"], .sync-badge[data-status="error"] { border-color: var(--bad-line); color: var(--bad); }
+.account-email { font-size: .875rem; overflow-wrap: anywhere; }
+.sync-conflict { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--bad-line); border-radius: 10px; background: var(--bad-bg); color: var(--bad); }
 .menu { display: grid; gap: 6px; align-content: start; padding: 24px 16px; background: #fff; border-right: 1px solid var(--line); }
 .menu-item { padding: 10px 14px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
 .menu-item[aria-current] { background: var(--plum-soft); color: var(--plum); font-weight: 700; }

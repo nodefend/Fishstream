@@ -6,6 +6,7 @@ import { CORRECTION_ERRORS, describeCorrected, describeEntryRecorded } from '../
 import {
   describeCommitted, describePaid, describePaymentRefused, describeRemoved, describeRestored,
 } from '../explain/templates.js';
+import { createAccountBar } from './account.js';
 import { createChatbox } from './chatbox.js';
 import { createCompare } from './compare.js';
 import { createConfirm } from './confirm.js';
@@ -31,7 +32,10 @@ import { createSimulator } from './simulator.js';
 import { createTrial7Page } from './trial7-page.js';
 
 /** Nối màn hình với store. Trả hàm gỡ app. */
-export function mountApp(root, { store, sampleItemIds, profileName, profileSessionOnly, communication, onSwitchProfile }) {
+export function mountApp(root, {
+  store, sampleItemIds, profileName, profileSessionOnly, communication, onSwitchProfile,
+  account = null, onAccountChanged = null, notice = null,
+}) {
   /** Các giá đã chọn đem so sánh trong lần thử này, kèm kết quả store trả về. */
   let compared = [];
   let editedItemId = null;
@@ -99,7 +103,7 @@ export function mountApp(root, { store, sampleItemIds, profileName, profileSessi
     }
   }
 
-  function reload() {
+  function reload(message = 'Đã tải bản kế hoạch mới.') {
     menuPreview.node.close();
     foodDialog.node.close();
     contribution.node.close();
@@ -109,8 +113,14 @@ export function mountApp(root, { store, sampleItemIds, profileName, profileSessi
     trial7Page.reset();
     store.reload();
     settings.fill(store.getState());
-    finish('Đã tải bản kế hoạch mới.');
+    finish(message);
   }
+
+  // Góc tài khoản (Chặng 7): chỉ có khi được truyền adapter đồng bộ. Đổi tài khoản thì bên gọi dựng lại app
+  // (onAccountChanged) để chọn đúng hồ sơ của bản lưu mới; không có thì chỉ nạp lại kế hoạch.
+  const accountBar = account && createAccountBar({
+    sync: account, onChanged: onAccountChanged ?? ((message) => reload(message)),
+  });
 
   /** Tên tự đặt dùng số nhỏ nhất chưa có trong các khoản đang hiện. */
   function suggestName() {
@@ -447,7 +457,8 @@ export function mountApp(root, { store, sampleItemIds, profileName, profileSessi
       openPage(id);
       if (id === 'menu') tools[0].button.focus();
     },
-    onReload: reload,
+    onReload: () => reload(),
+    headerExtra: accountBar?.node ?? null,
   });
 
   function openCashflowTrial(dialog) {
@@ -477,7 +488,7 @@ export function mountApp(root, { store, sampleItemIds, profileName, profileSessi
       if (store.getState().trial) store.cancelTrial();
       if (!cashflowTrials.some((dialog) => dialog.isOpen)) overview.focus(editedItemId);
     },
-    onReload: reload,
+    onReload: () => reload(),
   });
 
   function restoreCashflowFocus() {
@@ -512,7 +523,7 @@ export function mountApp(root, { store, sampleItemIds, profileName, profileSessi
       if (store.getState().goalDraft) store.cancelGoal();
       goalPage.focus();
     },
-    onReload: reload,
+    onReload: () => reload(),
   });
 
   const goalCompareStep = inSession(() => goalCompare, () => {
@@ -594,10 +605,12 @@ export function mountApp(root, { store, sampleItemIds, profileName, profileSessi
     compare.node, confirm.node, payDialog.node, removeConfirm.node,
     goalForm.node, goalCompare.node, goalPreview.node, savings.node, chatbox.node, foodDialog.node, menuPreview.node,
     contribution.node, contributionRemove.node, entryDialog.node, correction.node,
+    ...(accountBar ? [accountBar.dialog] : []),
   );
   const unsubscribe = store.subscribe(render);
   render(store.getState());
   openPage('overview');
+  if (notice) shell.showMessage(notice);
   return () => {
     unsubscribe();
     chatbox.destroy();

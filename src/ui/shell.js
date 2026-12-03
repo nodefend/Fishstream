@@ -1,7 +1,10 @@
 import { el, renderNotices, setText } from './dom.js';
 
-/** Khung chung: menu, thông báo và các trang. Mỗi lúc chỉ hiện một trang. */
-export function createShell({ pages, onOpen, onReload, profileName, profileSessionOnly }) {
+/**
+ * Khung chung: menu, thông báo và các trang. Mỗi lúc chỉ hiện một trang.
+ * headerExtra (nếu có) nằm bên phải tên app, ví dụ góc tài khoản và trạng thái đồng bộ.
+ */
+export function createShell({ pages, onOpen, onReload, profileName, profileSessionOnly, headerExtra = null }) {
   const notices = el('div', { role: 'status', 'data-part': 'notices' });
   const message = el('p', { class: 'message', role: 'status', 'data-part': 'message' });
   const action = el('div', { class: 'message-action', 'data-part': 'message-action' });
@@ -9,10 +12,13 @@ export function createShell({ pages, onOpen, onReload, profileName, profileSessi
     type: 'button', class: 'menu-item', 'data-nav': id, onclick: () => onOpen(id),
   }, label)]));
 
+  const profile = profileName ? [el('span', {
+    class: 'brand-profile', 'data-part': 'active-profile',
+  }, `${profileName} · Dữ liệu mẫu`)] : [];
   const node = el('div', { class: 'shell' },
-    el('header', { class: 'brand' }, 'Fishstream', ...(profileName ? [el('span', {
-      class: 'brand-profile', 'data-part': 'active-profile',
-    }, `${profileName} · Dữ liệu mẫu`)] : [])),
+    headerExtra
+      ? el('header', { class: 'brand brand-bar' }, el('span', { class: 'brand-name' }, 'Fishstream', ...profile), headerExtra)
+      : el('header', { class: 'brand' }, 'Fishstream', ...profile),
     el('nav', { class: 'menu', 'aria-label': 'Menu chính' }, ...links.values()),
     el('main', {}, ...(profileSessionOnly ? [el('p', {
       class: 'notice', role: 'status', 'data-part': 'profile-session-only',

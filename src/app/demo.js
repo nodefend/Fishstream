@@ -9,6 +9,16 @@ const activeKey = 'fishstream:active-demo:v1';
 const snapshotKey = ({ plan }) => createPlanStorage({ profileId: plan.profileId, stageId: plan.asOf }).key;
 const allProfiles = [studentDemo, ...demoProfiles];
 
+/** Khóa bản lưu kế hoạch của một hồ sơ: fishstream:v1:<hồ sơ>:<mốc>. Bản sao hỏng (:corrupt:n) không tính. */
+export const isPlanKey = (key) => /^fishstream:v1:[^:]+:[^:]+$/.test(key);
+/** Khóa của một bản lưu đã có (state_json trên cloud). */
+export const planKeyOf = (state) => `fishstream:v1:${state.profileId}:${state.stageId}`;
+
+/** Hồ sơ của tài khoản cloud: hồ sơ có bản lưu trong kho của tài khoản; chưa có bản lưu thì hồ sơ 4.000.000 đ. */
+function cloudProfile(getStorage) {
+  return allProfiles.find((profile) => getStorage().getItem(snapshotKey(profile)) !== null) ?? studentDemo;
+}
+
 function readActive(getStorage) {
   try {
     const stored = JSON.parse(getStorage().getItem(activeKey));
@@ -27,10 +37,21 @@ function readActive(getStorage) {
   return null;
 }
 
-/** Mỗi lần đổi hồ sơ tạo lại app và đọc đúng bản lưu của hồ sơ đó. */
-export function mountDemo(root, { getStorage = () => globalThis.localStorage } = {}) {
-  let active = readActive(getStorage);
+/**
+ * Mỗi lần đổi hồ sơ tạo lại app và đọc đúng bản lưu của hồ sơ đó.
+ *
+ * Có sync (Chặng 7) và đang đăng nhập thì store đọc ghi kho của tài khoản, hồ sơ theo bản lưu cloud, không có
+ * luồng làm quen và không đổi hồ sơ (mỗi tài khoản một bản lưu). Chế độ khách giữ nguyên: hồ sơ và lựa chọn hồ sơ
+ * nằm trong getStorage (localStorage). Đổi tài khoản thì bên gọi dựng lại toàn bộ qua onAccountChanged.
+ */
+export function mountDemo(root, {
+  getStorage = () => globalThis.localStorage, sync = null, notice = null, onAccountChanged = null,
+} = {}) {
+  const cloud = sync?.getState().mode === 'cloud';
+  const planStorage = cloud ? () => sync.getStorage() : getStorage;
+  let active = cloud ? { profile: cloudProfile(planStorage), answers: [], sessionOnly: false } : readActive(getStorage);
   let unmount = null;
+  let pendingNotice = notice;
   // Trình duyệt có thể từ chối lưu. Giữ riêng phần chỉ tồn tại trong phiên của từng hồ sơ và mốc.
   const sessionStores = new Map();
 
@@ -39,7 +60,7 @@ export function mountDemo(root, { getStorage = () => globalThis.localStorage } =
     const existing = sessionStores.get(key);
     if (existing?.getState().source === 'session') return existing;
     const store = createStore({ basePlan: profile.plan, recurringHistory: profile.recurringHistory,
-      goalTemplate: createCarGoalTemplate(), getStorage });
+      goalTemplate: createCarGoalTemplate(), getStorage: planStorage });
     sessionStores.set(key, store);
     return store;
   }
@@ -52,8 +73,12 @@ export function mountDemo(root, { getStorage = () => globalThis.localStorage } =
       profileName: profile.name,
       profileSessionOnly: sessionOnly,
       communication: answers.at(-1),
-      onSwitchProfile: showOnboarding,
+      onSwitchProfile: cloud ? undefined : showOnboarding,
+      account: sync,
+      onAccountChanged: onAccountChanged ?? undefined,
+      notice: pendingNotice,
     });
+    pendingNotice = null;
     if (moveFocus) {
       const heading = root.querySelector('main h1');
       heading.setAttribute('tabindex', '-1');
