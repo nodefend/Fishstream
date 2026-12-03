@@ -7,16 +7,19 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
-## 03/12/2026 · Nghiệm thu demo Claymorphism (6923410)
+## 03/12/2026 · Nghiệm thu demo Claymorphism và chốt bản dự thi
 
-Đã đối chiếu HEAD của worktree với `origin/feature/fishstream-clay-ui`.
-Cả hai cùng trỏ tới `69234109e46d9c853516245ce11f7a3f111e8646`.
-Cây làm việc sạch trước khi kiểm.
+Mốc giao diện demo là `69234109e46d9c853516245ce11f7a3f111e8646`.
+Lượt chốt bản dự thi bắt đầu từ `1cdb695543bf7245f6b145b3d8b1a6130ffe2441`,
+trùng HEAD của `origin/feature/fishstream-clay-ui` sau khi fetch. Nhánh
+nguồn mang toàn bộ lịch sử app đã tích hợp. App web tĩnh hiện tại là màn
+chính của bản nộp. Dashboard React nằm ngoài phạm vi PR.
 
 ### Chế độ khách
 
-Chạy `python tools/serve.py` và kiểm trên Chromium 156 headless ở desktop
-1440 × 960 và mobile 390 × 844. Kết quả **4/4** ca chế độ khách đạt.
+Lượt chốt PR chạy lại app bằng `python tools/serve.py` trên Chromium 156
+headless ở desktop 1440 × 960 và mobile 390 × 844. Kết quả **4/4** ca chế
+độ khách đạt.
 
 | Ca | Kết quả | Đối chiếu |
 | --- | --- | --- |
@@ -33,22 +36,29 @@ ban đầu, bữa tối 24/12 có thể báo cần đổi thêm bữa khác đ�
 Nút Áp dụng được ẩn đúng theo điều kiện này.
 
 Bộ test `python -B tools/run_tests.py` đạt **967/967**. Các ca đồng bộ trong
-bộ test dùng Supabase giả. Chưa phát hiện lỗi cản trở kịch bản khách đã kiểm.
+bộ test dùng Supabase giả. Bộ test ML `python -B -m unittest discover -s ml`
+đạt **9/9**. Dự báo chi ăn uống tuần tới là thực nghiệm riêng. Chưa phát
+hiện lỗi cản trở kịch bản khách đã kiểm.
 
 ### Supabase thử
 
-Workspace và cấu hình môi trường chưa có Project URL và anon public key
-của dự án thử. App mở ở chế độ khách. Tài khoản Minh/Lan trên dự án thử
-chưa xác minh được. Cách cấp cấu hình cục bộ nằm trong
+Mốc đối chiếu cho lượt nghiệm thu tiếp theo là
+`1cdb695543bf7245f6b145b3d8b1a6130ffe2441`. Cấu hình và tài khoản thử
+được chuẩn bị trên Windows. Worktree Cloud Linux hiện tại chưa truy cập
+được checkout Windows và chưa có cấu hình thử để mở phiên đăng nhập.
+Cách cấp cấu hình cục bộ nằm trong
 [hướng dẫn Supabase](supabase-setup.md#3-điền-cấu-hình-cho-app).
 
-| Ca | Kết quả trên Supabase thật |
-| --- | --- |
-| Giữ phiên đăng nhập sau tải lại | Chưa kiểm |
-| Đăng xuất trình duyệt A, trình duyệt B vẫn làm mới phiên và lưu được | Chưa kiểm |
-| Từ chối bản cũ của B ghi đè bản mới của A | Chưa kiểm |
-| RLS tách Minh/Lan, Minh không đọc hoặc sửa được bản lưu Lan | Chưa kiểm |
-| Mất phiên hiển thị yêu cầu đăng nhập lại và giữ dữ liệu khách | Chưa kiểm |
+| Ca | Kết quả trên Supabase thật | Quan sát hoặc bước tiếp theo |
+| --- | --- | --- |
+| RLS tách Minh/Lan | **Đạt qua API** | Theo kết quả Claude kiểm tại commit `6923410`, Minh đọc được bản lưu của mình, không đọc hoặc sửa được bản lưu Lan. Đối chiếu sau ca kiểm cho thấy bản lưu Lan giữ nguyên. |
+| Giữ phiên đăng nhập sau tải lại | Chưa kiểm | Trong hồ sơ trình duyệt A, đăng nhập Minh rồi tải lại. Kiểm màn vẫn hiển thị tài khoản Minh và dữ liệu cloud đã nạp. |
+| Đăng xuất A, B tiếp tục làm mới phiên và lưu được | Chưa kiểm | Đăng nhập Minh độc lập ở A và B. Đăng xuất A, quan sát yêu cầu làm mới phiên của B thành công rồi lưu. Tải lại B để xác nhận dữ liệu cloud tồn tại. |
+| Từ chối bản cũ của B ghi đè bản mới của A | Chưa kiểm | Giữ cùng một bản ban đầu ở A và B. Lưu A trước, rồi thử lưu B từ bản cũ. Đối chiếu cảnh báo xung đột ở B và nội dung cùng phiên bản trên máy chủ. |
+| Mất phiên hiển thị yêu cầu đăng nhập lại và giữ dữ liệu khách | Chưa kiểm | Chuẩn bị bản khách có dữ liệu dễ nhận biết, đăng nhập rồi cho phiên thử mất hiệu lực. Kiểm thông báo yêu cầu đăng nhập lại và đối chiếu bản khách ban đầu. |
+
+Bốn ca còn lại cần chạy trên app với hai hồ sơ trình duyệt riêng.
+Giữ PR ở trạng thái Draft khi các ca cloud còn chờ nghiệm thu.
 
 ## 03/12/2026 · ML.1–ML.2: Dự báo chi ăn uống tuần tới
 
