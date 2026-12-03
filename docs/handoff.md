@@ -7,6 +7,38 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
+## 03/12/2026 · FS-07: Số người và sở thích khi lập thực đơn
+
+Nhánh `feature/meal-planner-preferences` tách từ
+`663604f4983b79d3ab90439500375b1d415aa50b` trên `integration/onboarding-and-ingredients`.
+
+- Form **Thực đơn** nhận **1–20 người**, mặc định **1**. Ngân sách là tổng cho cả kỳ và
+  tất cả người ăn. Mục **Sở thích ăn uống** cho chọn nhiều món thích, món cần tránh
+  và nguyên liệu cần tránh. Bộ tính ưu tiên món thích khi phù hợp và loại món khớp
+  điều kiện cần tránh khi lập, đổi món hoặc xếp lại bữa.
+- Danh sách lựa chọn dùng cùng danh mục với bộ tính, kể cả món giá thấp theo ngân sách,
+  số ngày và số người. Nếu đổi đầu vào khiến một lựa chọn nằm ngoài danh mục hiện tại,
+  form giữ và đánh dấu lựa chọn đó để người dùng tự bỏ trước khi lưu.
+- Số người và sở thích lưu bằng `people`, `likes`, `avoid` trong thực đơn của từng hồ sơ.
+  Màn Thực đơn hiện lại lựa chọn đã lưu. Giá bữa và định lượng dùng giá, lượng mỗi
+  khẩu phần nhân số người. Tồn kho và danh sách mua vẫn thuộc lượt riêng.
+
+### Cách chạy lại và kết quả
+
+1. Ở Minh, lập thực đơn ngày **02/12/2026**, hai người, hai bữa trưa và tối, tổng
+   **240.000 đ**. Chọn thích **Cơm bò xào rau**, tránh **Phở bò** và **tôm**. Bữa trưa
+   Cơm bò xào rau có giá **100.000 đ**, định lượng **200 g** cho mỗi loại gạo, rau và
+   thịt bò. Tổng hai bữa **184.000 đ**.
+2. Đổi bữa trưa sang **Bún thịt nướng**, **80.000 đ**. Ghi chi ăn uống **130.000 đ**
+   ngày **02/12**, rồi xếp lại. Hai bữa dự kiến đổi thành **Cơm chay** và **Cơm khổ qua
+   xào trứng**, tổng **108.000 đ**. Cả lúc lập, đổi và xếp lại đều giữ bộ lọc cần tránh.
+3. Đổi sang Lan. Lập kỳ **30 ngày**, **1 người**, **3 bữa/ngày**, tổng **300.000 đ**.
+   Chọn thích **Cháo gói**, tránh **Mì gói**. Danh mục giá thấp lập đủ **90 bữa** với
+   tổng **300.000 đ**. Tải lại rồi quay về Minh, đối chiếu các lựa chọn và hai bản lưu.
+
+`python -B tools/run_tests.py` đạt **924/924**, gồm 3 test mới. Các bước trên đạt trên
+**Chromium headless**. Đã kiểm số người **0** bị từ chối và form ở **320/360 px**.
+
 ## 03/12/2026 · Mục 4.2: Hồ sơ Minh, Lan và làm quen
 
 Nhánh `feature/demo-profiles-onboarding` tách từ

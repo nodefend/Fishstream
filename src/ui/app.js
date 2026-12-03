@@ -280,6 +280,7 @@ export function mountApp(root, { store, sampleItemIds, profileName, profileSessi
   });
 
   const menuPage = createMenuPage({
+    getCatalog: store.menuCatalog,
     onCreate(fields) {
       dropClosedDrafts();
       return store.createMenu(fields);

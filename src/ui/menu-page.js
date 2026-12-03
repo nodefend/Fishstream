@@ -1,8 +1,9 @@
 import { addDays } from '../core/dates.js';
-import { MAX_MENU_DAYS, MEAL_SLOTS } from '../core/menu.js';
+import { MAX_MENU_DAYS, MAX_PEOPLE, MEAL_SLOTS } from '../core/menu.js';
 import { formatVnd } from '../core/money.js';
 import { formatDate } from '../explain/templates.js';
 import { dialogEl, el, setText } from './dom.js';
+import { createMenuPreferences } from './menu-preferences.js';
 
 const MEAL_LABELS = { breakfast: 'Sáng', lunch: 'Trưa', dinner: 'Tối' };
 /** Số nguyên có dấu chấm phân nhóm nghìn, như số tiền. */
@@ -11,6 +12,8 @@ const formatQuantity = (value) => String(value).replace(/\B(?=(\d{3})+$)/g, '.')
 function showResult(result) {
   if (result.status === 'over_budget') return `Thiếu ${formatVnd(result.shortage)} để xếp các bữa trong kỳ.`;
   if (result.status === 'invalid_budget') return 'Nhập ngân sách lớn hơn 0 bằng VND.';
+  if (result.status === 'invalid_people') return `Nhập số người nguyên từ 1 đến ${MAX_PEOPLE}.`;
+  if (result.status === 'unknown_terms') return 'Bỏ các lựa chọn được đánh dấu ngoài danh mục hiện tại rồi thử lại.';
   if (result.status === 'invalid_menu') return 'Kiểm tra ngày bắt đầu, số ngày và chọn ít nhất một bữa.';
   if (result.status === 'no_dish') return 'Danh mục chưa có món phù hợp cho các bữa đã chọn.';
   if (result.status === 'stale_proposal') return 'Kế hoạch đã thay đổi. Hãy xem đề xuất mới.';
@@ -19,36 +22,57 @@ function showResult(result) {
   return 'Chưa thể cập nhật thực đơn.';
 }
 
-export function createMenuPage({ onCreate, onFoodEntry, onPreview, onSwap = () => {} }) {
-  const budget = el('input', { id: 'menu-budget', inputmode: 'numeric', value: '3.000.000' });
+export function createMenuPage({ getCatalog, onCreate, onFoodEntry, onPreview, onSwap = () => {} }) {
+  const budget = el('input', { id: 'menu-budget', inputmode: 'numeric', value: '3.000.000', 'aria-describedby': 'menu-budget-hint' });
   const start = el('input', { id: 'menu-start', type: 'date' });
   const days = el('input', { id: 'menu-days', type: 'number', min: 1, max: MAX_MENU_DAYS, value: 30 });
+  const people = el('input', {
+    id: 'menu-people', type: 'number', min: 1, max: MAX_PEOPLE, value: 1, 'aria-describedby': 'menu-error',
+  });
+  const preferences = createMenuPreferences();
+  const catalogInput = () => ({ budgetText: budget.value, days: days.valueAsNumber, people: people.valueAsNumber });
   const slots = MEAL_SLOTS.map((slot) => el('input', {
     type: 'checkbox', value: slot, checked: slot !== 'breakfast',
   }));
-  const message = el('p', { role: 'status', class: 'error', 'data-part': 'menu-error' });
+  const message = el('p', { id: 'menu-error', role: 'status', class: 'error', 'data-part': 'menu-error' });
   const form = el('form', {
-    class: 'card stack',
+    class: 'card stack', novalidate: true,
+    oninput({ target }) {
+      if (target === people && people.hasAttribute('aria-invalid')) {
+        people.removeAttribute('aria-invalid');
+        setText(message, '');
+      }
+      if (target === budget || target === days || target === people) preferences.render(getCatalog(catalogInput()));
+    },
     onsubmit(event) {
       event.preventDefault();
       const result = onCreate({
-        budgetText: budget.value, startDate: start.value, days: days.valueAsNumber,
+        ...catalogInput(), ...preferences.values(), startDate: start.value,
         slots: slots.filter(({ checked }) => checked).map(({ value }) => value),
       });
       if (result.status === 'committed') replan.focus();
       else if (result.status !== 'conflict') setText(message, showResult(result));
+      if (result.status === 'invalid_people') {
+        people.setAttribute('aria-invalid', 'true');
+        people.focus();
+      } else people.removeAttribute('aria-invalid');
     },
   },
   el('h2', {}, 'Lập thực đơn cá nhân'),
-  el('div', {}, el('label', { for: budget.id }, 'Ngân sách ăn uống (đ)'), budget),
+  el('div', {}, el('label', { for: budget.id }, 'Tổng ngân sách ăn uống (đ)'), budget,
+    el('p', { id: 'menu-budget-hint', class: 'muted' }, 'Tổng số tiền cho cả kỳ và tất cả người ăn.')),
   el('div', {}, el('label', { for: start.id }, 'Ngày bắt đầu'), start),
   el('div', {}, el('label', { for: days.id }, 'Số ngày'), days),
+  el('div', {}, el('label', { for: people.id }, 'Số người ăn'), people),
   el('fieldset', {}, el('legend', {}, 'Bữa mỗi ngày'), ...slots.map((input) => (
     el('label', { class: 'menu-slot' }, input, MEAL_LABELS[input.value])
   ))),
+  preferences.node,
   el('div', {}, el('button', { type: 'submit', class: 'button primary', 'data-action': 'menu-create' }, 'Lưu thực đơn')));
+  preferences.render(getCatalog(catalogInput()));
 
   const period = el('p', { class: 'muted' });
+  const savedPreferences = el('dl', { class: 'steps', 'data-part': 'menu-preferences' });
   const metrics = ['budget', 'spent', 'remaining', 'planned'].map((key) => el('dd', { 'data-menu-total': key }));
   const replan = el('button', {
     type: 'button', class: 'button primary', 'data-action': 'menu-replan',
@@ -95,7 +119,7 @@ export function createMenuPage({ onCreate, onFoodEntry, onPreview, onSwap = () =
         el('dt', {}, 'Đã chi trong kỳ'), metrics[1],
         el('dt', {}, 'Còn lại cho các bữa chưa thực hiện'), metrics[2],
         el('dt', {}, 'Dự kiến cho các bữa chưa thực hiện'), metrics[3]),
-      replan),
+      savedPreferences, replan),
     ingredientCard,
     el('section', { class: 'card' }, el('h2', {}, 'Các bữa trong kỳ'), list));
   const node = el('section', { class: 'tool-page' },
@@ -119,7 +143,19 @@ export function createMenuPage({ onCreate, onFoodEntry, onPreview, onSwap = () =
       displayedMenu = signature;
       setText(message, '');
       renderIngredients(ingredients);
-      setText(period, `${formatDate(menu.startDate)} – ${formatDate(addDays(menu.startDate, menu.days - 1))}`);
+      setText(period, `${formatDate(menu.startDate)} – ${formatDate(addDays(menu.startDate, menu.days - 1))} · ${menu.people} người`);
+      const dishes = getCatalog({ budgetText: String(menu.budget), days: menu.days, people: menu.people });
+      const names = new Map(dishes.map(({ id, name }) => [id, name]));
+      const dishNames = (ids = []) => ids.map((id) => names.get(id) ?? id);
+      const choices = [
+        ['Món thích', dishNames(menu.likes?.dishes)],
+        ['Món cần tránh', dishNames(menu.avoid?.dishes)],
+        ['Nguyên liệu cần tránh', menu.avoid?.ingredients ?? []],
+      ];
+      savedPreferences.replaceChildren(...choices.flatMap(([label, values]) => (
+        values.length ? [el('dt', {}, label), el('dd', {}, values.join(', '))] : []
+      )));
+      savedPreferences.hidden = savedPreferences.childElementCount === 0;
       for (const value of metrics) setText(value, formatVnd(menu.summary[value.dataset.menuTotal]));
       list.replaceChildren(...menu.meals.map((meal) => el('li', { 'data-meal-id': meal.id },
         el('span', { class: 'entry-name' }, `${formatDate(meal.date)} · ${MEAL_LABELS[meal.slot]} · ${meal.name}`),

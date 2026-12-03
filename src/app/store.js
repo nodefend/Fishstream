@@ -10,7 +10,7 @@ import {
   hasPayments, ITEM_CATEGORIES, parsePayment, summarizePayments,
 } from '../core/ledger.js';
 import {
-  applyMenuProposal, foodExpenses, menuWithLedger, pickStoredMenu, planMenu, recordMeal, reopenMeal, replanMenu,
+  applyMenuProposal, foodExpenses, MAX_PEOPLE, menuWithLedger, pickStoredMenu, planMenu, recordMeal, reopenMeal, replanMenu,
   summarizeMenu, swapMeal,
 } from '../core/menu.js';
 import { parseVnd } from '../core/money.js';
@@ -442,16 +442,23 @@ export function createStore({
       return persist(candidate, { amount: entry.amount });
     },
 
-    createMenu({ budgetText, startDate, days, slots }) {
+    menuCatalog({ budgetText, days, people }) {
+      const budget = parseVnd(budgetText);
+      const dishes = budget.ok && budget.value > 0 ? dishesForMenu({ budget: budget.value, days, people }) : standardDishes;
+      return dishes.map(({ id, name, ingredients }) => ({ id, name, ingredients: [...ingredients] }));
+    },
+
+    createMenu({ budgetText, startDate, days, people = 1, slots, likes, avoid }) {
       if (plan.menu) return { status: 'menu_exists' };
       if (hasDraft()) return { status: 'draft_in_progress' };
       const budget = parseVnd(budgetText);
       if (!budget.ok || budget.value === 0) return { status: 'invalid_budget' };
+      if (!Number.isInteger(people) || people < 1 || people > MAX_PEOPLE) return { status: 'invalid_people' };
       let result;
       try {
         const spent = foodExpenses(plan.transactions, { startDate, days })
           .reduce((total, { amount }) => total + amount, 0);
-        const input = { budget: budget.value, startDate, days, people: 1, slots, spent };
+        const input = { budget: budget.value, startDate, days, people, slots, likes, avoid, spent };
         result = planMenu(input, dishesForMenu(input));
       } catch (error) {
         return { status: 'invalid_menu', error: error.message };
