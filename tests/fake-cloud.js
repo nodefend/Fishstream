@@ -11,6 +11,11 @@ export function createFakeCloudServer(accounts = []) {
 
   function client({ user: initial = null } = {}) {
     let session = initial ? { id: users.get(initial).id, email: initial } : null;
+    const listeners = new Set();
+    function expireSession() {
+      session = null;
+      for (const listener of listeners) listener();
+    }
     const own = (userId) => {
       if (!session || session.id !== userId) throw new Error('new row violates row-level security policy');
     };
@@ -29,7 +34,9 @@ export function createFakeCloudServer(accounts = []) {
         session = { id: created.id, email };
         return { user: { ...session } };
       },
-      async signOut() { session = null; },
+      async signOut() { expireSession(); },
+      onSessionLost(listener) { listeners.add(listener); },
+      expireSession,
       async fetchState(userId) {
         own(userId);
         calls.push(['fetch', userId]);

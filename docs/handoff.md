@@ -187,6 +187,27 @@ Chưa merge vào `main`.
   thật, SDK `@supabase/supabase-js` thật từ CDN, điều kiện `version` trên PostgREST thật, script
   `tools/seed_supabase_demo.py` với một dự án thật, deploy. Chưa kiểm tay.
 
+### Sửa quyền bảng và xử lý mất phiên
+
+Thay đổi trên `integration/stage7-auth-sync`, nền `cb06af13f97c9f9c3dc52328141b27b7640390fd`.
+
+- `supabase/schema.sql` thu hồi quyền mặc định trên `user_states` và cấp lại `SELECT`, `INSERT`,
+  `UPDATE` cho `authenticated` và `service_role`. `anon` và `PUBLIC` không có quyền trên bảng.
+  RLS tiếp tục dùng `auth.uid()` cho người dùng đã đăng nhập.
+- **Đăng xuất** gọi SDK với `scope: 'local'`. Khi nhận `SIGNED_OUT` hoặc REST từ chối JWT,
+  app dừng hàng đợi đồng bộ của phiên đó, quay về bản khách và báo **Cần đăng nhập lại**.
+  Kết quả đọc hoặc ghi đến trễ không đổi bản lưu, phiên bản hay hàng đợi của phiên mới.
+  Yêu cầu ghi đã tới máy chủ có thể hoàn tất trên tài khoản cũ. Dữ liệu khách giữ nguyên.
+- `python -B tools/run_tests.py` đạt **953/953** trên Chromium headless, gồm 7 test hồi quy mới
+  với Supabase giả. Đã kiểm tùy chọn đăng xuất, sự kiện mất phiên, phản hồi REST, phiên mới
+  lưu khi phiên cũ còn chờ, và giao diện quay về đúng dữ liệu khách rồi đăng nhập lại.
+- **PostgreSQL 16 cục bộ** chạy schema hai lần với các role và `auth.uid()` mô phỏng Supabase.
+  Đã kiểm `anon` bị từ chối, `authenticated` đọc, chèn và cập nhật đúng dòng của mình,
+  `service_role` đọc và ghi được, và bản ghi có sẵn còn nguyên sau khi chạy lại schema.
+- **Còn chờ Supabase thật** chạy schema hai lần trên dự án thử, đăng nhập cùng tài khoản
+  trong hai phiên trình duyệt độc lập, đăng xuất một phiên và xác nhận phiên kia vẫn đồng bộ.
+  Kiểm một phiên bị thu hồi hoặc hết hạn và đối chiếu thông báo, quyền PostgREST cùng dữ liệu khách.
+
 ## 03/12/2026 · Chặng 7 (mức cơ bản): Tài khoản và đồng bộ qua Supabase
 
 Nhánh `feature/stage7-supabase-auth-sync` tạo từ `c9da6c21be6b4c69b05425aec804474fc2b138f0`

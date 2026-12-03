@@ -7,7 +7,7 @@ import { DEMO_ACCOUNTS } from '../src/ui/account.js';
 import { mountApp } from '../src/ui/app.js';
 import { createFakeCloudServer } from './fake-cloud.js';
 import { createFakeStorage } from './fake-storage.js';
-import { deepEqual, equal, test } from './harness.js';
+import { deepEqual, equal, test, throws } from './harness.js';
 import { has, tick } from './ui-helper.js';
 
 // Chặng 7: tài khoản và đồng bộ cloud. Chạy offline với Supabase giả (tests/fake-cloud.js).
@@ -64,11 +64,14 @@ test('cấu hình Supabase: thiếu tệp, thiếu khóa hoặc URL sai thì v�
 
 function fakeSdk(responses) {
   const queries = [];
+  const signOutCalls = [];
+  let authChanged;
   const auth = {
     getSession: async () => ({ data: { session: responses.session ?? null } }),
     signInWithPassword: async () => responses.auth.shift(),
     signUp: async () => responses.auth.shift(),
-    signOut: async () => ({}),
+    signOut: async (options) => { signOutCalls.push(options); return {}; },
+    onAuthStateChange(listener) { authChanged = listener; },
   };
   const from = (table) => {
     const query = { table, ops: [] };
@@ -79,7 +82,8 @@ function fakeSdk(responses) {
     chain.then = (resolve, reject) => { queries.push(query); return Promise.resolve(responses.db.shift()).then(resolve, reject); };
     return chain;
   };
-  return { queries, importSdk: async () => ({ createClient: (url, key, options) => ({ url, key, options, auth, from }) }) };
+  return { queries, signOutCalls, emitAuth: (event) => authChanged(event),
+    importSdk: async () => ({ createClient: (url, key, options) => ({ url, key, options, auth, from }) }) };
 }
 
 test('lớp Supabase: update lọc theo user_id và version, không dòng nào khớp là xung đột; insert trùng là xung đột', async () => {
@@ -105,6 +109,35 @@ test('lớp Supabase: update lọc theo user_id và version, không dòng nào k
   ]);
   deepEqual(sdk.queries.map(({ table }) => table), Array(5).fill('user_states'));
   deepEqual(sdk.queries[4].ops, [['insert', { user_id: 'u2', state_json: { b: 1 }, version: 1 }]]);
+});
+
+test('lớp Supabase: đăng xuất scope local và nhận SIGNED_OUT, làm mới token không làm mất phiên', async () => {
+  const { createSupabaseCloud } = await import('../src/sync/supabase-cloud.js');
+  const sdk = fakeSdk({});
+  const cloud = await createSupabaseCloud({ url: 'https://x.supabase.co', anonKey: 'anon' }, { importSdk: sdk.importSdk });
+  let lost = 0;
+  cloud.onSessionLost(() => { lost += 1; });
+  sdk.emitAuth('INITIAL_SESSION');
+  sdk.emitAuth('TOKEN_REFRESHED');
+  equal(lost, 0);
+  await cloud.signOut();
+  deepEqual(sdk.signOutCalls, [{ scope: 'local' }]);
+  sdk.emitAuth('SIGNED_OUT');
+  equal(lost, 1);
+});
+
+test('lớp Supabase: REST trả lỗi phiên thì báo mất phiên, lỗi máy chủ vẫn là lỗi đồng bộ', async () => {
+  const { createSupabaseCloud } = await import('../src/sync/supabase-cloud.js');
+  const sdk = fakeSdk({ db: [
+    { status: 401, error: { message: 'JWT expired' } },
+    { status: 401, error: { code: 'PGRST301', message: 'JWT expired' } },
+    { status: 500, error: { message: 'Server error' } },
+  ] });
+  const cloud = await createSupabaseCloud({ url: 'https://x.supabase.co', anonKey: 'anon' }, { importSdk: sdk.importSdk });
+  const error = await cloud.fetchState('u1').catch((caught) => caught);
+  deepEqual([error.message, error.sessionLost], ['JWT expired', true]);
+  deepEqual(await cloud.updateState('u1', {}, 1), { error: 'JWT expired', sessionLost: true });
+  deepEqual(await cloud.insertState('u1', {}), { error: 'Server error' });
 });
 
 // Chế độ khách
@@ -281,6 +314,76 @@ test('đổi phiên khi lần đẩy cũ còn chạy: kết quả trễ của Mi
   setBalance(store, '7.000.000');
   await sync.flush();
   deepEqual([sync.getState().status, server.row(LAN).version, server.row(LAN).state.plan.balance], ['synced', 1, 7_000_000]);
+});
+
+test('mất phiên khi đang lưu: bỏ lần ghi chờ và kết quả cũ, giữ hàng đợi phiên mới và dữ liệu khách', async () => {
+  const base = createFakeCloudServer(accounts).client();
+  let finishMinh;
+  let finishLan;
+  const minhWrite = new Promise((resolve) => { finishMinh = resolve; });
+  const lanWrite = new Promise((resolve) => { finishLan = resolve; });
+  const requests = [];
+  const cloud = { ...base, insertState(id, state) {
+    requests.push([id, state.value]);
+    return id === 'uid-minh' ? minhWrite : lanWrite;
+  } };
+  const local = createFakeStorage();
+  local.setItem(KEY, 'bản lưu khách');
+  const sync = createSyncAdapter({ cloud, planKey: KEY, getLocal: () => local });
+  await sync.signIn(MINH, PASSWORD);
+  const oldStorage = sync.getStorage();
+  oldStorage.setItem(KEY, JSON.stringify({ value: 1 }));
+  const oldJob = sync.flush();
+  oldStorage.setItem(KEY, JSON.stringify({ value: 2 }));
+  base.expireSession();
+  deepEqual([sync.getState().mode, sync.getState().status, sync.getState().user], ['guest', 'session_lost', null]);
+  throws(() => oldStorage.setItem(KEY, JSON.stringify({ value: 3 })), /Kho cloud đã đóng/);
+
+  await sync.signIn(LAN, PASSWORD);
+  sync.getStorage().setItem(KEY, JSON.stringify({ value: 4 }));
+  const newJob = sync.flush();
+  deepEqual(requests, [['uid-minh', 1], ['uid-lan', 4]]);
+  finishMinh({ version: 99 });
+  await oldJob;
+  equal(sync.flush(), newJob);
+  deepEqual([sync.getState().user.email, sync.getState().version, sync.getState().status], [LAN, null, 'saving']);
+  finishLan({ version: 1 });
+  await newJob;
+  deepEqual([sync.getState().version, sync.getState().status], [1, 'synced']);
+  equal(local.getItem(KEY), 'bản lưu khách');
+});
+
+test('mất phiên khi đang tải: kết quả đến trễ không thay cache tài khoản mới', async () => {
+  const server = createFakeCloudServer(accounts);
+  server.seed(LAN, { value: 'Lan' }, 3);
+  const base = server.client();
+  let finishMinh;
+  const minhLoad = new Promise((resolve) => { finishMinh = resolve; });
+  const cloud = { ...base, fetchState: (id) => (id === 'uid-minh' ? minhLoad : base.fetchState(id)) };
+  const sync = createSyncAdapter({ cloud, planKey: KEY, getLocal: createFakeStorage });
+  const oldLogin = sync.signIn(MINH, PASSWORD);
+  await waitFor(() => sync.getState().status === 'loading', 'đang tải bản Minh');
+  base.expireSession();
+  equal(sync.getState().status, 'session_lost');
+  equal((await sync.signIn(LAN, PASSWORD)).status, 'signed_in');
+  finishMinh({ state: { value: 'Minh' }, version: 99 });
+  equal((await oldLogin).status, 'stale_session');
+  deepEqual([sync.getState().user.email, sync.getState().version, JSON.parse(sync.getStorage().getItem(KEY))],
+    [LAN, 3, { value: 'Lan' }]);
+});
+
+test('máy chủ từ chối JWT khi đồng bộ: quay về bản khách và báo cần đăng nhập lại', async () => {
+  const base = createFakeCloudServer(accounts).client();
+  const cloud = { ...base, async insertState() { return { error: 'JWT expired', sessionLost: true }; } };
+  const local = createFakeStorage();
+  local.setItem(KEY, 'bản lưu khách');
+  const sync = createSyncAdapter({ cloud, planKey: KEY, getLocal: () => local });
+  await sync.signIn(MINH, PASSWORD);
+  sync.getStorage().setItem(KEY, '{}');
+  await sync.flush();
+  deepEqual([sync.getState().mode, sync.getState().status], ['guest', 'session_lost']);
+  equal(sync.getStorage(), local);
+  equal(local.getItem(KEY), 'bản lưu khách');
 });
 
 test('lỗi mạng khi tải dữ liệu cloud: ở lại chế độ khách và báo lỗi, không mất dữ liệu cục bộ', async () => {

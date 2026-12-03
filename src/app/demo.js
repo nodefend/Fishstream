@@ -1,6 +1,7 @@
 import { createCarGoalTemplate } from '../data/sample-car-goal.js';
 import { demoProfiles, studentDemo } from '../data/demo-profiles.js';
 import { createPlanStorage } from '../storage/localStore.js';
+import { SESSION_LOST_MESSAGE } from '../ui/account.js';
 import { mountApp } from '../ui/app.js';
 import { mountOnboarding, validOnboardingAnswers } from '../ui/onboarding.js';
 import { createStore } from './store.js';
@@ -47,11 +48,16 @@ function readActive(getStorage) {
 export function mountDemo(root, {
   getStorage = () => globalThis.localStorage, sync = null, notice = null, onAccountChanged = null,
 } = {}) {
-  const cloud = sync?.getState().mode === 'cloud';
-  const planStorage = cloud ? () => sync.getStorage() : getStorage;
+  const syncState = sync?.getState();
+  const cloud = syncState?.mode === 'cloud';
+  const sessionLost = syncState?.status === 'session_lost';
+  // Store của màn cloud cũ chỉ giữ kho của chính phiên đó, kể cả khi callback đến sau khi gỡ màn.
+  const cloudStorage = cloud ? sync.getStorage() : null;
+  const planStorage = cloud ? () => cloudStorage : getStorage;
   let active = cloud ? { profile: cloudProfile(planStorage), answers: [], sessionOnly: false } : readActive(getStorage);
+  if (!active && sessionLost) active = { profile: studentDemo, answers: [], sessionOnly: false };
   let unmount = null;
-  let pendingNotice = notice;
+  let pendingNotice = notice ?? (sessionLost ? SESSION_LOST_MESSAGE : null);
   // Trình duyệt có thể từ chối lưu. Giữ riêng phần chỉ tồn tại trong phiên của từng hồ sơ và mốc.
   const sessionStores = new Map();
 

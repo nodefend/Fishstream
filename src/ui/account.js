@@ -1,5 +1,7 @@
 import { dialogEl, el, setText } from './dom.js';
 
+export const SESSION_LOST_MESSAGE = 'Đồng bộ đã dừng. Hãy đăng nhập lại để tiếp tục dùng dữ liệu cloud.';
+
 /** Hai tài khoản dùng thử cố định, do tools/seed_supabase_demo.py tạo. Chỉ là dữ liệu demo công khai. */
 export const DEMO_ACCOUNTS = [
   { id: 'minh', label: 'Minh', email: 'demo.minh@fishstream.app', password: 'Demo@123456' },
@@ -13,12 +15,14 @@ const STATUS_LABELS = {
   synced: 'Đã đồng bộ cloud',
   conflict: 'Xung đột dữ liệu cloud',
   error: 'Chưa đồng bộ được cloud',
+  session_lost: 'Cần đăng nhập lại',
 };
 
 const AUTH_ERRORS = {
   invalid: 'Nhập email và mật khẩu.',
   unavailable: 'Chưa cấu hình Supabase nên chỉ dùng được chế độ khách.',
   confirm_required: 'Dự án Supabase còn bật xác nhận email. Tắt "Confirm email" rồi đăng ký lại, hoặc xác nhận email trước.',
+  session_lost: SESSION_LOST_MESSAGE,
 };
 
 /** Câu báo lỗi đăng nhập dễ hiểu; thông điệp gốc của Supabase giữ ở cuối để dò lỗi. */
@@ -36,6 +40,7 @@ function describeAuthError({ status, error }) {
  */
 export function createAccountBar({ sync, onChanged }) {
   let busy = false;
+  let mounted = true;
   const badge = el('span', { class: 'sync-badge', role: 'status', 'data-part': 'sync-status' });
   const email = el('span', { class: 'account-email', 'data-part': 'account-email' });
   const login = el('button', {
@@ -116,30 +121,36 @@ export function createAccountBar({ sync, onChanged }) {
 
   async function authenticate(kind) {
     const result = await run(() => (kind === 'up' ? sync.signUp : sync.signIn)(emailInput.value, passwordInput.value));
-    if (!result) return;
+    if (!mounted || !result || result.status === 'stale_session') return;
     if (result.status !== 'signed_in') {
       setText(error, describeAuthError(result));
       return;
     }
+    const { user } = sync.getState();
+    if (!user) return;
     passwordInput.value = '';
     dialog.close();
-    onChanged(`Đã đăng nhập ${sync.getState().user.email}. Kế hoạch được tải từ cloud.`);
+    onChanged(`Đã đăng nhập ${user.email}. Kế hoạch được tải từ cloud.`);
   }
 
   async function signOut() {
-    const result = await run(async () => {
-      await sync.flush();
-      return sync.signOut();
-    });
-    if (result?.status === 'signed_out') onChanged('Đã đăng xuất. Đang dùng chế độ khách, dữ liệu lưu trên trình duyệt này.');
+    const result = await run(() => sync.signOut());
+    if (mounted && result?.status === 'signed_out' && sync.getState().mode === 'guest') {
+      onChanged('Đã đăng xuất. Đang dùng chế độ khách, dữ liệu lưu trên trình duyệt này.');
+    }
   }
 
   async function reloadFromCloud() {
     const result = await run(() => sync.reloadFromCloud());
-    if (result?.status === 'reloaded') onChanged('Đã tải lại bản mới nhất từ cloud.');
+    if (mounted && result?.status === 'reloaded' && sync.getState().mode === 'cloud') {
+      onChanged('Đã tải lại bản mới nhất từ cloud.');
+    }
   }
 
-  sync.subscribe(render);
+  const unsubscribe = sync.subscribe((state) => {
+    render(state);
+    if (state.status === 'session_lost') onChanged(SESSION_LOST_MESSAGE);
+  });
   render(sync.getState());
-  return { node, dialog, openDialog };
+  return { node, dialog, openDialog, destroy() { mounted = false; unsubscribe(); } };
 }

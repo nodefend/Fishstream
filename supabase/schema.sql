@@ -11,6 +11,10 @@ create table if not exists public.user_states (
 comment on table public.user_states is
   'Bản lưu kế hoạch Fishstream của mỗi tài khoản. version dùng cho khóa lạc quan khi nhiều tab hoặc thiết bị cùng ghi.';
 
+-- Cấp quyền tường minh, kể cả khi dự án đã từng tự cấp quyền mặc định cho bảng mới.
+revoke all privileges on table public.user_states from public, anon, authenticated, service_role;
+grant select, insert, update on table public.user_states to authenticated, service_role;
+
 -- updated_at luôn do máy chủ đặt khi cập nhật.
 create or replace function public.user_states_touch()
 returns trigger

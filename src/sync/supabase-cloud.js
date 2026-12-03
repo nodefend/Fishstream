@@ -6,6 +6,7 @@
  *   getUser() → {id, email} | null
  *   signIn(email, password), signUp(email, password) → {user} | {error}
  *   signOut()
+ *   onSessionLost(listener)
  *   fetchState(userId) → {state, version} | null      (ném lỗi khi mạng hoặc máy chủ lỗi)
  *   insertState(userId, state) → {version} | {conflict: true} | {error}
  *   updateState(userId, state, expectedVersion) → {version} | {conflict: true} | {error}
@@ -14,6 +15,8 @@ export const SUPABASE_SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase
 
 const TABLE = 'user_states';
 const userOf = (user) => (user ? { id: user.id, email: user.email } : null);
+const sessionRejected = (status, error) => status === 401 || ['PGRST301', 'PGRST303'].includes(error.code);
+const writeError = (status, error) => ({ error: error.message, ...(sessionRejected(status, error) && { sessionLost: true }) });
 
 export async function createSupabaseCloud({ url, anonKey }, { importSdk = () => import(SUPABASE_SDK_URL) } = {}) {
   const { createClient } = await importSdk();
@@ -36,25 +39,31 @@ export async function createSupabaseCloud({ url, anonKey }, { importSdk = () => 
       return { user: userOf(data.user) };
     },
     async signOut() {
-      await client.auth.signOut();
+      const { error } = await client.auth.signOut({ scope: 'local' });
+      if (error) throw new Error(error.message);
+    },
+    onSessionLost(listener) {
+      client.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') listener();
+      });
     },
     async fetchState(userId) {
-      const { data, error } = await client.from(TABLE).select('state_json, version').eq('user_id', userId).maybeSingle();
-      if (error) throw new Error(error.message);
+      const { data, error, status } = await client.from(TABLE).select('state_json, version').eq('user_id', userId).maybeSingle();
+      if (error) throw Object.assign(new Error(error.message), { sessionLost: sessionRejected(status, error) });
       return data ? { state: data.state_json, version: data.version } : null;
     },
     async insertState(userId, state) {
-      const { error } = await client.from(TABLE).insert({ user_id: userId, state_json: state, version: 1 });
-      if (error) return error.code === '23505' ? { conflict: true } : { error: error.message };
+      const { error, status } = await client.from(TABLE).insert({ user_id: userId, state_json: state, version: 1 });
+      if (error) return error.code === '23505' ? { conflict: true } : writeError(status, error);
       return { version: 1 };
     },
     // Khóa lạc quan: chỉ cập nhật khi version trên máy chủ còn đúng bằng version client đang giữ.
     async updateState(userId, state, expectedVersion) {
-      const { data, error } = await client.from(TABLE)
+      const { data, error, status } = await client.from(TABLE)
         .update({ state_json: state, version: expectedVersion + 1 })
         .eq('user_id', userId).eq('version', expectedVersion)
         .select('version');
-      if (error) return { error: error.message };
+      if (error) return writeError(status, error);
       return data.length > 0 ? { version: data[0].version } : { conflict: true };
     },
   };

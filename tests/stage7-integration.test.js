@@ -36,14 +36,16 @@ async function withTab(server, run, { local = createFakeStorage(), user = null }
   const root = document.createElement('div');
   document.body.append(root);
   let sync;
+  let cloud;
   let unmount = null;
   function start(notice = null) {
     unmount?.();
     unmount = mountDemo(root, { getStorage: () => local, sync, notice, onAccountChanged: start });
   }
   async function open(sessionUser) {
+    cloud = server?.client({ user: sessionUser }) ?? null;
     sync = createSyncAdapter({
-      cloud: server ? server.client({ user: sessionUser }) : null, isPlanKey, keyOf: planKeyOf, getLocal: () => local,
+      cloud, isPlanKey, keyOf: planKeyOf, getLocal: () => local,
     });
     await sync.init();
     start();
@@ -59,6 +61,7 @@ async function withTab(server, run, { local = createFakeStorage(), user = null }
   const tab = {
     $, local, action, fill,
     get sync() { return sync; },
+    expireSession() { cloud.expireSession(); },
     text: (part) => $(`[data-part="${part}"]`)?.textContent ?? null,
     go: (page) => $(`[data-nav="${page}"]`).click(),
     answerAll() { for (const id of ['daily', 'compare', 'saving', 'detailed']) $(`[data-answer="${id}"]`).click(); },
@@ -89,6 +92,58 @@ async function withTab(server, run, { local = createFakeStorage(), user = null }
 }
 
 const snapshot = (local) => JSON.stringify([...local.data.entries()].sort());
+
+test('tích hợp đăng xuất: nút Đăng xuất chuyển về khách ngay cả khi còn lần ghi chờ', async () => {
+  const server = await seededServer();
+  let finishWrite;
+  const write = new Promise((resolve) => { finishWrite = resolve; });
+  const slowServer = { ...server, client(options) {
+    const base = server.client(options);
+    return { ...base, updateState: () => write };
+  } };
+  await withTab(slowServer, async (tab) => {
+    tab.answerAll();
+    tab.choose('demo-lan');
+    tab.action('onboarding-use-sample');
+    const guest = snapshot(tab.local);
+    await tab.signIn(MINH);
+    tab.setBalance('8.000.000');
+    const oldJob = tab.sync.flush();
+    tab.setBalance('9.000.000');
+    try {
+      tab.action('account-logout');
+      await waitFor(() => tab.text('balance') === '4.500.000 đ', 'đăng xuất trước khi lần ghi xong');
+      has(tab.text('message'), 'Đã đăng xuất');
+    } finally {
+      finishWrite({ version: 2 });
+      await oldJob;
+    }
+    equal(tab.text('sync-status'), 'Chế độ khách / cục bộ');
+    equal(snapshot(tab.local), guest);
+  });
+});
+
+test('tích hợp mất phiên: quay về đúng dữ liệu khách, báo đăng nhập lại và nạp tài khoản mới', async () => {
+  const server = await seededServer();
+  await withTab(server, async (tab) => {
+    tab.answerAll();
+    tab.choose('demo-lan');
+    tab.action('onboarding-use-sample');
+    tab.setBalance('3.333.000');
+    const guest = snapshot(tab.local);
+    await tab.signIn(MINH);
+    equal(tab.text('balance'), '7.755.000 đ');
+    tab.expireSession();
+    deepEqual([tab.text('active-profile'), tab.text('balance'), tab.text('sync-status')],
+      ['Lan · Dữ liệu mẫu', '3.333.000 đ', 'Cần đăng nhập lại']);
+    has(tab.text('message'), 'Hãy đăng nhập lại');
+    equal(tab.text('account-email'), '');
+    equal(snapshot(tab.local), guest);
+    await tab.signIn(LAN);
+    deepEqual([tab.text('balance'), tab.text('sync-status')], ['5.025.000 đ', 'Đã đồng bộ cloud']);
+    equal(snapshot(tab.local), guest);
+  });
+});
 
 test('tích hợp khách: có Supabase nhưng chưa đăng nhập, đổi Minh/Lan và tải lại vẫn nạp đúng từng hồ sơ', async () => {
   const server = await seededServer();

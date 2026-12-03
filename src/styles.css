@@ -31,7 +31,8 @@ h3 { font-size: 1rem; }
 .sync-badge { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: .875rem; }
 .sync-badge[data-status="synced"] { border-color: var(--ok-line); color: var(--ok); }
 .sync-badge[data-status="saving"], .sync-badge[data-status="loading"] { border-color: var(--warn-line); color: var(--warn); }
-.sync-badge[data-status="conflict"], .sync-badge[data-status="error"] { border-color: var(--bad-line); color: var(--bad); }
+.sync-badge[data-status="conflict"], .sync-badge[data-status="error"],
+.sync-badge[data-status="session_lost"] { border-color: var(--bad-line); color: var(--bad); }
 .account-email { font-size: .875rem; overflow-wrap: anywhere; }
 .sync-conflict { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--bad-line); border-radius: 10px; background: var(--bad-bg); color: var(--bad); }
 .menu { display: grid; gap: 6px; align-content: start; padding: 24px 16px; background: #fff; border-right: 1px solid var(--line); }

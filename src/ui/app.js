@@ -613,6 +613,7 @@ export function mountApp(root, {
   if (notice) shell.showMessage(notice);
   return () => {
     unsubscribe();
+    accountBar?.destroy();
     chatbox.destroy();
     root.replaceChildren();
   };
