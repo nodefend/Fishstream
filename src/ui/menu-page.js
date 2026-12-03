@@ -192,7 +192,7 @@ export function createMenuPreview({ onApply, onClose }) {
   const apply = el('button', {
     type: 'button', class: 'button primary', 'data-action': 'menu-apply',
     onclick(event) {
-      if (!node.open || apply.hidden || event.detail > 1) return;
+      if (!node.isConnected || !node.open || apply.hidden || event.detail > 1) return;
       node.close();
       onApply();
     },
@@ -219,6 +219,9 @@ export function createMenuPreview({ onApply, onClose }) {
   }
 
   function show(rows, scoped = false) {
+    changes.classList.remove('menu-plan-preview');
+    changes.removeAttribute('tabindex');
+    changes.removeAttribute('aria-label');
     apply.hidden = scoped && rows.length === 0;
     setText(cancel, apply.hidden ? 'Đóng' : 'Hủy');
     changes.replaceChildren(...rows.map(({ date, slot, before, after, difference }) => {
@@ -281,6 +284,40 @@ export function createMenuPreview({ onApply, onClose }) {
 
   return {
     node,
+    openPlan(result) {
+      setText(title, 'Xem trước thực đơn');
+      const { menu, summary: totals, replacesMenu } = result;
+      apply.hidden = !menu;
+      changes.classList.toggle('menu-plan-preview', Boolean(menu));
+      if (menu) {
+        changes.setAttribute('tabindex', '0');
+        changes.setAttribute('aria-label', 'Các bữa trong phương án');
+      } else {
+        changes.removeAttribute('tabindex');
+        changes.removeAttribute('aria-label');
+      }
+      setText(cancel, menu ? 'Hủy' : 'Đóng');
+      if (menu) {
+        summary.replaceChildren(el('div', { class: 'stack', 'data-part': 'chat-menu-plan' },
+          el('p', {}, `Từ ${formatDate(menu.startDate)} đến ${formatDate(addDays(menu.startDate, menu.days - 1))} · ${menu.days} ngày · ${menu.people} người`),
+          el('p', {}, `Các buổi: ${menu.slots.map((slot) => MEAL_LABELS[slot]).join(', ')} · ${menu.meals.length} bữa`),
+          el('p', {}, `Tổng dự kiến ${formatVnd(totals.total)} · Ngân sách ${formatVnd(totals.budget)} cho cả kỳ và tất cả người ăn`),
+          ...(totals.spent ? [el('p', {}, `Đã chi ${formatVnd(totals.spent)} · Các bữa dự kiến ${formatVnd(totals.planned)}`)] : []),
+          ...(replacesMenu ? [el('p', { class: 'note', 'data-part': 'chat-menu-replacement' },
+            'Áp dụng sẽ thay toàn bộ thực đơn đang lưu bằng phương án này.')] : [])));
+        changes.replaceChildren(...menu.meals.map((meal) => el('li', { 'data-preview-meal': meal.id },
+          el('div', {}, el('span', { class: 'muted' }, `${formatDate(meal.date)} · ${MEAL_LABELS[meal.slot]}`),
+            el('div', { class: 'entry-name' }, meal.name)),
+          el('span', { class: 'item-amount' }, formatVnd(meal.cost)))));
+      } else {
+        const reason = result.status === 'replacement_locked'
+          ? 'Thực đơn đang lưu có bữa đã ăn hoặc đã bỏ. Để giữ thông tin các bữa này, hãy dùng Xem đề xuất xếp lại trong Thực đơn cho phần chưa thực hiện.'
+          : showResult(result);
+        summary.replaceChildren(el('p', { class: 'strong', 'data-part': 'chat-menu-plan-reason' }, reason));
+        changes.replaceChildren();
+      }
+      if (!node.open) node.showModal();
+    },
     /** Đổi món cho một bữa: chỉ đọc số do store trả về. Không có phương án thì ẩn Áp dụng. */
     openSwap(result) {
       setText(title, 'Đổi món cho một bữa');

@@ -305,18 +305,21 @@ export function mountApp(root, {
       }
       return result;
     },
-    onSwap(mealId) {
-      dropClosedDrafts();
-      const result = store.previewMealSwap(mealId);
-      if (!result.meal) {
-        menuPage.showError(result);
-        return;
-      }
-      menuPreviewSource = 'swap';
-      swapMealId = mealId;
-      menuPreview.openSwap(result);
-    },
+    onSwap: openMealSwap,
   });
+
+  function openMealSwap(mealId) {
+    dropClosedDrafts();
+    const result = store.previewMealSwap(mealId);
+    if (!result.meal) {
+      menuPage.showError(result);
+      return;
+    }
+    menuPreviewSource = 'swap';
+    swapMealId = mealId;
+    menuPreview.openSwap(result);
+  }
+
   /** Bữa đang mở hộp Đổi món, để trả tiêu điểm khi hộp đóng. */
   let swapMealId = null;
   const trial7Page = createTrial7Page({
@@ -369,9 +372,14 @@ export function mountApp(root, {
         trial7Page.showReplanError(result.status === 'conflict'
           ? 'Dữ liệu đã đổi ở tab khác. Tải bản mới rồi tính lại đề xuất.'
           : 'Dữ liệu hoặc hạn mức đã đổi. Hãy tính lại đề xuất trước khi áp dụng.');
-      } else if (result.status !== 'conflict') menuPage.showError(result);
+      } else if (result.status === 'conflict') {
+        shell.showMessage('Dữ liệu đã đổi ở tab khác. Tải bản mới rồi tính lại đề xuất.');
+      } else {
+        menuPage.showError(result);
+      }
     },
     onClose() {
+      if (!menuPreview.node.isConnected) return;
       if (menuPreviewSource === 'swap') menuPage.focusSwap(swapMealId);
       menuPreviewSource = null;
       swapMealId = null;
@@ -560,6 +568,7 @@ export function mountApp(root, {
   const chatbox = createChatbox({
     communication,
     getTrial7: () => trial7Page.getSubmission(),
+    menuCatalog: store.menuCatalog,
     onAction(action) {
       chatbox.close();
       if (action.type === 'OPEN_TRIAL') {
@@ -581,6 +590,20 @@ export function mountApp(root, {
         openPage(action.page);
       } else if (action.type === 'START_GOAL') {
         startGoal();
+      } else if (action.type === 'OPEN_MENU_PLAN' || action.type === 'OPEN_CHAT_MEAL_SWAP') {
+        if (!store.isCurrentMenuBasis(action.basis)) {
+          shell.showMessage('Hồ sơ hoặc kế hoạch đã thay đổi. Hãy tải bản mới nếu cần, rồi gửi lại yêu cầu để tính đề xuất.');
+          return;
+        }
+        openPage('menu');
+        if (action.type === 'OPEN_CHAT_MEAL_SWAP') {
+          openMealSwap(action.mealId);
+        } else {
+          dropClosedDrafts();
+          const result = store.previewMenuCreation(action.input);
+          menuPreviewSource = 'chat-plan';
+          menuPreview.openPlan(result);
+        }
       } else if (action.type === 'OPEN_TRIAL7_REPLAN') {
         if (trial7Page.previewSubmitted(action.trial7)) return;
         openPage('trial7');
@@ -615,6 +638,8 @@ export function mountApp(root, {
     unsubscribe();
     accountBar?.destroy();
     chatbox.destroy();
+    menuPreview.node.close();
+    store.cancelMenuReplan();
     root.replaceChildren();
   };
 }

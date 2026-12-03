@@ -412,6 +412,20 @@ export function createStore({
     }
   }
 
+  function buildMenu({ budgetText, startDate, days, people = 1, slots, likes, avoid }) {
+    const budget = parseVnd(budgetText);
+    if (!budget.ok || budget.value === 0) return { status: 'invalid_budget' };
+    if (!Number.isInteger(people) || people < 1 || people > MAX_PEOPLE) return { status: 'invalid_people' };
+    try {
+      const spent = foodExpenses(plan.transactions, { startDate, days })
+        .reduce((total, { amount }) => total + amount, 0);
+      const input = { budget: budget.value, startDate, days, people, slots, likes, avoid, spent };
+      return planMenu(input, dishesForMenu(input));
+    } catch (error) {
+      return { status: 'invalid_menu', error: error.message };
+    }
+  }
+
   loadPlan();
 
   return {
@@ -453,23 +467,28 @@ export function createStore({
       return dishes.map(({ id, name, ingredients }) => ({ id, name, ingredients: [...ingredients] }));
     },
 
-    createMenu({ budgetText, startDate, days, people = 1, slots, likes, avoid }) {
+    createMenu(input) {
       if (plan.menu) return { status: 'menu_exists' };
       if (hasDraft()) return { status: 'draft_in_progress' };
-      const budget = parseVnd(budgetText);
-      if (!budget.ok || budget.value === 0) return { status: 'invalid_budget' };
-      if (!Number.isInteger(people) || people < 1 || people > MAX_PEOPLE) return { status: 'invalid_people' };
-      let result;
-      try {
-        const spent = foodExpenses(plan.transactions, { startDate, days })
-          .reduce((total, { amount }) => total + amount, 0);
-        const input = { budget: budget.value, startDate, days, people, slots, likes, avoid, spent };
-        result = planMenu(input, dishesForMenu(input));
-      } catch (error) {
-        return { status: 'invalid_menu', error: error.message };
-      }
+      const result = buildMenu(input);
+      return result.status === 'planned' ? persist({ ...plan, menu: pickStoredMenu(result.menu) }) : result;
+    },
+
+    isCurrentMenuBasis(basis) {
+      return basis.profileId === plan.profileId && basis.asOf === plan.asOf
+        && basis.revision === plan.revision && !planStorage.hasChanged();
+    },
+
+    previewMenuCreation(input) {
+      menuPreview = null;
+      if (hasDraft()) return { status: 'draft_in_progress' };
+      const replacesMenu = Boolean(plan.menu);
+      if (plan.menu?.meals.some(({ status }) => status !== 'planned')) return { status: 'replacement_locked' };
+      const result = buildMenu(input);
       if (result.status !== 'planned') return result;
-      return persist({ ...plan, menu: pickStoredMenu(result.menu) });
+      const menu = { ...result.menu, version: (plan.menu?.version ?? 0) + 1 };
+      menuPreview = { revision: plan.revision, menu: pickStoredMenu(menu) };
+      return { status: 'planned', replacesMenu, menu, summary: summarizeMenu(menu) };
     },
 
     previewMenuReplan(trial7 = null) {
@@ -521,8 +540,10 @@ export function createStore({
     applyMenuReplan() {
       if (hasDraft()) return { status: 'draft_in_progress' };
       if (!menuPreview || menuPreview.revision !== plan.revision) return { status: 'stale_proposal' };
-      const result = applyMenuProposal(currentMenu(), menuPreview.proposal, menuPreview.scope);
+      const { menu, proposal, scope } = menuPreview;
       menuPreview = null;
+      if (menu) return persist({ ...plan, menu });
+      const result = applyMenuProposal(currentMenu(), proposal, scope);
       if (result.status !== 'applied') return result;
       return persist({ ...plan, menu: pickStoredMenu(result.menu) });
     },

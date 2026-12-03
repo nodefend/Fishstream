@@ -7,6 +7,59 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
+## 03/12/2026 · Chat lập thực đơn tháng và đổi một bữa (FS-07)
+
+Nhánh `feature/ai-meal-chat-completion` tách từ
+`ef563a284b35c2c3947872f10eb5c2ee6fa5950c`. Hai luồng chạy cục bộ trong trình duyệt.
+
+- **Lập thực đơn.** Chat hỏi lần lượt phần còn thiếu và giữ các câu trả lời đã đủ.
+  Ngân sách tính cho cả kỳ và mọi người ăn. Khi thiếu ngày bắt đầu, dùng ngày tham
+  chiếu của hồ sơ. Ngày bắt đầu viết `dd/mm` dùng năm của mốc tham chiếu. Món và
+  nguyên liệu được đối chiếu theo tên trong danh mục đang dùng. Nếu không nhận diện
+  được, chat hỏi lại tên chưa rõ và giữ các mục đã nhận diện.
+- **Đổi một bữa.** Chat tìm theo ngày và buổi trong thực đơn đã lưu. Ngày `dd/mm`
+  được đối chiếu với các ngày trong kỳ. Khi có nhiều bữa khớp, chat yêu cầu xác định
+  rõ ngày. Hộp Đổi món dùng bộ tính hiện có. Nếu cần đổi thêm bữa khác để vừa ngân
+  sách, hộp nêu lý do và ẩn Áp dụng.
+- **Xem trước và lưu.** Hộp lập thực đơn báo trước khi thay toàn bộ thực đơn và
+  chặn thay nếu có bữa đã ăn hoặc đã bỏ. Khi đó dùng **Công cụ → Thực đơn → Xem đề
+  xuất xếp lại** để chỉnh các bữa chưa thực hiện. Hai luồng chỉ lưu khi bấm
+  **Áp dụng**. Nút chat gắn với câu trả lời và phiên bản kế hoạch. Nếu kế hoạch
+  thay đổi hoặc tab khác đã lưu, cần tải bản mới khi có thông báo rồi tính lại.
+  Đổi hồ sơ kết thúc cuộc trò chuyện và hủy đề xuất đang mở.
+
+### Cách kiểm lại trên web
+
+1. Mở **Demo 4.000.000 đ** với bản lưu chưa có thực đơn. Bấm **Hỏi Fishstream** và
+   gửi “Lập thực đơn 30 ngày cho 2 người, ngân sách 3 triệu, mỗi ngày ăn trưa và tối,
+   tránh tôm.” Bấm **Xem trước thực đơn**. Kiểm **22/12/2026–20/01/2027**, 60 bữa
+   trưa và tối, tổng **3.000.000 đ**, không có tôm. Bấm **Escape** hoặc **Hủy**,
+   mở lại đề xuất rồi bấm **Áp dụng**. Tải lại và mở Thực đơn. Kỳ của hồ sơ Minh
+   với cùng câu là **01/12–30/12/2026**.
+2. Gửi “Lập thực đơn cho 2 người, bắt đầu 22/12, tránh tôm”, rồi lần lượt trả lời
+   “30 ngày”, “3 triệu”, “trưa và tối”. Chat chỉ mở xem trước sau khi đủ dữ liệu.
+   Thử lại với hạn mức **1.000 đ** để thấy lý do thiếu ngân sách.
+3. Gửi “Đổi bữa tối ngày 23/12 giúp mình” rồi bấm **Xem trước đổi món**. So món cũ,
+   món thay thế, chênh lệch và tổng mới. Áp dụng rồi tải lại. Chỉ bữa tối 23/12 đổi.
+   Thử “Đổi một bữa giúp mình” rồi trả lời “23/12”, “tối” để kiểm hỏi bổ sung.
+4. Tạo nút xem trước đổi bữa tối 23/12, đóng chat rồi ghi bữa đó đã ăn với
+   **25.000 đ** trong Thực đơn. Mở chat và thử nút cũ. Gửi lại yêu cầu đổi bữa và
+   yêu cầu lập thực đơn mới. Nút cũ phải hết hiệu lực, bữa đã ăn được giải thích
+   và thay thực đơn bị chặn. Lịch sử có một giao dịch và số dư là **3.975.000 đ**.
+
+### Kết quả
+
+- **Bộ test** `python -B tools/run_tests.py` đạt **967/967**, từ nền **953** và
+  **14** test mới. Có ca lưu từ store khác khi đang xem trước, nút cũ, bữa đã bỏ,
+  ngày trùng, đầu vào mơ hồ và đọc lại bản lưu.
+- **Web tự động** trên Chromium 156 headless đạt **10/10** ca mới. Đã kiểm gửi
+  chat bằng Enter, Hủy, Escape, Áp dụng hai lần, tải lại, đổi hồ sơ, Lịch sử,
+  số dư và hộp xem trước ở 320 px. Hồi quy chat Thử khoản chi và đề xuất 7 ngày
+  đều đạt. Đề xuất 7 ngày **159.000 đ** nằm trong trần **160.000 đ**, giữ
+  **2** giao dịch và số dư **3.500.000 đ** sau áp dụng.
+- **Chưa kiểm** bằng tay, với trình đọc màn hình hoặc trên thiết bị cảm ứng.
+  Ca lưu từ tab khác được kiểm bằng hai store dùng chung kho trong bộ test.
+
 ## 03/12/2026 · Mục 4.3: Thanh kéo giá và gợi ý cân đối
 
 Nhánh `feature/budget-balance-suggestions` tách từ

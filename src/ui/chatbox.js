@@ -3,12 +3,15 @@ import { describeBudget, formatPerDay } from '../explain/templates.js';
 import { el } from './dom.js';
 
 const GREETING = 'Chào bạn! Tôi là trợ lý Fishstream. Tôi giải thích từ số liệu kế hoạch hiện tại. '
-  + 'Bạn có thể hỏi mức chi mỗi ngày, thử một khoản mua, xem lộ trình mục tiêu hoặc xếp lại bữa theo ngân sách 7 ngày.';
+  + 'Bạn có thể hỏi mức chi mỗi ngày, thử một khoản mua, xem lộ trình mục tiêu, lập thực đơn, đổi một bữa hoặc xếp lại bữa theo ngân sách 7 ngày.';
 
 /** Hội thoại chỉ giữ trong bộ nhớ của lần mount app này. */
-export function createChatbox({ onAction, getTrial7, communication }) {
+export function createChatbox({ onAction, getTrial7, communication, menuCatalog }) {
   let state = null;
   let chipSignature = '';
+  let mealRequest = null;
+  let messageVersion = 0;
+  let active = true;
 
   const messages = el('div', {
     class: 'chat-messages', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions',
@@ -88,6 +91,8 @@ export function createChatbox({ onAction, getTrial7, communication }) {
   }
 
   function clear() {
+    mealRequest = null;
+    messageVersion += 1;
     messages.replaceChildren(bubble('assistant', GREETING));
     input.value = '';
     scrollToLatest();
@@ -96,7 +101,9 @@ export function createChatbox({ onAction, getTrial7, communication }) {
   function submit(text) {
     const question = text.trim().slice(0, 240);
     if (!question || !state) return;
-    const answer = answerUserQuery(question, state, { trial7: getTrial7(), communication });
+    const version = ++messageVersion;
+    const answer = answerUserQuery(question, state, { trial7: getTrial7(), communication, mealRequest, menuCatalog });
+    mealRequest = answer.mealRequest ?? null;
     const response = bubble('assistant', answer.text);
     if (answer.metrics) {
       const description = describeBudget(answer.metrics);
@@ -110,7 +117,15 @@ export function createChatbox({ onAction, getTrial7, communication }) {
     for (const action of answer.actions ?? (answer.action ? [answer.action] : [])) {
       response.append(el('button', {
         type: 'button', class: 'button primary chat-action', 'data-action': 'chat-action',
-        onclick: () => onAction(action),
+        onclick: () => {
+          if (!active || panel.hidden) return;
+          if (action.basis && version !== messageVersion) {
+            messages.append(bubble('assistant', 'Câu trả lời này đã cũ. Hãy gửi lại yêu cầu để tính đề xuất mới.'));
+            scrollToLatest();
+            return;
+          }
+          onAction(action);
+        },
       }, action.label));
     }
     messages.append(bubble('user', question), response);
@@ -133,6 +148,6 @@ export function createChatbox({ onAction, getTrial7, communication }) {
         onclick: () => submit(question),
       }, question)));
     },
-    destroy() { close({ restoreFocus: false }); },
+    destroy() { active = false; close({ restoreFocus: false }); },
   };
 }

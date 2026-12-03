@@ -41,6 +41,7 @@ try {
   await import('./dialog-close.test.js');
   await import('./savings-ui.test.js');
   await import('./chat-ui.test.js');
+  await import('./chat-meal.test.js');
   await import('./chat-trial.test.js');
   await import('./sync.test.js');
   await import('./stage7-integration.test.js');

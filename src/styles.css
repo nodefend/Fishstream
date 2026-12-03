@@ -53,6 +53,7 @@ main { display: grid; gap: 20px; align-content: start; max-width: 1120px; paddin
 .card { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
 
 .items { display: grid; padding: 0; margin: 8px 0 18px; list-style: none; }
+.items.menu-plan-preview { max-height: min(42dvh, 340px); overflow-y: auto; }
 .items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .item-name, .entry-name, .item-amount { font-weight: 700; }
 .item-name, .entry-name { overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+import { answerMealChat, mealChatIntent } from '../assistant/meal-chat.js';
 import { detectIntent } from '../assistant/intent.js';
 import { summarizePayments } from '../core/ledger.js';
 import { formatVnd, MAX_INPUT_VND, parseVnd } from '../core/money.js';
@@ -277,7 +278,7 @@ function quotedParts(text) {
 function isCitation(quoted) {
   const { folded, lower } = foldWithPositions(quoted);
   return findPriceTokens(folded).length > 0 || SALE_VERB.test(lower)
-    || detectIntent(quoted).intent === 'meal_replan';
+    || detectIntent(quoted).intent === 'meal_replan' || Boolean(mealChatIntent(quoted));
 }
 
 /** Câu sau khi bỏ các lời trích; cited là số đoạn đã bỏ. Tên món trong ngoặc được giữ. */
@@ -364,13 +365,17 @@ function mealReplanAnswer(scope, menu, trial7) {
  * chọn một trong nhiều mức giá.
  * metrics giữ số nguyên từ bộ tính; mọi số tiền trong text dùng formatVnd.
  */
-export function answerUserQuery(question, state, { trial7 = null, communication = 'detailed' } = {}) {
+export function answerUserQuery(question, state, {
+  trial7 = null, communication = 'detailed', mealRequest = null, menuCatalog,
+} = {}) {
   const reply = (intent, result) => ({ intent, ...result, suggestions: suggestions(state) });
   // Xét mục đích của cả câu trước mọi từ khóa: lời trích trong ngoặc ("đề bài có câu ‘mua 3 quyển vở hết 45k’")
   // không phải khoản của người dùng, nên tên, giá và từ khóa chỉ đọc từ phần còn lại.
   const { outer, cited } = withoutCitations(typeof question === 'string' ? question : '');
   const query = normalize(outer);
-  const model = detectIntent(outer);
+  const explicitMeal = mealChatIntent(outer);
+  const model = detectIntent(mealRequest || explicitMeal
+    ? outer.replace(/không cần tránh/giu, 'không tránh') : outer);
   if (model.reason === 'citation' || (cited > 0 && findPriceTokens(foldWithPositions(outer).folded).length === 0)) {
     return reply('help', {
       text: 'Có vẻ đây là đề bài hoặc nội dung trích dẫn, không phải khoản bạn định mua, nên tôi không mô phỏng. '
@@ -379,11 +384,19 @@ export function answerUserQuery(question, state, { trial7 = null, communication 
       classifier: model.intent,
     });
   }
+  const genericReplan = model.intent === 'meal_replan' && !explicitMeal;
+  if (!model.blocked && model.scope !== 'trial7' && menuCatalog && !genericReplan) {
+    const meal = answerMealChat(outer, state.plan, { previous: mealRequest, extractAmount: extractAmountFromQuery, menuCatalog });
+    if (meal) return { ...meal, suggestions: suggestions(state) };
+  }
   if (model.intent === 'meal_replan') {
     if (model.blocked) return reply('help', {
       text: 'Khi muốn xếp lại bữa, bạn có thể yêu cầu xem đề xuất theo kỳ thử 7 ngày.',
     });
-    return reply('meal_replan', mealReplanAnswer(model.scope, state.plan.menu, trial7));
+    return reply('meal_replan', {
+      ...mealReplanAnswer(model.scope, state.plan.menu, trial7),
+      ...(model.scope === null && /\b(?:doi|thay) mon\b/.test(query) ? { mealRequest: { kind: 'meal_swap' } } : {}),
+    });
   }
   if (model.reason === 'defer') return reply('help', {
     text: 'Chat chưa hỗ trợ dời khoản mua sang kỳ sau. Tôi không mô phỏng mua ngay và kế hoạch không đổi. '
