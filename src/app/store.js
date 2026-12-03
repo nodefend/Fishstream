@@ -1,5 +1,6 @@
 /** @import { Draft, GoalDraft, PaymentRequest, Plan } from '../core/types.js' */
 import { calculateBudget } from '../core/budget.js';
+import { suggestBudgetBalance } from '../core/budget-balance.js';
 import { addDays, toUtcDay } from '../core/dates.js';
 import {
   addContribution, goalPurchases, removeContribution as withoutContribution, trackGoal, trackRoute, updateContribution,
@@ -133,6 +134,7 @@ export function createStore({
 
   function getState() {
     const menu = currentMenu();
+    const evaluation = draft && !priceError ? evaluateDraft(plan, draft) : null;
     return structuredClone({
       plan,
       menu: menu && { ...menu, summary: summarizeMenu(menu) },
@@ -159,7 +161,10 @@ export function createStore({
         nameError,
         autoName,
         // Giá sai thì không có kết quả, để số cũ không nằm cạnh giá mới.
-        evaluation: priceError ? null : evaluateDraft(plan, draft),
+        evaluation,
+        balanceSuggestions: evaluation && suggestBudgetBalance(plan, evaluation.trial, {
+          trialItemId: draft.item.id, protectedIds: baseIds,
+        }),
         // Khoản đang thử chỉ đổi phần dự kiến của mục tiêu, không đổi số đã dành thực tế.
         goalImpact: plan.goal && !priceError
           ? { before: progressOf(plan), after: progressOf(applyDraft(plan, draft)) } : null,

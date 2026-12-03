@@ -1,9 +1,44 @@
 import { formatVnd } from '../core/money.js';
 import { describeGoalImpact } from '../explain/goal-templates.js';
 import {
-  describeAutoName, describeBudget, formatChange, formatPerDay, NAME_ERRORS, PRICE_ERRORS,
+  describeAutoName, describeBudget, formatChange, formatDate, formatPerDay, NAME_ERRORS, PRICE_ERRORS,
 } from '../explain/templates.js';
 import { dialogEl, el, renderNotices, setText } from './dom.js';
+
+const DEFAULT_SLIDER_MAX = 2_000_000;
+const priceText = (amount) => formatVnd(amount).replace(' đ', '');
+
+function createBalanceSuggestions() {
+  const list = el('ul', { class: 'items', 'data-part': 'balance-cuts' });
+  const hint = el('p', { class: 'muted' });
+  const total = el('dd', { 'data-part': 'balance-cut-total' });
+  const cost = el('dd', { 'data-part': 'balance-remaining-cost' });
+  const totalGap = el('dd', { 'data-part': 'balance-remaining-total' });
+  const node = el('section', { class: 'card', 'aria-labelledby': 'balance-suggestions-title', 'data-part': 'balance-suggestions', hidden: true },
+    el('h3', { id: 'balance-suggestions-title' }, 'Gợi ý cân đối'), hint, list,
+    el('dl', { class: 'steps' },
+      el('dt', {}, 'Tổng có thể giảm'), total,
+      el('dt', {}, 'Còn thiếu để trả chi phí'), cost,
+      el('dt', {}, 'Còn thiếu để trả chi phí và giữ dự phòng'), totalGap));
+
+  return {
+    node,
+    render(suggestions) {
+      node.hidden = !suggestions;
+      if (!suggestions) return;
+      const { reductions, total: totalAmount, remainingCost, remainingTotal } = suggestions;
+      setText(hint, reductions.length ? 'Ước tính nếu bỏ các lượt chi dưới đây. Kế hoạch chưa thay đổi.'
+        : 'Không có khoản tùy chọn phù hợp trong kỳ để giảm.');
+      list.hidden = reductions.length === 0;
+      list.replaceChildren(...reductions.map(({ id, name, amount, dueDate }) => el('li', { 'data-balance-cut': id },
+        el('span', { class: 'item-name' }, name), el('span', { class: 'item-amount' }, formatVnd(amount)),
+        el('span', { class: 'muted' }, `Bỏ 1 lượt · ${formatDate(dueDate)}`))));
+      setText(total, formatVnd(totalAmount));
+      setText(cost, formatVnd(remainingCost));
+      setText(totalGap, formatVnd(remainingTotal));
+    },
+  };
+}
 
 function planColumn(title, name) {
   const perDay = el('p', { class: 'per-day' });
@@ -45,9 +80,19 @@ export function createSimulator({
     id: 'trial-price', type: 'text', inputmode: 'numeric', autocomplete: 'off', autofocus: true,
     'aria-describedby': 'trial-error', oninput: () => onPrice(input.value),
   });
+  const slider = el('input', {
+    id: 'trial-price-slider', type: 'range', min: 0, max: DEFAULT_SLIDER_MAX, step: 1, value: 0,
+    'aria-describedby': 'trial-slider-hint',
+    oninput() {
+      input.value = priceText(slider.valueAsNumber);
+      onPrice(slider.value);
+    },
+  });
+  const sliderMax = el('span');
   const error = el('p', { id: 'trial-error', class: 'error', role: 'status', 'data-part': 'price-error' });
   const current = planColumn('Kế hoạch đang dùng', 'current');
   const trial = planColumn('Phương án đang thử', 'trial');
+  const balanceSuggestions = createBalanceSuggestions();
   const change = el('p', { 'data-part': 'change' });
   const goalImpact = el('p', { 'data-part': 'goal-impact' });
   const live = el('p', { class: 'sr-only', role: 'status', 'data-part': 'live' });
@@ -73,8 +118,12 @@ export function createSimulator({
       notices,
       el('label', { for: 'trial-name' }, 'Tên khoản muốn mua'), name, nameHint, nameMessage,
       el('label', { for: 'trial-price' }, 'Giá đang thử (đ)'), input, error,
+      el('label', { for: slider.id }, 'Kéo để thử giá'), slider,
+      el('div', { class: 'price-slider-scale muted' }, el('span', {}, '0 đ'), sliderMax),
+      el('p', { id: 'trial-slider-hint', class: 'muted' }, 'Có thể nhập giá cao hơn trong ô giá.'),
       change,
       el('div', { class: 'pair' }, current.node, trial.node),
+      balanceSuggestions.node,
       goalImpact,
       live,
       el('p', { class: 'muted' }, 'Chốt chỉ lưu vào kế hoạch dự kiến, chưa trừ số dư.'),
@@ -84,13 +133,22 @@ export function createSimulator({
           type: 'button', class: 'button', 'data-action': 'cancel', onclick: () => node.close(),
         }, 'Hủy, giữ kế hoạch hiện tại'))));
 
+  function syncSlider(amount) {
+    if (amount > Number(slider.max)) slider.max = String(amount);
+    if (slider.valueAsNumber !== amount) slider.value = String(amount);
+    slider.setAttribute('aria-valuetext', formatVnd(amount));
+    setText(sliderMax, formatVnd(Number(slider.max)));
+  }
+
   return {
     node,
     open(state) {
       const { draft, priceError } = state.trial;
-      // Hai ô chỉ được điền khi mở; sau đó luôn là chuỗi người dùng đang gõ.
+      // Ô giá giữ chuỗi người dùng nhập đến khi họ kéo thanh giá hoặc mở lượt thử khác.
       name.value = draft.item.name;
-      input.value = priceError ? '' : formatVnd(draft.item.amount).replace(' đ', '');
+      input.value = priceError ? '' : priceText(draft.item.amount);
+      slider.max = String(DEFAULT_SLIDER_MAX);
+      syncSlider(draft.item.amount);
       node.showModal();
       input.focus();
       input.select();
@@ -106,6 +164,7 @@ export function createSimulator({
 
       setText(error, priceError ? PRICE_ERRORS[priceError] : '');
       input.setAttribute('aria-invalid', String(Boolean(priceError)));
+      syncSlider(draft.item.amount);
       nameHint.hidden = !autoName;
       setText(nameHint, autoName ? describeAutoName(autoName) : '');
       setText(nameMessage, nameError ? NAME_ERRORS[nameError] : '');
@@ -116,6 +175,7 @@ export function createSimulator({
       current.render(state.budget);
       trial.node.hidden = !evaluation;
       change.hidden = !evaluation;
+      balanceSuggestions.render(state.trial.balanceSuggestions);
       const impact = state.trial.goalImpact;
       goalImpact.hidden = !evaluation || !impact;
       setText(goalImpact, evaluation && impact ? describeGoalImpact(state.plan.goal.name, impact) : '');

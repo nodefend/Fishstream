@@ -7,6 +7,43 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
+## 03/12/2026 · Mục 4.3: Thanh kéo giá và gợi ý cân đối
+
+Nhánh `feature/budget-balance-suggestions` tách từ
+`dde87a443eed29cdd3a167ac678559cf280ebded` trên `feature/meal-planner-preferences`.
+
+- **Tổng quan → Thử khoản chi** có ô giá và thanh kéo dùng chung giá của bản nháp.
+  Thanh kéo mở ở khoảng **0–2.000.000 đ**, mở rộng khi nhập giá cao hơn. Giá lẻ đến
+  từng đồng giữ đúng giữa hai ô. Giá sai ẩn kết quả và gợi ý cho đến khi có giá hợp lệ.
+- Khi còn thiếu trong kỳ, **Gợi ý cân đối** liệt kê từng lượt chi tùy chọn có thật,
+  với số tiền có thể giảm nếu bỏ cả lượt đó. Gợi ý chỉ xét khoản đang tính trong
+  kỳ từ ngày tham chiếu trở đi. Các khoản cố định của hồ sơ, khoản đã bỏ, khoản
+  đã ghi thanh toán và khoản đang thử được loại ra. Khoản lặp đang tính trong dự
+  kiến được xét từng lượt đã có. Tổng giảm được đối chiếu riêng với phần thiếu để
+  trả chi phí và phần thiếu để vừa trả chi phí vừa giữ dự phòng.
+- Kéo giá, nhập giá và xem gợi ý chỉ thay đổi bản nháp. Hủy giữ nguyên bản lưu,
+  Lịch sử và số dư thực tế.
+
+### Cách chạy lại và kết quả
+
+Dùng hồ sơ thử **Demo 4.000.000 đ** với bản lưu mẫu có kỳ **22–23/12/2026**, số dư
+**600.000 đ** và dự phòng **50.000 đ**. Đặt tiền trọ **200.000 đ**, tiền ăn cơ bản
+**100.000 đ**, cà phê **100.000 đ** đến hạn ngày 22/12 và sách **60.000 đ** đến hạn
+ngày 23/12. Kỳ ngắn giữ ca thử độc lập với các khoản lặp ở những ngày sau.
+
+1. Kéo thanh giá, rồi gõ lại đúng giá đó. Trên Chromium đã kéo tới **61.157 đ**,
+   cả hai thao tác cho **14.421 đ/ngày**. Nhập **2.500.001 đ** để thử mở rộng thanh.
+2. Nhập **220.000 đ**. Hai gợi ý **100.000 đ** và **60.000 đ** bù đủ phần thiếu.
+   Đổi giá thành **320.000 đ**. Vẫn giảm được **160.000 đ**, còn thiếu **20.000 đ**
+   để trả chi phí và **70.000 đ** để vừa trả chi phí vừa giữ dự phòng.
+3. Với cà phê và sách đã bỏ, thử giá **360.000 đ**. App báo chưa có khoản tùy chọn
+   phù hợp, còn thiếu **60.000 đ** chi phí và **110.000 đ** tính cả dự phòng.
+   Bấm Hủy và tải lại để đối chiếu bản lưu cùng số dư **600.000 đ**.
+
+`python -B tools/run_tests.py` đạt **929/929**, gồm 5 test mới. Các bước trên đạt
+trên **Chromium headless**. Đã kiểm thêm giá sai, loại khoản đang sửa khỏi gợi ý
+và hộp thử ở **320/360 px**.
+
 ## 03/12/2026 · FS-07: Số người và sở thích khi lập thực đơn
 
 Nhánh `feature/meal-planner-preferences` tách từ

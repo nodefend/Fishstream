@@ -100,6 +100,9 @@ input { width: 100%; padding: 10px 12px; border: 1px solid #8b8ca0; border-radiu
 .cashflow-select { min-width: 0; }
 input[aria-invalid="true"], .cashflow-select[aria-invalid="true"] { border-color: var(--bad); }
 input + .muted { margin-top: 6px; }
+#trial-price-slider { display: block; margin: 0; padding: 0; accent-color: var(--plum); }
+.price-slider-scale { display: flex; justify-content: space-between; font-size: .875rem; }
+[data-part="balance-suggestions"] { margin: 10px 0; }
 .error { min-height: 1.5em; margin: 5px 0; color: var(--bad); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; }
 .stack { display: grid; gap: 12px; margin-bottom: 12px; }

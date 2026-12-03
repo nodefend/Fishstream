@@ -5,6 +5,7 @@ try {
   const { runAll } = await import('./harness.js');
   await import('./money.test.js');
   await import('./budget.test.js');
+  await import('./budget-balance.test.js');
   await import('./salary-delay.test.js');
   await import('./purchase-delay.test.js');
   await import('./expense-reduction.test.js');
