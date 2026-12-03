@@ -1,0 +1,632 @@
+{
+  "$comment": "Dữ liệu mẫu cho hai tài khoản dùng thử (Chặng 7). Sinh bằng store của app; tools/seed_supabase_demo.py nạp vào bảng user_states.",
+  "accounts": [
+    {
+      "email": "demo.minh@fishstream.app",
+      "name": "Minh",
+      "state": {
+        "schemaVersion": 8,
+        "profileId": "demo-student",
+        "stageId": "2026-12-22",
+        "plan": {
+          "profileId": "demo-student",
+          "revision": 7,
+          "balance": 2345000,
+          "reserve": 300000,
+          "asOf": "2026-12-22",
+          "periodEnd": "2026-12-31",
+          "plannedItems": [
+            {
+              "id": "rent",
+              "name": "Tiền trọ",
+              "amount": 2000000,
+              "dueDate": "2026-12-25",
+              "status": "paid",
+              "merchantKey": "rent"
+            },
+            {
+              "id": "living",
+              "name": "Tiền ăn và sinh hoạt",
+              "amount": 1000000,
+              "dueDate": "2026-12-31",
+              "status": "confirmed"
+            },
+            {
+              "id": "recurring:coffee:2026-12-24",
+              "name": "Cà phê góc phố",
+              "amount": 32000,
+              "dueDate": "2026-12-24",
+              "status": "pending",
+              "merchantKey": "coffee"
+            },
+            {
+              "id": "recurring:coffee:2026-12-27",
+              "name": "Cà phê góc phố",
+              "amount": 32000,
+              "dueDate": "2026-12-27",
+              "status": "pending",
+              "merchantKey": "coffee"
+            },
+            {
+              "id": "recurring:market:2026-12-28",
+              "name": "Chợ cuối tuần",
+              "amount": 110000,
+              "dueDate": "2026-12-28",
+              "status": "pending",
+              "merchantKey": "market"
+            },
+            {
+              "id": "recurring:coffee:2026-12-30",
+              "name": "Cà phê góc phố",
+              "amount": 32000,
+              "dueDate": "2026-12-30",
+              "status": "pending",
+              "merchantKey": "coffee"
+            }
+          ],
+          "transactions": [
+            {
+              "id": "minh-002",
+              "type": "income",
+              "name": "Làm thêm cuối tuần",
+              "amount": 500000,
+              "date": "2026-12-20"
+            },
+            {
+              "id": "minh-003",
+              "type": "expense",
+              "name": "Vé xe buýt tháng",
+              "amount": 120000,
+              "date": "2026-12-21",
+              "category": "transport"
+            },
+            {
+              "id": "minh-004",
+              "type": "expense",
+              "name": "Tiền trọ",
+              "amount": 2000000,
+              "date": "2026-12-22",
+              "plannedItemId": "rent",
+              "category": "housing"
+            },
+            {
+              "id": "minh-005",
+              "type": "expense",
+              "name": "Cơm bò xào rau",
+              "amount": 35000,
+              "date": "2026-12-22",
+              "category": "food",
+              "mealId": "2026-12-22:lunch"
+            }
+          ],
+          "goal": {
+            "name": "Mua xe",
+            "target": 30000000,
+            "saved": 6000000,
+            "deadline": 8,
+            "optionId": "cut-all",
+            "startDate": "2026-12-22",
+            "cashflow": {
+              "income": 12000000,
+              "essentials": 7000000,
+              "monthlyReserve": 1000000,
+              "optional": [
+                {
+                  "id": "dining",
+                  "name": "Ăn ngoài tùy chọn",
+                  "amount": 900000
+                },
+                {
+                  "id": "drinks",
+                  "name": "Cà phê và đồ uống",
+                  "amount": 600000
+                },
+                {
+                  "id": "shopping",
+                  "name": "Mua sắm tùy chọn",
+                  "amount": 500000
+                }
+              ],
+              "options": [
+                {
+                  "id": "keep",
+                  "cuts": []
+                },
+                {
+                  "id": "cut-dining",
+                  "cuts": [
+                    {
+                      "itemId": "dining",
+                      "amount": 400000
+                    }
+                  ]
+                },
+                {
+                  "id": "cut-all",
+                  "cuts": [
+                    {
+                      "itemId": "dining",
+                      "amount": 400000
+                    },
+                    {
+                      "itemId": "drinks",
+                      "amount": 300000
+                    },
+                    {
+                      "itemId": "shopping",
+                      "amount": 300000
+                    }
+                  ]
+                }
+              ]
+            },
+            "contributions": [
+              {
+                "id": "minh-001",
+                "amount": 2200000,
+                "date": "2026-12-22"
+              }
+            ]
+          },
+          "menu": {
+            "budget": 700000,
+            "startDate": "2026-12-22",
+            "days": 7,
+            "people": 1,
+            "slots": [
+              "lunch",
+              "dinner"
+            ],
+            "likes": {
+              "dishes": [],
+              "ingredients": []
+            },
+            "avoid": {
+              "dishes": [],
+              "ingredients": []
+            },
+            "version": 2,
+            "meals": [
+              {
+                "id": "2026-12-22:lunch",
+                "date": "2026-12-22",
+                "slot": "lunch",
+                "status": "eaten",
+                "dishId": "bo-xao",
+                "name": "Cơm bò xào rau",
+                "cost": 50000
+              },
+              {
+                "id": "2026-12-22:dinner",
+                "date": "2026-12-22",
+                "slot": "dinner",
+                "status": "planned",
+                "dishId": "pho-bo",
+                "name": "Phở bò",
+                "cost": 50000
+              },
+              {
+                "id": "2026-12-23:lunch",
+                "date": "2026-12-23",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "tom-rim",
+                "name": "Cơm tôm rim",
+                "cost": 45000
+              },
+              {
+                "id": "2026-12-23:dinner",
+                "date": "2026-12-23",
+                "slot": "dinner",
+                "status": "planned",
+                "dishId": "com-ga",
+                "name": "Cơm gà",
+                "cost": 42000
+              },
+              {
+                "id": "2026-12-24:lunch",
+                "date": "2026-12-24",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "bun-thit",
+                "name": "Bún thịt nướng",
+                "cost": 40000
+              },
+              {
+                "id": "2026-12-24:dinner",
+                "date": "2026-12-24",
+                "slot": "dinner",
+                "status": "planned",
+                "dishId": "canh-chua-ca",
+                "name": "Cơm canh chua cá",
+                "cost": 40000
+              },
+              {
+                "id": "2026-12-25:lunch",
+                "date": "2026-12-25",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "com-tam",
+                "name": "Cơm tấm",
+                "cost": 40000
+              },
+              {
+                "id": "2026-12-25:dinner",
+                "date": "2026-12-25",
+                "slot": "dinner",
+                "status": "planned",
+                "dishId": "ga-luoc",
+                "name": "Cơm gà luộc",
+                "cost": 38000
+              },
+              {
+                "id": "2026-12-26:lunch",
+                "date": "2026-12-26",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "ca-kho",
+                "name": "Cơm cá kho",
+                "cost": 36000
+              },
+              {
+                "id": "2026-12-26:dinner",
+                "date": "2026-12-26",
+                "slot": "dinner",
+                "status": "planned",
+                "dishId": "bun-dau",
+                "name": "Bún đậu",
+                "cost": 35000
+              },
+              {
+                "id": "2026-12-27:lunch",
+                "date": "2026-12-27",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "thit-kho-trung",
+                "name": "Cơm thịt kho trứng",
+                "cost": 35000
+              },
+              {
+                "id": "2026-12-27:dinner",
+                "date": "2026-12-27",
+                "slot": "dinner",
+                "status": "planned",
+                "dishId": "ga-kho-gung",
+                "name": "Cơm gà kho gừng",
+                "cost": 34000
+              },
+              {
+                "id": "2026-12-28:lunch",
+                "date": "2026-12-28",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "ca-chien",
+                "name": "Cơm cá chiên",
+                "cost": 33000
+              },
+              {
+                "id": "2026-12-28:dinner",
+                "date": "2026-12-28",
+                "slot": "dinner",
+                "status": "planned",
+                "dishId": "thit-bam-xao",
+                "name": "Cơm thịt băm xào đậu que",
+                "cost": 32000
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "email": "demo.lan@fishstream.app",
+      "name": "Lan",
+      "state": {
+        "schemaVersion": 8,
+        "profileId": "demo-student",
+        "stageId": "2026-12-22",
+        "plan": {
+          "profileId": "demo-student",
+          "revision": 7,
+          "balance": 3725000,
+          "reserve": 300000,
+          "asOf": "2026-12-22",
+          "periodEnd": "2026-12-31",
+          "plannedItems": [
+            {
+              "id": "rent",
+              "name": "Tiền trọ",
+              "amount": 2000000,
+              "dueDate": "2026-12-25",
+              "status": "confirmed",
+              "merchantKey": "rent"
+            },
+            {
+              "id": "living",
+              "name": "Tiền ăn và sinh hoạt",
+              "amount": 1000000,
+              "dueDate": "2026-12-31",
+              "status": "confirmed"
+            },
+            {
+              "id": "recurring:coffee:2026-12-24",
+              "name": "Cà phê góc phố",
+              "amount": 32000,
+              "dueDate": "2026-12-24",
+              "status": "pending",
+              "merchantKey": "coffee"
+            },
+            {
+              "id": "recurring:coffee:2026-12-27",
+              "name": "Cà phê góc phố",
+              "amount": 32000,
+              "dueDate": "2026-12-27",
+              "status": "pending",
+              "merchantKey": "coffee"
+            },
+            {
+              "id": "recurring:market:2026-12-28",
+              "name": "Chợ cuối tuần",
+              "amount": 110000,
+              "dueDate": "2026-12-28",
+              "status": "pending",
+              "merchantKey": "market"
+            },
+            {
+              "id": "recurring:coffee:2026-12-30",
+              "name": "Cà phê góc phố",
+              "amount": 32000,
+              "dueDate": "2026-12-30",
+              "status": "pending",
+              "merchantKey": "coffee"
+            }
+          ],
+          "transactions": [
+            {
+              "id": "lan-001",
+              "type": "income",
+              "name": "Học bổng",
+              "amount": 1000000,
+              "date": "2026-12-18"
+            },
+            {
+              "id": "lan-002",
+              "type": "expense",
+              "name": "Đi chợ",
+              "amount": 150000,
+              "date": "2026-12-21",
+              "category": "food"
+            },
+            {
+              "id": "lan-003",
+              "type": "expense",
+              "name": "Tiền ăn và sinh hoạt",
+              "amount": 300000,
+              "date": "2026-12-22",
+              "plannedItemId": "living",
+              "category": "food"
+            },
+            {
+              "id": "lan-004",
+              "type": "expense",
+              "name": "Bánh cuốn",
+              "amount": 25000,
+              "date": "2026-12-20",
+              "category": "food",
+              "mealId": "2026-12-20:breakfast"
+            }
+          ],
+          "goal": {
+            "name": "Mua xe",
+            "target": 30000000,
+            "saved": 6000000,
+            "deadline": 8,
+            "optionId": "cut-dining",
+            "startDate": "2026-12-22",
+            "cashflow": {
+              "income": 12000000,
+              "essentials": 7000000,
+              "monthlyReserve": 1000000,
+              "optional": [
+                {
+                  "id": "dining",
+                  "name": "Ăn ngoài tùy chọn",
+                  "amount": 900000
+                },
+                {
+                  "id": "drinks",
+                  "name": "Cà phê và đồ uống",
+                  "amount": 600000
+                },
+                {
+                  "id": "shopping",
+                  "name": "Mua sắm tùy chọn",
+                  "amount": 500000
+                }
+              ],
+              "options": [
+                {
+                  "id": "keep",
+                  "cuts": []
+                },
+                {
+                  "id": "cut-dining",
+                  "cuts": [
+                    {
+                      "itemId": "dining",
+                      "amount": 400000
+                    }
+                  ]
+                },
+                {
+                  "id": "cut-all",
+                  "cuts": [
+                    {
+                      "itemId": "dining",
+                      "amount": 400000
+                    },
+                    {
+                      "itemId": "drinks",
+                      "amount": 300000
+                    },
+                    {
+                      "itemId": "shopping",
+                      "amount": 300000
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "menu": {
+            "budget": 900000,
+            "startDate": "2026-12-20",
+            "days": 7,
+            "people": 1,
+            "slots": [
+              "breakfast",
+              "lunch"
+            ],
+            "likes": {
+              "dishes": [],
+              "ingredients": []
+            },
+            "avoid": {
+              "dishes": [],
+              "ingredients": []
+            },
+            "version": 2,
+            "meals": [
+              {
+                "id": "2026-12-20:breakfast",
+                "date": "2026-12-20",
+                "slot": "breakfast",
+                "status": "eaten",
+                "dishId": "banh-cuon",
+                "name": "Bánh cuốn",
+                "cost": 25000
+              },
+              {
+                "id": "2026-12-20:lunch",
+                "date": "2026-12-20",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "ga-luoc",
+                "name": "Cơm gà luộc",
+                "cost": 38000
+              },
+              {
+                "id": "2026-12-21:breakfast",
+                "date": "2026-12-21",
+                "slot": "breakfast",
+                "status": "planned",
+                "dishId": "bun-rieu",
+                "name": "Bún riêu",
+                "cost": 30000
+              },
+              {
+                "id": "2026-12-21:lunch",
+                "date": "2026-12-21",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "ca-kho",
+                "name": "Cơm cá kho",
+                "cost": 36000
+              },
+              {
+                "id": "2026-12-22:breakfast",
+                "date": "2026-12-22",
+                "slot": "breakfast",
+                "status": "planned",
+                "dishId": "banh-mi-thit",
+                "name": "Bánh mì thịt",
+                "cost": 22000
+              },
+              {
+                "id": "2026-12-22:lunch",
+                "date": "2026-12-22",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "bun-thit",
+                "name": "Bún thịt nướng",
+                "cost": 40000
+              },
+              {
+                "id": "2026-12-23:breakfast",
+                "date": "2026-12-23",
+                "slot": "breakfast",
+                "status": "planned",
+                "dishId": "banh-mi-trung",
+                "name": "Bánh mì trứng",
+                "cost": 20000
+              },
+              {
+                "id": "2026-12-23:lunch",
+                "date": "2026-12-23",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "canh-chua-ca",
+                "name": "Cơm canh chua cá",
+                "cost": 40000
+              },
+              {
+                "id": "2026-12-24:breakfast",
+                "date": "2026-12-24",
+                "slot": "breakfast",
+                "status": "planned",
+                "dishId": "com-chien",
+                "name": "Cơm chiên trứng",
+                "cost": 16000
+              },
+              {
+                "id": "2026-12-24:lunch",
+                "date": "2026-12-24",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "com-tam",
+                "name": "Cơm tấm",
+                "cost": 40000
+              },
+              {
+                "id": "2026-12-25:breakfast",
+                "date": "2026-12-25",
+                "slot": "breakfast",
+                "status": "planned",
+                "dishId": "yen-mach-chuoi",
+                "name": "Yến mạch chuối",
+                "cost": 15000
+              },
+              {
+                "id": "2026-12-25:lunch",
+                "date": "2026-12-25",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "tom-rim",
+                "name": "Cơm tôm rim",
+                "cost": 45000
+              },
+              {
+                "id": "2026-12-26:breakfast",
+                "date": "2026-12-26",
+                "slot": "breakfast",
+                "status": "planned",
+                "dishId": "khoai-lang",
+                "name": "Khoai lang và sữa",
+                "cost": 14000
+              },
+              {
+                "id": "2026-12-26:lunch",
+                "date": "2026-12-26",
+                "slot": "lunch",
+                "status": "planned",
+                "dishId": "bo-xao",
+                "name": "Cơm bò xào rau",
+                "cost": 50000
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

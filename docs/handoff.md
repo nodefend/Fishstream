@@ -7,6 +7,64 @@ Fishstream cho người dùng thấy hậu quả của một khoản chi **trư�
 **Thứ tự thực thi đã chốt (03/12/2026):** hoàn thiện và nghiệm thu Chặng 3–5 → tích hợp và kiểm thử bản chung trên `main` → triển khai Chặng 7 (Tài khoản và đồng bộ) → đóng gói bàn giao ở Chặng 8.
 Xem [phạm vi giao việc cho Claude](#phạm-vi-giao-việc-cho-claude) trước khi dùng các ghi chú lịch sử bên dưới.
 
+## 03/12/2026 · Chặng 7 (mức cơ bản): Tài khoản và đồng bộ qua Supabase
+
+Nhánh `feature/stage7-supabase-auth-sync` tạo từ `c9da6c21be6b4c69b05425aec804474fc2b138f0`
+(đầu `feature/affordable-meal-catalog`, 906 test ở mốc nền). Không đụng bộ tính và màn hình Chặng 1–5, ngoài
+header (`shell.js` nhận thêm góc tài khoản) và `app.js` (gắn góc tài khoản, `reload` nhận câu báo).
+
+### Đã làm
+
+- **Hai chế độ lưu** (`src/sync/sync-adapter.js`): *chế độ khách / cục bộ* dùng `localStorage` như cũ khi không có
+  cấu hình hoặc chưa đăng nhập; *chế độ cloud* dùng kho trong bộ nhớ của riêng tài khoản, nạp từ `user_states` khi
+  đăng nhập hoặc khi mở app còn phiên. Store giữ nguyên, chỉ nhận `getStorage` từ adapter.
+- **Đồng bộ và khóa lạc quan:** mỗi lần store lưu, adapter đẩy `state_json` lên Supabase với điều kiện
+  `version = version đang giữ` rồi đặt `version + 1` (các lần lưu liền nhau được gom). Không dòng nào khớp thì báo
+  xung đột, ngừng đẩy và hiện nút **Tải lại bản mới nhất từ cloud**; không ghi đè. Kết quả trễ của phiên cũ (đã
+  đăng xuất) không ghi vào phiên mới.
+- **Cấu hình:** `src/config/supabase-config.js` (gitignore; mẫu `supabase-config.example.js`) đọc bằng `import()`
+  động. Thiếu tệp, thiếu khóa hoặc URL sai thì chế độ khách. SDK `@supabase/supabase-js@2.45.4` nạp từ jsDelivr ESM
+  chỉ khi có cấu hình; tải lỗi cũng về chế độ khách. Ở chế độ khách, trình duyệt ghi một lỗi 404 cho tệp cấu hình
+  thiếu: đây là cách dò cấu hình, không ảnh hưởng app.
+- **Giao diện** (`src/ui/account.js`): huy hiệu *Chế độ khách / cục bộ*, *Đang tải từ cloud...*, *Đang lưu...*,
+  *Đã đồng bộ cloud*, *Xung đột dữ liệu cloud*, *Chưa đồng bộ được cloud*; email; nút **Đăng nhập / Đăng ký**,
+  **Đăng xuất**; hộp đăng nhập có **Điền tài khoản Minh / Lan**, **Đăng nhập**, **Đăng ký**, **Dùng thử chế độ khách**.
+  Không có cấu hình thì chỉ hiện huy hiệu.
+- **Supabase:** `supabase/schema.sql` (bảng `user_states`, trigger `updated_at`, RLS và bốn policy theo
+  `auth.uid()`); `supabase/demo-states.json` (bản lưu mẫu của Minh và Lan, sinh bằng chính store của app);
+  `tools/seed_supabase_demo.py` (thư viện chuẩn, Auth Admin API + PostgREST, chạy lại an toàn); `.env.example`;
+  hướng dẫn [supabase-setup.md](supabase-setup.md).
+- **Quyết định:** đăng nhập lần đầu (chưa có dòng cloud) mở hồ sơ mẫu, không chép dữ liệu khách lên cloud; đăng xuất
+  quay về dữ liệu khách của trình duyệt. Thay đổi chưa đồng bộ của tab đang xung đột bị bỏ khi tải lại bản mới.
+  Không có mời thành viên hay chia chi phí (Chặng 6, Phase 2).
+
+### Cách chạy thử
+
+- **Không có Supabase:** `python -B tools/serve.py`, mở `http://127.0.0.1:8000/`. Header ghi *Chế độ khách / cục bộ*;
+  mọi luồng cũ chạy như trước.
+- **Có Supabase:** làm theo [supabase-setup.md](supabase-setup.md): chạy `supabase/schema.sql`, tắt *Confirm email*,
+  điền `src/config/supabase-config.js`, điền `.env` rồi `python -B tools/seed_supabase_demo.py`. Mở app, bấm
+  **Đăng nhập / Đăng ký → Điền tài khoản Minh → Đăng nhập**: số dư **2.345.000 đ**. Tài khoản Lan: **3.725.000 đ**.
+  Mở hai tab cùng tài khoản, sửa Thiết lập ở cả hai: tab lưu sau thấy cảnh báo xung đột.
+
+### Kết quả
+
+- `python -B tools/run_tests.py` chạy **922/922** (906 cũ, thêm 16 trong `tests/sync.test.js` với Supabase giả
+  `tests/fake-cloud.js`): cấu hình thiếu hoặc sai, chế độ khách, đăng nhập sai/đúng, đăng ký, đăng xuất, tách dữ liệu
+  theo `user_id` (kể cả RLS giả), tải dữ liệu khi mở app còn phiên, gom lần lưu, xung đột `version` khi hai phiên
+  cùng ghi rồi tải lại, đổi phiên khi lần đẩy cũ còn chạy, lỗi mạng, lớp SDK (lọc `user_id` + `version`, mã 23505),
+  dữ liệu mẫu mở được bằng app, giao diện tài khoản.
+- **Kiểm đột biến:** 10 lỗi chèn vào adapter, lớp SDK, cấu hình và header; bắt 9. Lỗi còn lại là đột biến tương
+  đương (`cache ?? getLocal()` cho cùng kết quả vì `cache` chỉ khác null ở chế độ cloud).
+- **Web tự động** (Edge 158 headless): **16/16**. Chế độ khách (không cấu hình, lưu và tải lại, 320 px) và chế độ cloud
+  trên bản sao app có cấu hình giả, SDK tải từ CDN được chặn và thay bằng SDK giả lưu trong `localStorage`: đăng nhập
+  sai/đúng bằng nút điền nhanh, lưu lên cloud (version 1 → 2), tải lại trang vẫn đăng nhập, hai tab xung đột rồi tải
+  lại bản mới, đăng xuất, đăng nhập Lan thấy đúng dữ liệu của Lan.
+- **Script nạp dữ liệu:** chạy hai lần với máy chủ Supabase giả dựng bằng thư viện chuẩn: lần đầu tạo hai tài khoản
+  và dòng `version 1`, lần sau đặt lại mật khẩu và tăng `version`.
+- **Chưa kiểm:** chưa chạy với một dự án Supabase thật (chưa có khóa trong môi trường làm việc), nên SDK thật, RLS
+  thật và Auth thật chưa được nghiệm thu; chưa kiểm tay; chưa deploy lên Vercel, Netlify hoặc GitHub Pages.
+
 ## 03/12/2026 · Chặng 5: Đổi món cho một bữa (FS-07)
 
 Nhánh `feature/swap-single-meal` tạo từ `667b8f81b59a971d52b67a9e0066a17a2f397927`.

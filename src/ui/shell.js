@@ -1,7 +1,10 @@
 import { el, renderNotices, setText } from './dom.js';
 
-/** Khung chung: menu, thông báo và các trang. Mỗi lúc chỉ hiện một trang. */
-export function createShell({ pages, onOpen, onReload }) {
+/**
+ * Khung chung: menu, thông báo và các trang. Mỗi lúc chỉ hiện một trang.
+ * headerExtra (nếu có) nằm bên phải tên app, ví dụ góc tài khoản và trạng thái đồng bộ.
+ */
+export function createShell({ pages, onOpen, onReload, headerExtra = null }) {
   const notices = el('div', { role: 'status', 'data-part': 'notices' });
   const message = el('p', { class: 'message', role: 'status', 'data-part': 'message' });
   const action = el('div', { class: 'message-action', 'data-part': 'message-action' });
@@ -10,7 +13,9 @@ export function createShell({ pages, onOpen, onReload }) {
   }, label)]));
 
   const node = el('div', { class: 'shell' },
-    el('header', { class: 'brand' }, 'Fishstream'),
+    headerExtra
+      ? el('header', { class: 'brand brand-bar' }, el('span', { class: 'brand-name' }, 'Fishstream'), headerExtra)
+      : el('header', { class: 'brand' }, 'Fishstream'),
     el('nav', { class: 'menu', 'aria-label': 'Menu chính' }, ...links.values()),
     el('main', {}, notices, message, action, ...pages.map(({ page }) => page.node)));
 
